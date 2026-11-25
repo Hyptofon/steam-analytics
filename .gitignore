@@ -1,0 +1,41 @@
+# --- секрети ---
+.Renviron
+.Renviron.*
+!.Renviron.example
+*.key
+# --- R / IDE ---
+.Rhistory
+.RData
+.Rproj.user/
+*.Rproj
+.Ruserdata
+# --- renv: у git лише renv.lock і activate.R ---
+renv/library/
+renv/staging/
+renv/local/
+renv/cellar/
+# --- Quarto / Jupyter ---
+.quarto/
+*_files/
+.ipynb_checkpoints/
+# --- дані Steam: не публікуємо (див. docs/DATA_PROVENANCE.md, умови Steam Web API) ---
+data/raw/*
+data/processed/*
+data/snapshots/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+!data/snapshots/.gitkeep
+# --- логи, probe на рівні ігор, тимчасові файли ---
+logs/*
+!logs/.gitkeep
+outputs/probe/*
+!outputs/probe/.gitkeep
+!outputs/probe/probe_summary.json
+!outputs/probe/probe_fields.csv
+!outputs/probe/probe_structure.json
+*.log
+*.zip
+*.tmp
+qa_screenshots/
+.DS_Store
+Thumbs.db
