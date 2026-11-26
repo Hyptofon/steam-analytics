@@ -1,0 +1,131 @@
+# Параметри збору даних Steam Analytics.
+# Усі значення тут — ДО першого реального запиту. Те, що позначено «перевірити probe»,
+# підтверджується або змінюється після scripts/probe_api.R (див. docs/API_FEASIBILITY.md).
+# Секретів тут немає: ключ береться зі змінної середовища STEAM_API_KEY.
+
+schema_version: "1.0.0"
+project: steam-analytics
+
+# Єдиний seed усіх випадкових операцій відбору (фіксується протоколом).
+seed: 20261126
+
+hosts:
+  # Публічний хост Web API. Документація Steamworks називає також partner.steam-api.com
+  # (для ключів видавця) — probe перевіряє, який із них доступний із ключем користувача.
+  web_api: "https://api.steampowered.com"
+  # Хост, який у документації Steamworks названо в прикладах URL; probe пробує його,
+  # якщо каталог не відповідає на основному хості.
+  web_api_alt: "https://partner.steam-api.com"
+  store: "https://store.steampowered.com"
+
+store:
+  # Один регіон і одна валюта для основного порівняння цін (вимога §13).
+  country_code: "us"
+  language: "english"
+  expected_currency: "USD"
+
+http:
+  user_agent: "steam-analytics-student-research/1.0 (university course project; non-commercial)"
+  timeout_seconds: 30
+  max_retries: 4              # додаткові спроби після першої (лише для тимчасових помилок)
+  backoff_base_seconds: 2
+  backoff_cap_seconds: 120
+  backoff_jitter: 0.25        # детермінований «джитер» ±25 % без використання глобального RNG
+  max_retry_after_seconds: 600
+  slowdown_on_429: 2          # множник інтервалу після кожного HTTP 429
+  slowdown_max: 8
+  slowdown_recovery_successes: 50
+  breaker:
+    consecutive_failures: 8   # підряд невдалих запитів до одного джерела -> зупинка
+    forbidden_consecutive: 5  # HTTP 403 підряд -> зупинка (ознака блокування або поганого ключа)
+    rate_limited_consecutive: 3
+    window: 50
+    max_failure_share: 0.5
+
+# Мінімальний інтервал між запитами до кожного джерела (секунди).
+# Офіційних лімітів для appdetails і анонімного GetAppReviews Steam не публікує,
+# тому значення консервативні; фактична поведінка вимірюється probe і пілотом.
+rate_limits:
+  catalog:    { min_interval_seconds: 2.0 }
+  appdetails: { min_interval_seconds: 1.6 }
+  reviews:    { min_interval_seconds: 1.6 }
+  players:    { min_interval_seconds: 1.6 }
+  achievements: { min_interval_seconds: 1.6 }
+
+# Жорсткі обмеження обсягу запитів (бюджет).
+budgets:
+  # Усі HTTP-спроби (разом із повторними) за один запуск. Steam Web API Terms:
+  # не більше 100 000 викликів Web API на добу (apiterms). Оцінка основного збору:
+  # ≈ 13 000 appdetails + ≈ 10 000 reviews + ≈ 10 000 players ≈ 33 000 запитів,
+  # з них до api.steampowered.com лише reviews + players + каталог ≈ 20 000.
+  max_requests_per_run: 40000
+
+catalog:
+  # Пріоритетний інтерфейс; параметри передаються через input_json (вимога §7.1).
+  endpoint: "/IStoreService/GetAppList/v1/"
+  param_style: "input_json"   # "input_json" | "query" — перевірити probe
+  include_games: true
+  include_dlc: false
+  include_software: false
+  include_videos: false
+  include_hardware: false
+  max_results: 50000          # за документацією IStoreService: за замовчуванням 10k, максимум 50k
+
+details:
+  endpoint: "/api/appdetails"
+  # Поле minimal_fields — білий список: зберігаємо лише структуровані факти,
+  # не описи, не скриншоти, не відео (не копіюємо контент магазину).
+
+reviews:
+  # "service" = IUserReviewsService/GetAppReviews (пріоритет за промптом);
+  # "legacy"  = store.steampowered.com/appreviews/<appid> (у документації позначено як deprecated).
+  endpoint_kind: "service"
+  service_endpoint: "/IUserReviewsService/GetAppReviews/v1/"
+  legacy_endpoint: "/appreviews/"
+  # Значення за замовчуванням ЦІЄЇ API небезпечні для нашого питання, тому задаємо явно:
+  #   languages        за замовчуванням — лише англійська -> беремо "all" (Lin 2019: 36 % відгуків не англійською)
+  #   purchase_type    за замовчуванням — лише покупки у Steam -> беремо 1 (All)
+  #   filter_offtopic_activity  за замовчуванням true (виключає review-bombing, позначений Steam) -> лишаємо true
+  #   review_type      0 (All) — підсумкові поля query_summary повертаються лише для All
+  #   filter           1 (Recent): без day_range/use_review_quality; invariance підсумків перевіряє probe
+  languages: ["all"]
+  purchase_type: 1
+  filter_offtopic_activity: true
+  review_type: 0
+  filter: 1
+  num_per_page: 0             # потрібні лише агрегати; probe перевіряє, чи 0 повертає порожній масив reviews
+  # Контрольний (чутливість) варіант для ≈ підвибірки; використовується в notebook 05
+  sensitivity_variants:
+    offtopic_included: { filter_offtopic_activity: false }
+    steam_purchase_only: { purchase_type: 0 }
+
+players:
+  endpoint: "/ISteamUserStats/GetNumberOfCurrentPlayers/v1/"
+
+achievements:
+  # Необов'язкове джерело (вимога §7.5): не збираємо для кожної гри.
+  endpoint: "/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/"
+  collect_in_main_run: false
+
+sampling:
+  # Вибірка = префікс детермінованої перестановки впорядкованого каталогу (seed вище).
+  pilot_size: 1000
+  target_valid_games: 10000
+  max_ranks: 40000            # запобіжник: ніколи не просуваємось далі
+  # Критерії валідної гри визначаються ТЕХНІЧНО і не залежать від ціни чи відгуків:
+  valid_requires:
+    appdetails_success: true
+    type: "game"
+    coming_soon: false
+
+probe:
+  seed: 20261125
+  n_random: 88
+  # Якірні AppID: відомі безкоштовні/платні/дуже популярні/старі; роль «anchor», у дослідженні не використовуються.
+  anchors: [730, 570, 440, 620, 220, 413150, 105600, 391540, 367520, 304930, 1245620, 271590]
+  n_legacy_compare: 30
+  n_param_matrix_apps: 12
+  n_achievements: 20
+  thresholds:
+    working_ok_share: 0.90
+    limited_ok_share: 0.50
