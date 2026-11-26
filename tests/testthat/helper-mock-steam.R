@@ -75,7 +75,7 @@ mock_steam_app <- function() {
     if (appid == 900003L) { res$set_status(500)$send("oops"); return(TRUE) }
     if (appid == 900004L) { res$set_status(200)$set_header("Content-Type", "application/json")$send("<html>not json</html>"); return(TRUE) }
     if (appid == 900005L) { res$set_status(404)$send("nope"); return(TRUE) }
-    if (appid == 900006L) { res$set_status(403)$send("forbidden"); return(TRUE) }
+    if (appid == 900006L || (appid >= 900020L && appid <= 900030L)) { res$set_status(403)$send("forbidden"); return(TRUE) }
     if (appid == 900008L) { res$set_status(429)$set_header("Retry-After", "100000")$send("later"); return(TRUE) }
     FALSE
   }
@@ -164,7 +164,7 @@ test_config <- function(base_url = "http://127.0.0.1:1", ...) {
 # Контекст із віртуальним годинником: sleep() лише зсуває час і запам'ятовує паузи.
 virtual_context <- function(cfg, key = "TESTKEY-0123456789") {
   state <- new.env()
-  state$t <- 1e6
+  state$t <- 1780272000   # 2026-06-01 UTC: реалістичні дати в тестах
   state$sleeps <- numeric()
   ctx <- new_http_context(
     cfg, key = key,
