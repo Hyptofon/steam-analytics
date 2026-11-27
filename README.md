@@ -1,93 +1,59 @@
 # STEAM ANALYTICS
 
-**Анатомія успіху відеоігор: зв'язок ціни та характеристик ігор із їхньою популярністю на Steam**
+**Анатомія успіху відеоігор: дослідження зв'язку ціни та характеристик ігор із їхньою популярністю на платформі Steam**
 
-Фінальний проєкт з дисципліни «Аналіз та візуалізація даних у R». Автор: Войтюк Назарій Ігорович, група КН-41. Усе реалізується в R.
+Фінальний проєкт з дисципліни «Аналіз та візуалізація даних у R». Автор: Войтюк Назарій Ігорович, група КН-41. Увесь проєкт реалізовано на R.
 
-> ## Поточний стан (2026-11-27): конвеєр готовий, даних ще немає
+> ## Поточний стан (2026-11-27)
 >
-> Написано й протестовано **на синтетичних даних** код збору, очищення й snapshot, чернетку плану та протоколу, огляд літератури. **Жодного реального запиту до Steam ще не виконано**, тому в проєкті **немає ні даних, ні статистичних результатів, ні висновків**. Наступний крок залежить від вас: запустити `scripts/probe_api.R` (див. [`docs/RUNBOOK.md`](docs/RUNBOOK.md)). Деталі — у таблиці нижче та в [`docs/ROADMAP.md`](docs/ROADMAP.md).
+> - **Аудит і інженерний конвеєр завершено:** виправлено всі виявлені проблеми P0–P1 (`docs/INDEPENDENT_AUDIT.md`), `74` тести (`332` перевірки) пройдено на Windows R 4.6.1, залежності зафіксовані в `renv.lock`.
+> - **Реальні безключові API перевірено:** `appdetails`, `IUserReviewsService/GetAppReviews/v1/`, `GetNumberOfCurrentPlayers`, `GetGlobalAchievementPercentagesForApp` працюють (`WORKING`, 0 помилок), а застарілий `/appreviews/` фактично `UNAVAILABLE` (повертає HTML).
+> - **Аналітичні та звітні компоненти реалізовано:** статистичні модулі (реплікація, регресія M1–M3/M3F/H3, діагностика, стійкість R1–R10, плацебо), `notebooks/00..05.ipynb` (перевірено на ізольованому тимчасовому snapshot), `reports/report.qmd`, `dashboard/app.R`, `scripts/steam_analytics.R`, `scripts/run.ps1`.
+> - **Єдиний блокер до збору реального датасету:** відсутній локальний `STEAM_API_KEY` у `.Renviron` для запиту каталогу `IStoreService/GetAppList/v1/` (`SKIPPED_NO_KEY`). Через це реальний snapshot і фінальні числа дослідження ще не зібрані.
 
 ## Дослідницьке питання
 
-Чи зберігається на самостійно зібраних відкритих даних Steam позитивний зв'язок між ціною гри та загальною кількістю оцінок, який Rizani, Khalid & Iida (2023) знайшли у шести групах (Indie / Non-Indie × single / multi / both), і наскільки він стійкий до врахування віку гри, жанрів та інших характеристик?
+Чи зберігається на самостійно зібраних відкритих даних Steam позитивний зв'язок між ціною гри та загальною кількістю оцінок, який **Rizani, Khalid & Iida (2023)** знайшли у **Table 4** у шести групах (`Indie / Non-Indie × single / multi / both`), і наскільки він стійкий до врахування віку гри, жанрів та інших характеристик?
 
 - **Стаття для реплікації:** Rizani M. N., Khalid M. N. A., Iida H. (2023). *Application of Meta-Gaming Concept to the Publishing Platform: Analysis of the Steam Games Platform.* Information 14(2), 110. <https://doi.org/10.3390/info14020110>
-- **Результат:** Table 4 — кореляція ціни із загальною кількістю оцінок: Indie 0,33 / 0,35 / 0,37; Non-Indie 0,34 / 0,36 / 0,44 (single / multi / both), p < 0,05.
-- **Тип:** наближена реплікація з розширенням. Оригінал не публікує дані й код і не визначає ціну, Indie, режими та метод кореляції, тому точне відтворення неможливе.
-- **Гіпотези:** H1 (відтворення), H2 (стійкість після контролів), H3 (неоднорідність Indie/Non-Indie, двостороння) — [`docs/RESEARCH_PLAN.md`](docs/RESEARCH_PLAN.md).
+- **Результат Table 4:** Indie `0.33 / 0.35 / 0.37`; Non-Indie `0.34 / 0.36 / 0.44` (`single / multi / both`, $p < 0.05$).
+- **Тип:** наближена реплікація з розширенням (оригінал не публікує дані, код та точні визначення).
 
-## Що зроблено, а що ні
-
-| Частина | Стан |
-|---|---|
-| Матриця вимог | є, `docs/REQUIREMENTS.md` (`PENDING_ACCEPTANCE`) |
-| Огляд літератури (оригінал + 4 роботи з відкритим повним текстом) | є, `docs/LITERATURE_REVIEW.md` |
-| Документація API | є, `docs/API_FEASIBILITY.md`; реальні запити — **`NOT_VERIFIED`** |
-| Скрипти probe й перевірки середовища | написано; **не запускались проти Steam** |
-| Конвеєр збору (клієнт, ledger, відновлення, вибірка, очищення, snapshot) | написано; 263 перевірки на mock-сервері, 0 збоїв (`docs/VALIDATION.md`) |
-| План і протокол реплікації | чернетка **v0.1, не заморожена**; v1.0 — після probe |
-| Пілот (1 000 ігор), основний збір (≈ 10 000), snapshot | **не виконано** — чекають на вас |
-| Notebook 00–05, звіт, презентація, сценарій захисту, дашборд | **не створено** — залежать від даних |
-| Запуск на Windows | **не перевірено** |
-| Незалежний аудит | **не виконано** |
-
-## Дані
-
-Власний набір, зібраний через офіційні й публічні API Steam: каталог (`IStoreService/GetAppList`), деталі (`store.steampowered.com/api/appdetails`), відгуки (`IUserReviewsService/GetAppReviews`, лише агрегати), поточна кількість гравців (`ISteamUserStats/GetNumberOfCurrentPlayers`). Не Kaggle-таблиця.
-
-- Одиниця спостереження — гра (AppID). Вибірка — префікс детермінованої перестановки каталогу (фіксований seed), ціль ≈ 10 000 валідних ігор. Не топ-продажі, не «репрезентативна для всього Steam».
-- Основна змінна — `total_reviews = позитивні + негативні` (усі мови); це **не продажі**.
-- Ціна — базова, USD, регіон US; безкоштовна гра = 0, платна без ціни = NA.
-- Зберігається лише структурований факт (ціна, жанри, лічильники). Тексти відгуків, ідентифікатори авторів, описи й медіа **не** зберігаються.
-
-### Data Availability
-Сирі й оброблені дані (`data/`) **не входять у git**. Умови Steam Web API дозволяють розповсюджувати дані кінцевим користувачам «via your Application»; публічне викладання повного набору **не гарантовано дозволене**. Тому публікуються код, документація й агреговані таблиці, а запечатаний snapshot передається викладачеві окремо (контрольні суми — у `manifest.json`). Даним Steam **не** присвоюється жодна ліцензія. Остаточні правила — `docs/DATA_PROVENANCE.md` (після збору).
-
-## Швидкий старт
-
-Повна інструкція для PowerShell — [`docs/RUNBOOK.md`](docs/RUNBOOK.md). Коротко, з кореня проєкту:
+## Швидкий старт (Windows PowerShell)
 
 ```powershell
-Rscript -e "install.packages(c('httr2','jsonlite','yaml','digest','readr','dplyr','tibble','testthat','webfakes','withr'))"
-Copy-Item .Renviron.example .Renviron     # вставте свій ключ Steam API, без лапок
-Rscript scripts/check_environment.R
-Rscript scripts/run_tests.R               # необов'язково
-Rscript scripts/probe_api.R               # шлюз G1: ≈ 10–15 хв; надішліть три файли з outputs/probe/
+Copy-Item .Renviron.example .Renviron   # вставте ваш 32-символьний STEAM_API_KEY без лапок
+.\scripts\run.ps1 --stage=doctor
+.\scripts\run.ps1 --stage=probe
+.\scripts\run.ps1 --stage=collect
+.\scripts\run.ps1 --stage=analyze
+.\scripts\run.ps1 --stage=render
+.\scripts\run.ps1 --stage=dashboard
 ```
 
-**Ключ Steam API ніколи не публікуйте** (чат, коміти, скриншоти, звіти). Він живе лише в локальному `.Renviron`, який ігнорується git.
+Докладна інструкція — [`docs/RUNBOOK.md`](docs/RUNBOOK.md).
 
 ## Структура репозиторію
 
+```text
+config/collection.yml      параметри збору (seed=20261126, інтервали, фільтри, добовий ліміт)
+R/                         модулі збору, очищення, snapshot, теми (chart_theme.R) і статистики (analysis_*.R)
+scripts/                   єдиний запуск (steam_analytics.R, run.ps1) та окремі CLI-утиліти
+tests/testthat/            332 перевірки на mock-сервері, регресійні тести P0/P1 і статистичні тести
+notebooks/                 00_data_collection .. 05_robustness (одна комірка — одна задача)
+reports/                   науковий Quarto-звіт (report.qmd) і перевірена бібліографія (references.bib)
+dashboard/                 Shiny + bslib + Plotly «Market Explorer» (Research Mode + Live Mode)
+docs/                      INDEPENDENT_AUDIT, ROADMAP, REQUIREMENTS, LITERATURE_REVIEW,
+                           API_FEASIBILITY, RESEARCH_PLAN, REPLICATION_PROTOCOL, DATA_DICTIONARY,
+                           DATA_PROVENANCE, DESIGN, RUNBOOK, VALIDATION
+outputs/probe/             реальний безключовий probe Steam (150 запитів)
+renv.lock                  зафіксовані версії R 4.6.1 і CRAN-пакетів
+data/, logs/               локально; у Git не потрапляють (.gitignore)
 ```
-config/collection.yml      параметри збору (seed, інтервали, фільтри відгуків, вибірка)
-R/                         модулі: api_client, steam_*, storage, sampling, collection,
-                           cleaning, validation, snapshots, probe, pilot_review, logging, config
-scripts/                   check_environment, probe_api, collect_catalog, collect_games,
-                           review_pilot, create_snapshot, verify_snapshot, run_tests
-tests/testthat/            тести на синтетичному mock-сервері Steam (fixtures/README.md)
-docs/                      REQUIREMENTS, ROADMAP, LITERATURE_REVIEW, API_FEASIBILITY,
-                           RESEARCH_PLAN, REPLICATION_PROTOCOL, RUNBOOK, VALIDATION
-outputs/tables/            таблиці, створені кодом (поки лише огляд літератури)
-reports/references.bib     бібліографія перевірених джерел
-data/, logs/               локально; у git не потрапляють
-```
 
-Заплановано (ще немає): `notebooks/00–05`, `reports/`, `presentation/`, `dashboard/`, `docs/DATA_DICTIONARY.md`, `docs/DATA_PROVENANCE.md`, `docs/DESIGN.md`.
+## Відтворюваність і Data Availability
 
-## Відтворюваність
-
-- Один seed у `config/collection.yml`; RNG користувача не змінюється (`with_local_seed`).
-- Сирий шар — append-only JSONL із sha256 навантаження; відновлення після будь-якої зупинки; snapshot запечатаний, `scripts/verify_snapshot.R` перевіряє контрольні суми.
-- Усі числа в майбутніх звітах мають походити з таблиць, створених кодом, а не з пам'яті.
-- Версії пакетів, з якими проходять тести, — у `docs/VALIDATION.md`. **`renv.lock` відсутній**: у середовищі виконавця немає доступу до CRAN. На вашому комп'ютері після встановлення пакетів виконайте `renv::init()` і закомітьте `renv.lock`.
-- Мова програмування — лише R; Python, Node.js, бекенд і PostgreSQL не використовуються.
-
-## Обмеження (коротко)
-
-Спостережний дизайн: зв'язок ≠ причинність. Відгуки ≠ продажі. Каталог містить лише ігри, що існують зараз (виживання). Ціна — на момент збору, не на момент релізу. «Indie» — тег магазину, а не розмір студії. Реплікація наближена. Докладніше — `docs/REPLICATION_PROTOCOL.md` §15.
-
-## Ліцензія
-
-Ліцензію програмного коду обирає автор (файл `LICENSE` ще не додано). Вона **не** поширюється на дані Steam.
+- Єдиний `seed = 20261126`, стан RNG користувача не змінюється (`with_local_seed`).
+- Сирий шар — append-only JSONL із SHA-256 навантаження та персистентним `http_state.json`; запечатаний snapshot перевіряється `verify_snapshot()`.
+- Сирі й оброблені дані Steam (`data/`) не публікуються в Git згідно з Умовами Steam Web API (`docs/DATA_PROVENANCE.md`).
+- Обмеження: спостережний дизайн (асоціація ≠ причинність), `total_reviews` ≠ продажі, ціна на момент збору, `Indie` — тег магазину.
