@@ -1,0 +1,249 @@
+{
+  "appdetails": {
+    "status": "ok",
+    "http_status": 200,
+    "structure": {
+      "730": {
+        "success": "boolean",
+        "data": {
+          "type": "string",
+          "name": "string",
+          "steam_appid": "integer",
+          "required_age": "integer",
+          "is_free": "boolean",
+          "dlc": {
+            "_array_of": "integer",
+            "_example_length": 1
+          },
+          "detailed_description": "string",
+          "about_the_game": "string",
+          "short_description": "string",
+          "supported_languages": "string",
+          "header_image": "string",
+          "capsule_image": "string",
+          "capsule_imagev5": "string",
+          "website": "string",
+          "pc_requirements": {
+            "minimum": "string"
+          },
+          "mac_requirements": {
+            "minimum": "string"
+          },
+          "linux_requirements": {
+            "minimum": "string"
+          },
+          "developers": {
+            "_array_of": "string",
+            "_example_length": 1
+          },
+          "publishers": {
+            "_array_of": "string",
+            "_example_length": 1
+          },
+          "packages": {
+            "_array_of": "integer",
+            "_example_length": 3
+          },
+          "package_groups": {
+            "_array_of": {
+              "name": "string",
+              "title": "string",
+              "description": "string",
+              "selection_text": "string",
+              "save_text": "string",
+              "display_type": "integer",
+              "is_recurring_subscription": "string",
+              "subs": {
+                "_array_of": "object",
+                "_example_length": 2
+              }
+            },
+            "_example_length": 1
+          },
+          "platforms": {
+            "windows": "boolean",
+            "mac": "boolean",
+            "linux": "boolean"
+          },
+          "categories": {
+            "_array_of": {
+              "id": "integer",
+              "description": "string"
+            },
+            "_example_length": 19
+          },
+          "genres": {
+            "_array_of": {
+              "id": "string",
+              "description": "string"
+            },
+            "_example_length": 2
+          },
+          "screenshots": {
+            "_array_of": {
+              "id": "integer",
+              "path_thumbnail": "string",
+              "path_full": "string"
+            },
+            "_example_length": 19
+          },
+          "movies": {
+            "_array_of": {
+              "id": "integer",
+              "name": "string",
+              "thumbnail": "string",
+              "dash_av1": "string",
+              "dash_h264": "string",
+              "hls_h264": "string",
+              "highlight": "boolean"
+            },
+            "_example_length": 4
+          },
+          "recommendations": {
+            "total": "integer"
+          },
+          "achievements": {
+            "total": "integer",
+            "highlighted": {
+              "_array_of": {
+                "icon": "string",
+                "localized_name": "string",
+                "archived": "integer",
+                "hidden": "integer",
+                "name": "string",
+                "path": "string"
+              },
+              "_example_length": 1
+            }
+          },
+          "release_date": {
+            "coming_soon": "boolean",
+            "date": "string"
+          },
+          "support_info": {
+            "url": "string",
+            "email": "string"
+          },
+          "background": "string",
+          "background_raw": "string",
+          "content_descriptors": {
+            "ids": {
+              "_array_of": "integer",
+              "_example_length": 2
+            },
+            "notes": "string"
+          },
+          "ratings": {
+            "usk": {
+              "rating": "string",
+              "descriptors": "string"
+            },
+            "agcom": {
+              "rating": "string",
+              "descriptors": "string"
+            },
+            "cadpa": {
+              "rating": "string"
+            },
+            "dejus": {
+              "rating": "string",
+              "descriptors": "string"
+            },
+            "steam_germany": {
+              "rating_generated": "string",
+              "rating": "string",
+              "required_age": "string",
+              "banned": "string",
+              "use_age_gate": "string",
+              "descriptors": "string"
+            },
+            "steam_australia": {
+              "rating_generated": "string",
+              "rating": "string",
+              "required_age": "string",
+              "banned": "string",
+              "use_age_gate": "string",
+              "descriptors": "string"
+            }
+          }
+        }
+      }
+    }
+  },
+  "reviews_service": {
+    "status": "ok",
+    "http_status": 200,
+    "structure": {
+      "response": {
+        "query_summary": {
+          "num_reviews": "integer",
+          "review_score": "integer",
+          "review_score_desc": "string",
+          "total_positive": "integer",
+          "total_negative": "integer",
+          "total_reviews": "integer"
+        },
+        "reviews": {
+          "_array_of": {
+            "recommendationid": "string",
+            "author": {
+              "steamid": "string",
+              "num_reviews": "integer",
+              "playtime_forever": "integer",
+              "playtime_last_two_weeks": "integer",
+              "playtime_at_review": "integer",
+              "last_played": "integer"
+            },
+            "language": "string",
+            "review": "string",
+            "timestamp_created": "integer",
+            "timestamp_updated": "integer",
+            "voted_up": "boolean",
+            "votes_up": "integer",
+            "votes_funny": "integer",
+            "weighted_vote_score": "number",
+            "comment_count": "integer",
+            "steam_purchase": "boolean",
+            "received_for_free": "boolean",
+            "written_during_early_access": "boolean",
+            "primarily_steam_deck": "boolean",
+            "refunded": "boolean"
+          },
+          "_example_length": 20
+        },
+        "cursor": "string",
+        "total_matching": "integer"
+      }
+    }
+  },
+  "reviews_legacy": {
+    "status": "circuit_open",
+    "http_status": null,
+    "structure": null
+  },
+  "players": {
+    "status": "ok",
+    "http_status": 200,
+    "structure": {
+      "response": {
+        "player_count": "integer",
+        "result": "integer"
+      }
+    }
+  },
+  "achievements": {
+    "status": "ok",
+    "http_status": 200,
+    "structure": {
+      "achievementpercentages": {
+        "achievements": {
+          "_array_of": {
+            "name": "string",
+            "percent": "string"
+          },
+          "_example_length": 1
+        }
+      }
+    }
+  }
+}
