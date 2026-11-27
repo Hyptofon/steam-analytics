@@ -112,7 +112,16 @@ run_probe <- function(ctx, cfg, out_dir, quick = FALSE) {
   # --- 3. Порівняння ендпоінтів відгуків (service vs legacy) ---------------------------------------
   ok_rev_idx <- which(vapply(rev, function(r) identical(r$status, "ok") && r$payload$total_reviews > 0, logical(1)))
   legacy_idx <- utils::head(ok_rev_idx, pc$n_legacy_compare)
-  leg <- lapply(legacy_idx, function(i) fetch_review_summary(ctx, ids$appid[i], kind = "legacy", source = "reviews_legacy"))
+  leg <- vector("list", length(legacy_idx))
+  for (k in seq_along(legacy_idx)) {
+    i <- legacy_idx[k]
+    leg[[k]] <- fetch_review_summary(ctx, ids$appid[i], kind = "legacy", source = "reviews_legacy")
+    if (isTRUE(ctx$sources$reviews_legacy$open)) {
+      leg <- leg[seq_len(k)]
+      log_warn("Probe: reviews_legacy зупинено breaker-ом достроково.")
+      break
+    }
+  }
   leg_ok <- vapply(leg, function(r) identical(r$status, "ok"), logical(1))
   cmp <- if (any(leg_ok)) {
     a <- vapply(legacy_idx[leg_ok], function(i) rev[[i]]$payload$total_reviews, numeric(1))
