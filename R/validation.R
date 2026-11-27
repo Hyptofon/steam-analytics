@@ -6,12 +6,12 @@ check_row <- function(name, severity, n_checked, n_violations, description) {
              passed = n_violations == 0, description = description, stringsAsFactors = FALSE)
 }
 
-validate_games <- function(df, cfg, reference_date) {
+validate_games <- function(df, cfg, reference_date, now_time = Sys.time()) {
   base <- df[df$in_analysis_base %in% TRUE, , drop = FALSE]
   rev_ok <- df[df$reviews_status %in% "ok", , drop = FALSE]
   paid <- df[df$price_status %in% "paid", , drop = FALSE]
   ts <- function(x) suppressWarnings(as.POSIXct(x, format = "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"))
-  now <- Sys.time()
+  now <- now_time
   rows <- list(
     check_row("appid_unique", "error", nrow(df), sum(duplicated(df$appid)), "AppID унікальні"),
     check_row("appid_positive", "error", nrow(df), sum(is.na(df$appid) | df$appid <= 0), "AppID — додатні цілі"),
@@ -34,7 +34,7 @@ validate_games <- function(df, cfg, reference_date) {
     check_row("timestamps_valid", "error", sum(!is.na(df$collected_details_utc)),
               sum(is.na(ts(df$collected_details_utc[!is.na(df$collected_details_utc)])) | ts(df$collected_details_utc[!is.na(df$collected_details_utc)]) > now),
               "час збору розбирається й не в майбутньому"),
-    check_row("genres_nonempty_in_base", "info", nrow(base), sum(!nzchar(base$genres)), "ігри без жодного жанру"),
+    check_row("genres_nonempty_in_base", "info", nrow(base), sum(is.na(base$genres) | !nzchar(base$genres)), "ігри без жодного жанру"),
     check_row("modes_unclassified_in_base", "info", nrow(base), sum(is.na(base$mode_group)), "ігри без категорій single/multi (не потрапляють у групи режимів)"),
     check_row("zero_reviews_in_base", "info", nrow(base), sum(base$total_reviews == 0, na.rm = TRUE), "ігри без жодного відгуку (справжній нуль)")
   )
