@@ -1,0 +1,27 @@
+"source","field","n_records","n_present","share_present"
+"appdetails","type",12,12,1
+"appdetails","name",12,12,1
+"appdetails","steam_appid",12,12,1
+"appdetails","required_age",12,12,1
+"appdetails","is_free",12,12,1
+"appdetails","dlc",12,11,0.916666666666667
+"appdetails","developers",12,12,1
+"appdetails","publishers",12,12,1
+"appdetails","platforms",12,12,1
+"appdetails","categories",12,12,1
+"appdetails","genres",12,12,1
+"appdetails","release_date",12,12,1
+"appdetails","supported_languages",12,12,1
+"appdetails","price_overview",12,7,0.583333333333333
+"appdetails","metacritic",12,10,0.833333333333333
+"appdetails","recommendations",12,12,1
+"appdetails","achievements",12,10,0.833333333333333
+"appdetails","price_overview [лише платні ігри]",8,7,0.875
+"appdetails","genres непорожній [ігри]",12,12,1
+"appdetails","categories непорожній [ігри]",12,12,1
+"appdetails","рік випуску розібраний [ігри]",12,12,1
+"appdetails","валюта = очікувана [платні ігри]",8,7,0.875
+"reviews","total_positive+total_negative=total_reviews",12,12,1
+"reviews","total_reviews > 0",12,12,1
+"reviews","reviews_objects_returned > 0 (при num_per_page=0)",12,12,1
+"players","player_count",12,12,1
