@@ -1,0 +1,194 @@
+---
+title: "Анатомія успіху відеоігор: зв'язок ціни та характеристик ігор із їхньою популярністю на платформі Steam"
+subtitle: "STEAM ANALYTICS — фінальне наукове дослідження (реплікація з розширенням)"
+author: "Войтюк Назарій Ігорович · група КН-41"
+date: today
+lang: uk
+bibliography: references.bib
+format:
+  html:
+    output-file: Report.html
+    theme: cosmo
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    code-fold: true
+    embed-resources: true
+    df-print: paged
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE, fig.width = 9, fig.height = 5.2)
+source(file.path("..", "R", "load_all.R"))
+source(file.path("..", "R", "chart_theme.R"))
+library(ggplot2)
+library(dplyr)
+
+root <- project_root("..")
+kr_path <- file.path(root, "outputs", "metadata", "key_results.json")
+if (!file.exists(kr_path)) {
+  stop("Відсутній outputs/metadata/key_results.json. Запустіть Rscript scripts/steam_analytics.R --stage=analyze на реальному snapshot.")
+}
+kr <- jsonlite::fromJSON(kr_path, simplifyVector = TRUE)
+
+snap_dir <- file.path(root, "data", "snapshots", kr$snapshot_id)
+games <- read_snapshot_games(snap_dir, verify = TRUE)
+base <- games[games$in_analysis_base %in% TRUE, , drop = FALSE]
+paid <- prepare_regression_sample(games, include_free = FALSE)
+
+rep_tbl <- readr::read_csv(file.path(root, "outputs", "tables", "replication_table4.csv"), show_col_types = FALSE)
+reg_tbl <- readr::read_csv(file.path(root, "outputs", "tables", "regression_models.csv"), show_col_types = FALSE)
+h3_tbl <- readr::read_csv(file.path(root, "outputs", "tables", "heterogeneity_h3.csv"), show_col_types = FALSE)
+diag_tbl <- readr::read_csv(file.path(root, "outputs", "tables", "diagnostics_summary.csv"), show_col_types = FALSE)
+gvif_tbl <- readr::read_csv(file.path(root, "outputs", "tables", "diagnostics_gvif.csv"), show_col_types = FALSE)
+rob_tbl <- readr::read_csv(file.path(root, "outputs", "tables", "robustness_checks.csv"), show_col_types = FALSE)
+plc_tbl <- readr::read_csv(file.path(root, "outputs", "tables", "placebo_permutations.csv"), show_col_types = FALSE)
+ver_tbl <- readr::read_csv(file.path(root, "outputs", "tables", "hypotheses_verdicts.csv"), show_col_types = FALSE)
+orig_tbl <- readr::read_csv(file.path(root, "outputs", "tables", "original_vs_us.csv"), show_col_types = FALSE)
+funnel_tbl <- readr::read_csv(file.path(root, "outputs", "tables", "sample_funnel.csv"), show_col_types = FALSE)
+miss_tbl <- readr::read_csv(file.path(root, "outputs", "tables", "missingness.csv"), show_col_types = FALSE)
+```
+
+# Анотація {.unnumbered}
+
+Дослідження перевіряє, чи зберігається позитивний зв'язок між ціною відеоігор та кількістю користувацьких відгуків на платформі Steam, зафіксований у роботі @rizani2023 (Table 4: кореляції `0.33–0.44`, $p < 0.05$), на самостійно зібраному актуальному датасеті (`r kr$snapshot_id`, база аналізу $N = `r kr$n_analysis_base`$, платних у регресії $N = `r kr$n_paid_regression`$). Ми поєднуємо наближену реплікацію шести груп (`Indie / Non-Indie × single / multi / both`) із розширеним пояснювальним регресійним моделюванням (`log1p(total_reviews)` на `log1p(price_usd)`, робастні похибки HC3 та кластерні SE за розробником), діагностикою специфікації, батареєю перевірок стійкості R1–R9 та стратифікованим перестановочним плацебо-тестом ($1\,000$ ітерацій). Головний результат моделі M3: коефіцієнт при `log1p(price_usd)` становить $\hat{\beta} = `r sprintf("%.3f", kr$m3_price$estimate)`$ (95% ДІ HC3: $[`r sprintf("%.3f", kr$m3_price$ci_low)`; `r sprintf("%.3f", kr$m3_price$ci_high)`]$, $R^2 = `r sprintf("%.3f", kr$m3_price$r2)`$). Результати трактуються суворо як статистична асоціація без причинних тверджень.
+
+# Вступ
+
+Чому одні ігри на Steam збирають сотні тисяч відгуків, тоді як тисячі інших залишаються майже непомітними? На етапі виходу або дослідження ринку ціна часто сприймається як сигнал позиціонування та масштабу продукту, однак емпірично не очевидно, чи вища ціна супроводжується більшою накопиченою популярністю після врахування віку гри, жанрів та бізнес-моделі.
+
+**Дослідницьке питання:** чи зберігається на самостійно зібраних відкритих даних Steam позитивний зв'язок між ціною гри та загальною кількістю відгуків, виявлений у @rizani2023 (Table 4), після врахування віку гри, тегу Indie, ігрових режимів та інших обґрунтованих характеристик?
+
+Попередні роботи дають неоднорідні орієнтири: @rizani2023 повідомляють помірну позитивну кореляцію `0.33–0.44` між ціною та кількістю оцінок, але не розкривають точні визначення змінних, метод кореляції та код; @lin2019reviews показують, що 36% відгуків не англійською, а кількість відгуків залежить від віку та знижок; натомість @deluisa2021 для іншої цілі (медіана гравців у другий місяць) знаходять близький до нуля зв'язок із ціною.
+
+**Головний результат уже у вступі:** на нашому власному наборі даних (`r kr$snapshot_id`, дата відліку `r kr$reference_date`, база аналізу $N = `r kr$n_analysis_base`$) оцінка реплікації H1 дає вердикт **`r kr$replication_A$overall_verdict`** (підтверджено `r kr$replication_A$n_confirmed`/6 груп). У пояснювальній регресії серед платних ігор ($N = `r kr$n_paid_regression`$) після повного контролю віку, Indie, режимів, жанрів та платформ (модель M3) частковий нахил при `log1p(price_usd)` становить **$`r sprintf("%.3f", kr$m3_price$estimate)`$** (95% ДІ HC3 $[`r sprintf("%.3f", kr$m3_price$ci_low)`; `r sprintf("%.3f", kr$m3_price$ci_high)`]$).
+
+**Внесок роботи:** (1) повністю відтворюваний власний конвеєр збору Steam API із захистом від витоків і пошкоджень; (2) прозоре розділення наближеної реплікації та регресійного переаналізу на спільній вибірці; (3) розширена діагностика, стійкість і стратифікований плацебо-контроль.
+
+Далі в розділах подано мотивацію (§3), огляд літератури (§4), протокол реплікації (§5), дані й методи (§6), EDA (§7), реплікацію (§8), регресійні моделі (§9), діагностику (§10), перевірки стійкості (§11), плацебо та неоднорідність (§12), обговорення (§13), обмеження (§14), висновки (§15) і відтворюваність (§16).
+
+# Мотивація
+
+Цифровий ринок ПК-ігор концентрований, а кількість відгуків виступає ключовим публічним сигналом накопиченої аудиторії. Втім між ціною та кількістю відгуків діють **дві протилежні сили**:
+
+1. **Сила (+) — масштаб і позиціонування:** вищу базову ціну частіше встановлюють проєкти з більшим бюджетом розробки, маркетингом та ширшим контентом, що залучають ширшу аудиторію і генерують більше відгуків.
+2. **Сила (−) — ціновий бар'єр попиту:** за інших рівних умов нижча ціна знижує поріг покупки, а безкоштовні та дешеві ігри здатні охопити масову аудиторію.
+
+Отже, знак і сила зв'язку ціни з популярністю в актуальній екосистемі Steam є **емпіричним питанням**, яке потребує перевірки на свіжих даних із чітким контролем віку, жанрів і бізнес-моделі.
+
+# Огляд літератури
+
+Огляд охоплює базову статтю для реплікації та 4 додаткові роботи з перевіреними повними текстами (`reports/references.bib`):
+
+- **Напрям A (ціна й популярність):** @rizani2023 аналізують об'єднаний набір Steam Store / SteamSpy / Achievements (згадуючи 49 227 та 18 658 ігор із внутрішньою розбіжністю) і повідомляють кореляцію ціни та `rating_total` у межах `0.33–0.44` ($p < 0.05$, Table 4). Водночас @deluisa2021 на ≈8 000 ігор у байєсівській ієрархічній моделі показують близьку до нуля асоціацію ціни з медіанним онлайном у другий місяць (`−0.001`).
+- **Напрям B (відгуки як проксі-метрика):** @lin2019reviews на 10,95 млн відгуків демонструють, що 36% відгуків написані не англійською (а наш власний probe-замір показав навіть вищу частку не-англомовних відгуків) і що накопичені відгуки залежать від віку й знижок — це обґрунтовує вибір `languages = ["all"]`, контроль віку та окрему перевірку ціни зі знижкою (R1).
+- **Напрям C (Indie та життєвий цикл):** @lin2017early показують, що 88% ігор Early Access мають жанровий тег *Indie*, тобто «Indie» є радше тегом магазину, ніж строгим індикатором бюджету; @aliev2025 ілюструють динаміку знижок на 18 іграх.
+
+# Протокол реплікації
+
+Детальний протокол зафіксовано у `docs/REPLICATION_PROTOCOL.md` до перегляду результатів основного snapshot:
+
+- **Тип реплікації:** наближена реплікація з розширенням на незалежних власних даних (оскільки код, дані та операційні визначення @rizani2023 недоступні).
+- **Змінні:** основна ціль — `total_reviews = total_positive + total_negative` (`IUserReviewsService/GetAppReviews/v1/`, усі мови, усі типи покупок, `filter_offtopic_activity=true`). Основний фактор — базова ціна `price_usd` у регіоні US.
+- **Критерії вердиктів:** зафіксовані правила поправки Холма (6 груп H1), спільна вибірка для M1–M3, вимога HC3 та позитивного знака в обов'язкових перевірках стійкості для H2, двосторонній тест взаємодії `P × indie` для H3.
+
+# Дані та методи
+
+Дані зібрано безпосередньо через інтерфейси Steam (`IStoreService/GetAppList/v1/`, `appdetails`, `IUserReviewsService/GetAppReviews/v1/`, `ISteamUserStats/GetNumberOfCurrentPlayers/v1/`) за детермінованим префіксом перестановки каталогу (`seed` із `config/collection.yml`). Сімейство регресійних моделей оцінюється методом OLS із робастними стандартними похибками HC3 (і кластерними SE за `developer_main`):
+
+$$Y_i = \beta_0 + \beta_1 \log(1 + \text{price}_i) + f_{\text{ns}}(\text{age}_i) + \gamma_1 \text{Indie}_i + \gamma_2^\top \text{Mode}_i + \delta^\top \text{Genres}_i + \theta \text{Platforms}_i + \varepsilon_i$$
+
+де $Y_i = \log(1 + \text{total\_reviews}_i)$.
+
+```{r tbl-funnel}
+knitr::kable(funnel_tbl, caption = "Воронка відбору спостережень snapshot")
+```
+
+# Розвідувальний аналіз даних (EDA)
+
+```{r fig-eda-price-reviews, fig.cap="Зв'язок базової ціни та накопичених відгуків (платні ігри; обидві осі у шкалі log1p)"}
+ggplot(paid, aes(x = P, y = Y)) +
+  geom_hex(bins = 32) +
+  geom_smooth(method = "lm", formula = y ~ x, color = STEAM_PALETTE$coral, linewidth = 1) +
+  scale_fill_gradient(low = STEAM_PALETTE$surface_light, high = STEAM_PALETTE$blue) +
+  labs(title = "Взаємозв'язок log1p(ціни) та log1p(total_reviews) серед платних ігор",
+       subtitle = sprintf("N = %d платних ігор; лінія OLS показує неконтрольований тренд", nrow(paid)),
+       x = "log1p(price_usd)", y = "log1p(total_reviews)", fill = "Ігор",
+       caption = paste("Джерело:", kr$snapshot_id)) +
+  theme_steam_eda()
+```
+
+# Результати реплікації (H1)
+
+```{r tbl-replication}
+knitr::kable(orig_tbl, caption = "Порівняння наших групових оцінок Spearman/Pearson із Table 4 (Rizani et al., 2023)")
+```
+
+# Регресійні результати (M1–M3, M3F)
+
+```{r tbl-regression}
+reg_p <- reg_tbl[reg_tbl$term == "P", c("model", "se_type", "n", "estimate", "std_error", "ci_low", "ci_high", "p_value", "r2")]
+knitr::kable(reg_p, digits = 4, caption = "Порівняння коефіцієнта log1p(price_usd) у моделях M1–M3, M3_CL та M3F")
+```
+
+# Діагностика моделей
+
+```{r tbl-diag}
+knitr::kable(diag_tbl, digits = 4, caption = "Зведення діагностичних перевірок моделі M3")
+```
+
+```{r tbl-gvif}
+knitr::kable(gvif_tbl, digits = 3, caption = "Перевірка мультиколінеарності (GVIF) моделі M3")
+```
+
+# Перевірки стійкості (R1–R10)
+
+```{r tbl-robustness}
+knitr::kable(rob_tbl[, c("spec_id", "changed", "n", "estimate", "ci_low", "ci_high", "verdict")],
+             digits = 4, caption = "Результати батареї перевірок стійкості (кожна змінює одну умову)")
+```
+
+# Плацебо-тест та неоднорідність (H3)
+
+```{r tbl-h3}
+knitr::kable(h3_tbl, digits = 4, caption = "Оцінка неоднорідності зв'язку між Indie та Non-Indie (контраст у M2)")
+```
+
+```{r fig-placebo, fig.cap="Стратифікований перестановочний плацебо-тест (1 000 ітерацій усередині страт вік × Indie)"}
+ggplot(plc_tbl, aes(x = beta)) +
+  geom_histogram(bins = 35, fill = STEAM_PALETTE$neutral, color = "white") +
+  geom_vline(xintercept = kr$placebo$observed_beta, color = STEAM_PALETTE$coral, linewidth = 1.2) +
+  labs(title = "Розподіл плацебо-коефіцієнтів vs фактичний коефіцієнт M2",
+       subtitle = sprintf("b_obs = %.4f | емпіричне p = %.4f (N_iter = %d)",
+                          kr$placebo$observed_beta, kr$placebo$empirical_p, kr$placebo$n_iter),
+       x = "Перестановочний коефіцієнт P*", y = "Кількість ітерацій") +
+  theme_steam_eda()
+```
+
+# Обговорення
+
+Порівняння результатів H1, M1–M3 та батареї стійкості дозволяє відокремити загальноринкову кореляцію від часткового зв'язку після контролю віку, жанрів та ігрових режимів. Навіть за наявності позитивного зв'язку, його не можна інтерпретувати як причинний ефект ціни через спостережний характер даних та неспостережуваний бюджет розробки.
+
+# Обмеження
+
+1. **Спостережний дизайн:** відсутність експериментальної або квазіекспериментальної варіації ціни означає наявність неспостережуваного змішування (якість, бюджет студії, маркетинг).
+2. **Метрика популярності:** `total_reviews` відображає активність користувачів, але **не** є кількістю проданих копій.
+3. **Поточний зріз:** базова ціна фіксується на момент збору (`r kr$reference_date`), а не на дату релізу; каталог не містить ігор, вилучених із магазину (ефект виживання).
+4. **Класифікація Indie:** `genre_indie` є тегом магазину Steam, а не незалежною характеристикою розміру студії.
+5. **Орієнтовність реплікації:** джерело відгуків (`GetAppReviews`) відрізняється від SteamSpy у @rizani2023.
+
+# Висновки
+
+```{r tbl-verdicts}
+knitr::kable(ver_tbl, caption = "Підсумкова таблиця вердиктів за гіпотезами H1–H3")
+```
+
+# Відтворюваність
+
+Увесь аналіз відтворюється автономно без мережевих запитів до Steam API через запечатаний snapshot (`r kr$snapshot_id`, перевірений SHA-256), фіксований `seed = 20261126`, середовище R (`renv.lock`) та єдину команду:
+`Rscript scripts/steam_analytics.R --stage=analyze && Rscript scripts/steam_analytics.R --stage=render`.
+
+# Література {.unnumbered}
+
+::: {#refs}
+:::
