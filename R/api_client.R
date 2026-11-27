@@ -1,8 +1,9 @@
 # HTTP-клієнт для всіх джерел Steam. Єдине місце, де виконуються мережеві запити.
 #
-# Властивості (вимоги §9):
+# Властивості (вимоги §9, P1-04):
 #   * мінімальний інтервал між запитами до кожного джерела (rate limiter);
-#   * загальний бюджет запитів на запуск;
+#   * загальний бюджет запитів на запуск І добовий (24h) бюджет між перезапусками;
+#   * персистентний http_state.json (last_at, slowdown, retry_after_until, rolling 24h budget, halt_reason);
 #   * обмежені повторні спроби з exponential backoff і детермінованим джитером;
 #   * повага до Retry-After; адаптивне сповільнення після HTTP 429;
 #   * окрема обробка 404, 403, 429, 5xx, мережевих помилок і пошкодженого JSON;
@@ -13,16 +14,24 @@
 new_http_context <- function(cfg, key = Sys.getenv("STEAM_API_KEY", ""),
                              clock = function() as.numeric(Sys.time()),
                              sleep = Sys.sleep,
-                             now_time = Sys.time) {
+                             now_time = Sys.time,
+                             state_path = NULL) {
   ctx <- new.env(parent = emptyenv())
   ctx$cfg <- cfg
   ctx$key <- key
   ctx$clock <- clock
   ctx$sleep <- sleep
   ctx$now_time <- now_time      # час спостереження для collected_at_utc (у тестах підміняється)
+  ctx$state_path <- state_path
   ctx$requests_made <- 0L
+  now_epoch <- clock()
+  ctx$daily_window_start <- now_epoch
+  ctx$daily_requests_made <- 0L
   ctx$sources <- new.env(parent = emptyenv())
   log_register_secret(key)
+  if (!is.null(state_path) && file.exists(state_path)) {
+    load_http_state(ctx, state_path)
+  }
   ctx
 }
 
@@ -33,6 +42,7 @@ source_state <- function(ctx, source) {
     st$last_at <- NA_real_
     st$slowdown <- 1
     st$ok_streak <- 0L
+    st$retry_after_until <- NA_real_
     st$consecutive_failures <- 0L
     st$forbidden_streak <- 0L
     st$rate_limited_streak <- 0L
@@ -48,6 +58,63 @@ source_state <- function(ctx, source) {
   st
 }
 
+save_http_state <- function(ctx, path = ctx$state_path) {
+  if (is.null(path) || !nzchar(path)) return(invisible(FALSE))
+  ensure_dir(dirname(path))
+  src_names <- ls(ctx$sources)
+  sources_out <- lapply(src_names, function(s) {
+    st <- ctx$sources[[s]]
+    list(
+      last_at_epoch = st$last_at,
+      last_at_utc = if (is.na(st$last_at)) NA_character_ else utc_iso(as.POSIXct(st$last_at, origin = "1970-01-01", tz = "UTC")),
+      slowdown = st$slowdown,
+      ok_streak = st$ok_streak,
+      retry_after_until_epoch = st$retry_after_until,
+      last_halt_reason = st$halt_reason
+    )
+  })
+  names(sources_out) <- src_names
+  state <- list(
+    saved_utc = utc_iso(ctx$now_time()),
+    daily_window_start_epoch = ctx$daily_window_start,
+    daily_requests_made = ctx$daily_requests_made,
+    sources = sources_out
+  )
+  tmp <- paste0(path, ".tmp")
+  writeLines(to_json(state, pretty = TRUE), tmp, useBytes = TRUE)
+  file.rename(tmp, path)
+  invisible(TRUE)
+}
+
+load_http_state <- function(ctx, path = ctx$state_path) {
+  if (is.null(path) || !file.exists(path)) return(invisible(FALSE))
+  raw <- tryCatch(jsonlite::fromJSON(path, simplifyVector = FALSE), error = function(e) NULL)
+  if (is.null(raw) || !is.list(raw)) return(invisible(FALSE))
+  now_epoch <- ctx$clock()
+  ws <- as.numeric(raw$daily_window_start_epoch %||% now_epoch)
+  if (!is.na(ws) && (now_epoch - ws) < 86400 && (now_epoch - ws) >= 0) {
+    ctx$daily_window_start <- ws
+    ctx$daily_requests_made <- as.integer(raw$daily_requests_made %||% 0L)
+  } else {
+    ctx$daily_window_start <- now_epoch
+    ctx$daily_requests_made <- 0L
+  }
+  if (is.list(raw$sources)) {
+    for (s in names(raw$sources)) {
+      saved <- raw$sources[[s]]
+      st <- source_state(ctx, s)
+      la <- suppressWarnings(as.numeric(saved$last_at_epoch %||% NA_real_))
+      if (!is.na(la) && la <= now_epoch) st$last_at <- la
+      sd <- suppressWarnings(as.numeric(saved$slowdown %||% 1))
+      if (!is.na(sd) && sd >= 1) st$slowdown <- min(sd, ctx$cfg$http$slowdown_max %||% 8)
+      st$ok_streak <- as.integer(saved$ok_streak %||% 0L)
+      ra <- suppressWarnings(as.numeric(saved$retry_after_until_epoch %||% NA_real_))
+      if (!is.na(ra) && ra > now_epoch) st$retry_after_until <- ra
+    }
+  }
+  invisible(TRUE)
+}
+
 steam_url <- function(cfg, host, path) {
   paste0(sub("/+$", "", cfg$hosts[[host]]), path)
 }
@@ -56,12 +123,25 @@ rate_limit_wait <- function(ctx, source) {
   st <- source_state(ctx, source)
   base <- ctx$cfg$rate_limits[[source]]$min_interval_seconds %||% 2
   interval <- base * st$slowdown
-  if (!is.na(st$last_at)) {
-    wait <- st$last_at + interval - ctx$clock()
-    if (wait > 0) ctx$sleep(wait)
+  now <- ctx$clock()
+  target_at <- now
+  if (!is.na(st$last_at)) target_at <- max(target_at, st$last_at + interval)
+  if (!is.na(st$retry_after_until) && st$retry_after_until > now) {
+    rem <- st$retry_after_until - now
+    if (rem > ctx$cfg$http$max_retry_after_seconds) {
+      open_breaker(st, source, sprintf("Активний Retry-After (залишилось %.0f с > дозволених %d с)",
+                                       rem, ctx$cfg$http$max_retry_after_seconds))
+      return(invisible(FALSE))
+    }
+    target_at <- max(target_at, st$retry_after_until)
+  }
+  wait <- target_at - now
+  if (wait > 0) ctx$sleep(wait)
+  if (!is.na(st$retry_after_until) && ctx$clock() >= st$retry_after_until) {
+    st$retry_after_until <- NA_real_
   }
   st$last_at <- ctx$clock()
-  invisible(NULL)
+  invisible(TRUE)
 }
 
 backoff_delay <- function(attempt, cfg_http, salt = "") {
@@ -159,6 +239,22 @@ make_result <- function(status, http_status = NA_integer_, json = NULL, attempts
        retry_after = retry_after, error = error, snippet = snippet)
 }
 
+check_budgets <- function(ctx) {
+  now <- ctx$clock()
+  if ((now - ctx$daily_window_start) >= 86400) {
+    ctx$daily_window_start <- now
+    ctx$daily_requests_made <- 0L
+  }
+  if (ctx$requests_made >= ctx$cfg$budgets$max_requests_per_run) {
+    return("run_budget")
+  }
+  daily_cap <- ctx$cfg$budgets$max_requests_per_day %||% 90000L
+  if (ctx$daily_requests_made >= daily_cap) {
+    return("daily_budget")
+  }
+  NULL
+}
+
 # Головна функція: GET із повторними спробами. `salt` робить джитер різним для різних запитів.
 steam_get <- function(ctx, source, url, query = list(), salt = "") {
   st <- source_state(ctx, source)
@@ -166,11 +262,18 @@ steam_get <- function(ctx, source, url, query = list(), salt = "") {
   if (st$open) return(make_result("circuit_open", error = st$halt_reason))
   attempts <- 0L
   repeat {
-    if (ctx$requests_made >= ctx$cfg$budgets$max_requests_per_run) {
-      return(make_result("budget_exhausted", attempts = attempts))
+    b_hit <- check_budgets(ctx)
+    if (!is.null(b_hit)) {
+      save_http_state(ctx)
+      msg <- if (b_hit == "daily_budget") "Добовий бюджет запитів вичерпано" else "Бюджет запитів за запуск вичерпано"
+      return(make_result("budget_exhausted", attempts = attempts, error = msg))
     }
-    rate_limit_wait(ctx, source)
+    if (!isTRUE(rate_limit_wait(ctx, source))) {
+      save_http_state(ctx)
+      return(make_result("circuit_open", attempts = attempts, error = st$halt_reason))
+    }
     ctx$requests_made <- ctx$requests_made + 1L
+    ctx$daily_requests_made <- ctx$daily_requests_made + 1L
     attempts <- attempts + 1L
     att <- perform_once(ctx, url, query)
 
@@ -189,17 +292,23 @@ steam_get <- function(ctx, source, url, query = list(), salt = "") {
     terminal <- kind %in% c("ok", "not_found", "forbidden", "client_error")
     if (kind == "rate_limited") {
       st$slowdown <- min(http$slowdown_max, st$slowdown * http$slowdown_on_429)
+      if (!is.na(att$retry_after)) {
+        st$retry_after_until <- max(st$retry_after_until %||% 0, ctx$clock() + att$retry_after, na.rm = TRUE)
+      }
       log_warn("HTTP 429 від '", source, "': інтервал збільшено до ",
                round(st$slowdown * ctx$cfg$rate_limits[[source]]$min_interval_seconds, 2), " с.")
       if (!is.na(att$retry_after) && att$retry_after > http$max_retry_after_seconds) {
         open_breaker(st, source, sprintf("Retry-After = %.0f с перевищує дозволені %d с", att$retry_after, http$max_retry_after_seconds))
         update_breaker(ctx, source, "rate_limited")
+        save_http_state(ctx)
         return(make_result("rate_limited", att$http_status, attempts = attempts, retry_after = att$retry_after))
       }
+      save_http_state(ctx)
     }
     if (terminal || attempts > http$max_retries) {
       status <- if (kind == "ok") "ok" else kind
       update_breaker(ctx, source, status)
+      if (st$open || (ctx$requests_made %% 25L == 0L)) save_http_state(ctx)
       return(make_result(status, att$http_status, json = json, attempts = attempts,
                          retry_after = att$retry_after, error = att$error, snippet = snippet))
     }
@@ -207,7 +316,13 @@ steam_get <- function(ctx, source, url, query = list(), salt = "") {
              else backoff_delay(attempts, http, salt = paste(source, salt))
     log_info("Повтор ", attempts, "/", http$max_retries, " для '", source, "' (", kind, "), пауза ", round(delay, 1), " с.")
     ctx$sleep(delay)
-    if (st$open) return(make_result("circuit_open", attempts = attempts, error = st$halt_reason))
+    if (!is.na(st$retry_after_until) && ctx$clock() >= st$retry_after_until) {
+      st$retry_after_until <- NA_real_
+    }
+    if (st$open) {
+      save_http_state(ctx)
+      return(make_result("circuit_open", attempts = attempts, error = st$halt_reason))
+    }
   }
 }
 
