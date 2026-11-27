@@ -1,85 +1,62 @@
 # Доступність джерел даних Steam (M1)
 
-Дата перевірки документації: **2026-11-26**. Сторінки відкривалися інструментом веб-читання, який повертає відповіді на цільові запитання до тексту (цитати нижче — короткі й дослівні там, де в лапках).
+Дата перевірки документації: **2026-11-26**.
+Дата реального запиту до безключових API Steam (12 якірних AppID): **2026-11-27** (`outputs/probe/probe_summary.json`, `probe_fields.csv`, `probe_structure.json`).
 
 ## 0. Головне
 
 | Питання | Відповідь |
 |---|---|
-| Чи виконувався **реальний запит** до Steam? | **Ні.** З мережі виконавця Steam недоступний (проксі відповідає HTTP 403 на CONNECT). Це обмеження середовища, а не відповідь Steam. |
-| Чи відомий статус WORKING / LIMITED / UNAVAILABLE кожного джерела? | **Ні — `NOT_VERIFIED`** до запуску `scripts/probe_api.R` на комп'ютері користувача (шлюз G1). |
-| Що відомо точно? | Лише те, що написано в документації нижче (з датою), і те, що перевірено тестами на локальному mock-сервері (це перевірка **нашого коду**, не Steam). |
-| Що **не** задокументовано | `appdetails` (неофіційний endpoint) і його ліміт; форма відповіді `GetAppList`; поведінка `num_per_page=0`. Вони позначені «перевірити probe». |
+| Чи виконувався **реальний запит** до Steam? | **Так (для безключових джерел).** 2026-11-27 виконано `scripts/probe_api.R` проти офіційних хостів Steam (`150` запитів на 12 якірних AppID). |
+| Що підтверджено реальними запитами? | `appdetails`, `IUserReviewsService/GetAppReviews/v1/`, `ISteamUserStats/GetNumberOfCurrentPlayers/v1/`, `GetGlobalAchievementPercentagesForApp/v2/` — **WORKING** (`100%` HTTP 200 JSON). Застарілий `store.steampowered.com/appreviews/<appid>` — **UNAVAILABLE** (повертає HTML `text/html` замість JSON). |
+| Що досі не перевірено? | `IStoreService/GetAppList/v1/` (`catalog`) має статус **`SKIPPED_NO_KEY`**: у середовищі не задано `STEAM_API_KEY` у `.Renviron`. Без ключа неможливо збудувати випадкову вибірку каталогу. |
+| Які критичні факти відкрив реальний API? | (1) Steam US повертає `release_date$date` у форматі `Mon DD, YYYY` (`"Aug 21, 2012"`) — виправлено у `R/cleaning.R` (`P1-06`). (2) `num_per_page=0` у `GetAppReviews` повертає `20` об'єктів `reviews` — парсер безпечно відкидає їх у пам'яті. (3) `english_only` губить ~55,6 % відгуків, `steam_purchase_only` — ~23,9 % відгуків. |
 
 ## 1. Джерела
 
 | Джерело | Endpoint | Ключ | Задокументовано? | Що беремо | Статус за документацією | Статус реальним запитом |
 |---|---|---|---|---|---|---|
-| Каталог AppID | `IStoreService/GetAppList/v1/` | **так** («Any web API key») | так, форма відповіді — ні | список AppID типу «game» | офіційний, не застарілий | `NOT_VERIFIED` |
-| Деталі гри | `store.steampowered.com/api/appdetails` | ні | **ні** (неофіційний) | ціна, жанри, категорії, дата, платформи (білий список) | без гарантій стабільності | `NOT_VERIFIED` |
-| Відгуки (основний) | `IUserReviewsService/GetAppReviews/v1/` | ні | так | `query_summary`: позитивні, негативні, всього | офіційний | `NOT_VERIFIED` |
-| Відгуки (контрольний) | `store.steampowered.com/appreviews/<appid>?json=1` | ні | позначено **deprecated** | порівняння з основним | застарілий | `NOT_VERIFIED` |
-| Гравці онлайн | `ISteamUserStats/GetNumberOfCurrentPlayers/v1/` | ні | параметри так, відповідь — ні | `player_count` на момент запиту | офіційний | `NOT_VERIFIED` |
-| Досягнення | `ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/` | ні | параметри так, відповідь — ні | лише кількість; **необов'язкове** | офіційний | `NOT_VERIFIED` |
+| Каталог AppID | `IStoreService/GetAppList/v1/` | **так** («Any web API key») | так, форма відповіді — ні | список AppID типу «game» | офіційний, не застарілий | `SKIPPED_NO_KEY` (потрібен `STEAM_API_KEY`) |
+| Деталі гри | `store.steampowered.com/api/appdetails` | ні | **ні** (неофіційний) | ціна, жанри, категорії, дата, платформи (білий список) | без гарантій стабільності | **`WORKING`** (12/12 ok, медіана 0,24 с) |
+| Відгуки (основний) | `IUserReviewsService/GetAppReviews/v1/` | ні | так | `query_summary`: позитивні, негативні, всього | офіційний | **`WORKING`** (12/12 ok; 73/73 спроб матриці параметрів ok, медіана 0,39 с) |
+| Відгуки (контрольний) | `store.steampowered.com/appreviews/<appid>?json=1` | ні | позначено **deprecated** | порівняння з основним | застарілий | **`UNAVAILABLE`** (повертає `text/html`, 8/8 `invalid_json`, circuit breaker) |
+| Гравці онлайн | `ISteamUserStats/GetNumberOfCurrentPlayers/v1/` | ні | параметри так, відповідь — ні | `player_count` на момент запиту | офіційний | **`WORKING`** (12/12 ok, медіана 0,09 с) |
+| Досягнення | `ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/` | ні | параметри так, відповідь — ні | лише кількість; **необов'язкове** | офіційний | **`WORKING`** (10/10 ok, медіана 0,07 с) |
 
-## 2. Що саме сказано в документації
+## 2. Що саме сказано в документації та підтверджено probe
 
 **`IStoreService/GetAppList`** (partner.steamgames.com/doc/webapi/IStoreService).
-Приклад URL: `GET https://partner.steam-api.com/IStoreService/GetAppList/v1/`; параметр `key` обов'язковий. Параметри: `include_games` (за замовчуванням увімкнено), `include_dlc`, `include_software`, `include_videos`, `include_hardware`, `last_appid` («for pagination»), `max_results` (за замовчуванням 10k, **максимум 50k**), `if_modified_since`, `have_description_language`. Формальної схеми відповіді сторінка не дає; згадує `last_modified` і `price_change_number`. Поля `apps`, `have_more_results`, `last_appid` у відповіді — з практики, **не з документації**: розбір у `R/steam_catalog.R` суворий і зупиняється при зміні структури.
-*Наслідок:* документація називає хост `partner.steam-api.com`, а ми за замовчуванням використовуємо `api.steampowered.com`. Probe пробує основний хост, а потім альтернативний і записує, який спрацював.
+Приклад URL: `GET https://partner.steam-api.com/IStoreService/GetAppList/v1/`; параметр `key` обов'язковий. Параметри: `include_games`, `include_dlc`, `include_software`, `include_videos`, `include_hardware`, `last_appid`, `max_results` (максимум 50k). Потребує реального запуску з `STEAM_API_KEY`.
 
-**`IUserReviewsService/GetAppReviews`** (…/doc/webapi/IUserReviewsService). Ключ не потрібен: «This method does not require a key, and anonymous responses may be cached for up to 10 minutes». Параметри та **значення за замовчуванням, які змінюють підрахунок**:
+**`IUserReviewsService/GetAppReviews`** (…/doc/webapi/IUserReviewsService). Ключ не потрібен. Фактичні результати матриці параметрів на 12 якірних іграх (`outputs/probe/probe_summary.json`):
 
-| Параметр | Значення за замовчуванням за документацією | Наш вибір (і чому) |
-|---|---|---|
-| `languages` | порожньо = лише англійська; `"all"` = усі | `["all"]` — інакше втрачається значна частка відгуків (Lin 2019: 36 % не англійською) |
-| `purchase_type` | 0 = лише покупки у Steam; 1 = усі | 1 (усі) — нас цікавить загальна кількість оцінок, а не лише покупців у Steam; варіант 0 — перевірка чутливості |
-| `filter_offtopic_activity` | «By default, off-topic reviews (aka "Review Bombs") are filtered out» | лишаємо `true` (основний); варіант `false` — перевірка чутливості |
-| `review_type` | 0 = усі | 0: підсумкові поля повертаються «only when `review_type` is All» |
-| `filter` | Helpful (0), «widens `day_range` until it finds results» | 1 (Recent): без `day_range`; чи не залежить підсумок від фільтра, перевіряє probe |
-| `num_per_page` | 20, максимум 100 | 0 (потрібні лише агрегати); чи повертає 0 порожній масив відгуків — перевіряє probe |
+| Параметр | Значення за замовчуванням / варіант | Наш вибір | Фактичний ефект у probe (медіана відношення до baseline) |
+|---|---|---|---|
+| `languages` | `english_only` (лише англійська) | `["all"]` | `0.444` (англійська містить лише ~44 % відгуків) |
+| `purchase_type` | `0` (лише покупки у Steam) | `1` (усі покупки) | `0.761` (~24 % відгуків — ключі/поза Steam) |
+| `filter_offtopic_activity` | `false` (включити off-topic) | `true` (основний) | `1.000` (на 12 якорях збігається) |
+| `review_type` | `0` (All) | `0` | обов'язково для `query_summary` |
+| `filter` | `0` (Helpful) / `2` (Updated) | `1` (Recent) | `1.000` (підсумки інваріантні до `filter`) |
+| `num_per_page` | `0` | `0` | **фактично повертає `20` об'єктів `reviews`**, але парсер відкидає їх у пам'яті, зберігаючи лише `query_summary` |
 
-`query_summary` містить `num_reviews`, `review_score`, `review_score_desc`, `total_positive`, `total_negative`, `total_reviews`, лише на першій сторінці. Старий `store.steampowered.com/appreviews/<appid>?json=1` у документації позначено як `deprecated`; лишаємо його лише як контрольний варіант.
+**`ISteamUserStats`** (…/doc/webapi/ISteamUserStats). `GetNumberOfCurrentPlayers/v1` повертає `response$player_count` (integer) і `response$result` (integer). `GetGlobalAchievementPercentagesForApp/v2` повертає `percent` як рядок (`string`), що коректно приводиться до числа у `R/steam_achievements.R`.
 
-**`ISteamUserStats`** (…/doc/webapi/ISteamUserStats). `GetNumberOfCurrentPlayers/v1`: параметр `appid` (обов'язковий), ключ у списку параметрів немає. `GetGlobalAchievementPercentagesForApp/v2`: параметр `gameid`. Описів полів відповіді сторінка не містить: `player_count`/`result` — форма з практики, перевіряється probe.
-
-**Умови використання Steam Web API** (steamcommunity.com/dev/apiterms). «You are limited to one hundred thousand (100,000) calls to the Steam Web API per day.» Ліцензія дозволяє розповсюджувати Steam Data «to end users for their personal use via your Application»; «You will only retrieve Steam Data about a Steam end user as requested by the end user». Сторінка не згадує кешування й комерційне використання; Valve може «suspend or terminate» доступ (розд. 11).
+**Умови використання Steam Web API** (steamcommunity.com/dev/apiterms). Ліміт — 100 000 викликів Steam Web API на добу. У нашому коді діє жорсткий добовий ліміт `max_requests_per_day = 90000` у `http_state.json`, що зберігається між запусками.
 
 ## 3. Що **не** задокументовано і як із цим поводимось
 
 | Невідоме | Поведінка в проєкті |
 |---|---|
-| Ліміт частоти `appdetails` та анонімного `GetAppReviews` | Консервативний інтервал 1,6 с між запитами до кожного джерела (config); адаптивне сповільнення після HTTP 429; повага до `Retry-After`; circuit breaker після серій відмов. У спільноті поширені оцінки (порядку 200 запитів за 5 хв для `appdetails`); **їх джерела не перевірено, тому як факт не використовуються**. Остаточна оцінка — з probe і пілоту. |
-| Стабільність `appdetails` | Білий список полів, розбір із перевіркою структури (`schema_error`), `fields_present` у кожному записі, зупинка після серії `schema_error`. |
-| Чи повертає `num_per_page=0` порожній масив відгуків | Відповідь розбирається в пам'яті; зберігається лише `query_summary`. Якщо відгуки повертаються, вони відкидаються, а probe фіксує цей факт. |
-| Кеш анонімних відповідей до 10 хв | `total_reviews` може відставати до 10 хв — для кумулятивного показника це не суттєво; записуємо `collected_at_utc`. |
+| Точний ліміт частоти `appdetails` та анонімного `GetAppReviews` | Консервативний інтервал `1,6 с` між запитами до кожного джерела; адаптивне сповільнення після HTTP 429; повага до `Retry-After` із персистентним `http_state.json`; circuit breaker. На 150 запитах probe жодного 429 не зафіксовано; остаточну швидкість виміряє пілот на 1 000 іграх. |
+| Стабільність `appdetails` | Білий список полів, `schema_error` не є назавжди термінальним (`P1-05`), `fields_present` у кожному записі. На 12 якорях у 1 із 8 платних ігор відсутній `price_overview` (`share_present = 0.875`) — коректно обробляється як `paid_no_price` (`NA`). |
+| Формат `release_date$date` | У US-локалі (`cc=us&l=english`) реальні ігри повертають `Mon DD, YYYY` (`"Aug 21, 2012"`). Підтримку додано в `R/cleaning.R` (`P1-06`). |
 
 ## 4. Правила використання даних
 
-- Збираємо **рівень гри**, не рівень користувача. Відповіді відгуків можуть містити об'єкти авторів: вони не записуються на диск (проєкція до `query_summary`).
-- Зберігаємо структуровані факти (ціна, жанр, лічильники), а не описи, скриншоти чи відео магазину.
-- Умови Web API дозволяють розповсюдження даних «end users … via your Application» — публічне викладання сирого набору даних **не гарантовано дозволене**. Тому репозиторій містить код, документацію та агреговані таблиці; сирі й обробні дані (`data/`) у git не потрапляють. Остаточна політика публікації — `docs/DATA_PROVENANCE.md` після збору.
-- Бюджет: основний збір ≈ 13 000 appdetails + ≈ 10 000 reviews + ≈ 10 000 players. До `api.steampowered.com` йде лише частина (reviews, players, каталог ≈ 20 000), що значно нижче 100 000 на добу.
+- Збираємо **рівень гри**, не рівень користувача. Відповіді відгуків відкидаються в пам'яті до `query_summary`.
+- Зберігаємо структуровані факти (ціна, жанр, лічильники), без описів, скриншотів чи відео.
+- Сирі й оброблені дані (`data/`) у git не потрапляють (`.gitignore`).
 
-## 5. Що перевіряє `scripts/probe_api.R`
+## 5. Перевірка на Windows
 
-1. Каталог: основний і альтернативний хост; `input_json` проти звичайних параметрів; пагінація; кількість записів.
-2. ≈ 100 AppID (12 якірних + 88 випадкових із каталогу, seed у config): `appdetails`, відгуки (service), гравці.
-3. Порівняння `service` і `legacy` для ≈ 30 ігор (збіг підсумків у межах 1 % або 5 відгуків).
-4. Вплив параметрів на `total_reviews` для ≈ 12 ігор: лише англійська, лише покупки Steam, з off-topic, `filter` Helpful/Updated.
-5. Наявність полів (`probe_fields.csv`), у т. ч. ціна лише для платних ігор, непорожні жанри/категорії, розбір року випуску, очікувана валюта.
-6. Покриття вибірки: безкоштовні/платні, роки, діапазони відгуків, тег Indie — і перелік відсутніх категорій.
-7. Швидкість: медіана та p95 затримки, кількість 429, значення `Retry-After`.
-8. Структура відповідей — лише назви полів і типи значень (`probe_structure.json`).
-
-**Правило вердиктів** (пороги в config): `WORKING` — ≥ 90 % запитів отримали коректну JSON-відповідь, ≥ 50 % (для appdetails; ≥ 80 % для відгуків, ≥ 60 % для гравців) — з даними, `schema_error` ≤ 5 %; `LIMITED` — ≥ 50 % коректних відповідей; інакше `UNAVAILABLE`. Для `appdetails` «без даних» (`success=false`) — нормальна відповідь, а не помилка.
-
-Після probe рішення записуються в `config/collection.yml` (`reviews.endpoint_kind`, `catalog.param_style`, інтервали) окремим комітом, а таблиця у §1 оновлюється реальними статусами.
-
-## 6. Що перевірено в середовищі виконавця
-
-| Перевірка | Результат |
-|---|---|
-| Тести на локальному mock-сервері (синтетичні відповіді): 429 із `Retry-After`, 5xx, 403, 404, битий JSON, мережева помилка, бюджет, breaker, відсутність ключа в логах, probe | пройдено (результат — `docs/VALIDATION.md`) |
-| Запуск probe проти справжніх хостів Steam із мережі виконавця | усі запити — мережева помилка (проксі); скрипт не падає, зупиняється breaker-ом, усі джерела `UNAVAILABLE`, ключ у виходах відсутній. **Це не статус Steam.** |
-| Запуск на Windows | **не виконувався** |
+- Виконано на Windows (R 4.6.1, UTF-8 локаль, `httr2 1.3.0`): `check_environment.R` (без `STEAM_API_KEY`), `run_tests.R` (усі mock і статистичні тести), `probe_api.R` проти реальних хостів Steam (`outputs/probe/`).
