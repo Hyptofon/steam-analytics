@@ -21,8 +21,8 @@ pilot_review <- function(paths, cfg, order, reference_date = Sys.Date(), max_fai
                           "є хоча б один жанр", "визначено режим (single/multi/both)", "є дані про відгуки", "є поточний онлайн (player_count)",
                           "позначено Indie", "є Early Access"),
                value = c(share(!is.na(games$price_usd)), share(games$price_status[games$is_free %in% FALSE] %in% "paid"), share(!is.na(games$release_date)),
-                         share(nzchar(games$genres)), share(!is.na(games$mode_group)), share(games$reviews_status %in% "ok"),
-                         share(games$players_status %in% "ok"), share(games$genre_indie), share(games$genre_early_access)),
+                         share(!is.na(games$genres) & nzchar(games$genres)), share(!is.na(games$mode_group)), share(games$reviews_status %in% "ok"),
+                         share(games$players_status %in% "ok"), share(games$genre_indie %in% TRUE), share(games$genre_early_access %in% TRUE)),
                stringsAsFactors = FALSE)
   )
   rows$n_games <- nrow(games)
