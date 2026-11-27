@@ -1,10 +1,10 @@
 {
   "probe_version": "1.0.0",
-  "started_utc": "2026-11-27T11:08:11Z",
-  "finished_utc": "2026-11-27T11:15:24Z",
+  "started_utc": "2026-11-27T17:51:25Z",
+  "finished_utc": "2026-11-27T18:02:28Z",
   "mock": false,
   "official_steam_hosts": true,
-  "key_present": false,
+  "key_present": true,
   "environment": {
     "r_version": "R version 4.6.1 (2026-06-24 ucrt)",
     "platform": "x86_64-w64-mingw32",
@@ -41,66 +41,71 @@
     }
   },
   "sample": {
-    "n_appids_planned": 12,
-    "n_appids_done": 12,
+    "n_appids_planned": 100,
+    "n_appids_done": 100,
     "n_anchor": 12,
-    "n_random": 0,
+    "n_random": 88,
     "quick": false
   },
   "verdicts": {
     "catalog": {
-      "verdict": "SKIPPED_NO_KEY",
-      "note": "STEAM_API_KEY не задано: випадкова вибірка неможлива, перевірено лише якірні AppID"
+      "verdict": "WORKING",
+      "n_apps": 202668,
+      "pages": 5,
+      "complete": true,
+      "n_with_name": 202650,
+      "requests": 5,
+      "param_style_working": "input_json"
     },
     "appdetails": {
       "verdict": "WORKING",
-      "n": 12,
+      "n": 100,
       "http_ok_share": 1,
       "valid_share": 1,
       "schema_error_share": 0,
       "statuses": {
-        "ok": 12
+        "ok": 100
       }
     },
     "reviews_service": {
       "verdict": "WORKING",
-      "n": 12,
+      "n": 100,
       "http_ok_share": 1,
       "valid_share": 1,
       "schema_error_share": 0,
       "statuses": {
-        "ok": 12
+        "ok": 100
       }
     },
     "reviews_legacy": {
       "verdict": "UNAVAILABLE",
-      "n": 12,
+      "n": 8,
       "http_ok_share": 0,
       "valid_share": 0,
       "schema_error_share": 0,
       "statuses": {
-        "circuit_open": 4,
         "invalid_json": 8
       }
     },
     "players": {
-      "verdict": "WORKING",
-      "n": 12,
-      "http_ok_share": 1,
-      "valid_share": 1,
+      "verdict": "LIMITED",
+      "n": 100,
+      "http_ok_share": 0.7,
+      "valid_share": 0.7,
       "schema_error_share": 0,
       "statuses": {
-        "ok": 12
+        "not_found": 30,
+        "ok": 70
       }
     },
     "achievements": {
       "verdict": "WORKING",
-      "n": 10,
+      "n": 20,
       "http_ok_share": 1,
       "valid_share": 1,
       "schema_error_share": 0,
       "statuses": {
-        "ok": 10
+        "ok": 20
       }
     }
   },
@@ -113,13 +118,13 @@
       "variant": "english_only",
       "n": 12,
       "share_equal_to_baseline": 0,
-      "median_ratio_to_baseline": 0.444480559437338
+      "median_ratio_to_baseline": 0.444457393959045
     },
     {
       "variant": "steam_purchase_only",
       "n": 12,
       "share_equal_to_baseline": 0,
-      "median_ratio_to_baseline": 0.761164213529067
+      "median_ratio_to_baseline": 0.761169384795346
     },
     {
       "variant": "offtopic_included",
@@ -141,29 +146,25 @@
     }
   ],
   "coverage": {
-    "games_in_sample": 12,
-    "free": 4,
-    "paid": 8,
+    "games_in_sample": 100,
+    "free": 12,
+    "paid": 88,
     "released_before_2012": 4,
-    "released_2012_2018": 7,
-    "released_2019_plus": 1,
-    "reviews_zero": 0,
-    "reviews_1_99": 0,
-    "reviews_100_9999": 0,
-    "reviews_10000_plus": 12,
-    "with_indie_genre": 5
+    "released_2012_2018": 17,
+    "released_2019_plus": 54,
+    "reviews_zero": 34,
+    "reviews_1_99": 35,
+    "reviews_100_9999": 17,
+    "reviews_10000_plus": 14,
+    "with_indie_genre": 60
   },
-  "coverage_categories_missing": [
-    "reviews_zero",
-    "reviews_1_99",
-    "reviews_100_9999"
-  ],
+  "coverage_categories_missing": [],
   "http": {
     "achievements": {
       "source": "achievements",
-      "attempts": 11,
+      "attempts": 21,
       "counts": {
-        "ok": 11,
+        "ok": 21,
         "not_found": 0,
         "forbidden": 0,
         "rate_limited": 0,
@@ -173,17 +174,17 @@
         "invalid_json": 0
       },
       "slowdown_factor": 1,
-      "latency_median_s": 0.0719761848449707,
-      "latency_p95_s": 0.108506083488464,
+      "latency_median_s": 0.0706110000610352,
+      "latency_p95_s": 0.277005910873413,
       "retry_after_seen_s": [],
       "breaker_open": false,
       "halt_reason": null
     },
     "appdetails": {
       "source": "appdetails",
-      "attempts": 13,
+      "attempts": 101,
       "counts": {
-        "ok": 13,
+        "ok": 101,
         "not_found": 0,
         "forbidden": 0,
         "rate_limited": 0,
@@ -193,18 +194,38 @@
         "invalid_json": 0
       },
       "slowdown_factor": 1,
-      "latency_median_s": 0.241641044616699,
-      "latency_p95_s": 0.409903955459594,
+      "latency_median_s": 0.251492023468018,
+      "latency_p95_s": 0.329409122467041,
+      "retry_after_seen_s": [],
+      "breaker_open": false,
+      "halt_reason": null
+    },
+    "catalog": {
+      "source": "catalog",
+      "attempts": 6,
+      "counts": {
+        "ok": 6,
+        "not_found": 0,
+        "forbidden": 0,
+        "rate_limited": 0,
+        "server_error": 0,
+        "client_error": 0,
+        "network_error": 0,
+        "invalid_json": 0
+      },
+      "slowdown_factor": 1,
+      "latency_median_s": 1.44050645828247,
+      "latency_p95_s": 3.53936755657196,
       "retry_after_seen_s": [],
       "breaker_open": false,
       "halt_reason": null
     },
     "players": {
       "source": "players",
-      "attempts": 13,
+      "attempts": 101,
       "counts": {
-        "ok": 13,
-        "not_found": 0,
+        "ok": 71,
+        "not_found": 30,
         "forbidden": 0,
         "rate_limited": 0,
         "server_error": 0,
@@ -213,17 +234,17 @@
         "invalid_json": 0
       },
       "slowdown_factor": 1,
-      "latency_median_s": 0.0940158367156982,
-      "latency_p95_s": 0.151209592819214,
+      "latency_median_s": 0.127853870391846,
+      "latency_p95_s": 0.262671232223511,
       "retry_after_seen_s": [],
       "breaker_open": false,
       "halt_reason": null
     },
     "reviews": {
       "source": "reviews",
-      "attempts": 73,
+      "attempts": 161,
       "counts": {
-        "ok": 73,
+        "ok": 161,
         "not_found": 0,
         "forbidden": 0,
         "rate_limited": 0,
@@ -233,8 +254,8 @@
         "invalid_json": 0
       },
       "slowdown_factor": 1,
-      "latency_median_s": 0.387204885482788,
-      "latency_p95_s": 0.77196455001831,
+      "latency_median_s": 0.294815063476562,
+      "latency_p95_s": 0.613867998123169,
       "retry_after_seen_s": [],
       "breaker_open": false,
       "halt_reason": null
@@ -253,14 +274,14 @@
         "invalid_json": 40
       },
       "slowdown_factor": 1,
-      "latency_median_s": 0.548127055168152,
-      "latency_p95_s": 0.709386456012726,
+      "latency_median_s": 0.556782603263855,
+      "latency_p95_s": 0.80730596780777,
       "retry_after_seen_s": [],
       "breaker_open": true,
       "halt_reason": "8 невдалих запитів підряд"
     }
   },
-  "requests_made": 150,
+  "requests_made": 430,
   "recommendations": {
     "reviews_endpoint_kind": "service",
     "reviews_num_per_page_0_returns_review_objects": true,
