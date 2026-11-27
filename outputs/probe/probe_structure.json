@@ -245,5 +245,24 @@
         }
       }
     }
+  },
+  "catalog": {
+    "status": "ok",
+    "http_status": 200,
+    "structure": {
+      "response": {
+        "apps": {
+          "_array_of": {
+            "appid": "integer",
+            "name": "string",
+            "last_modified": "integer",
+            "price_change_number": "integer"
+          },
+          "_example_length": 3
+        },
+        "have_more_results": "boolean",
+        "last_appid": "integer"
+      }
+    }
   }
 }
