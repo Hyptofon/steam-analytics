@@ -23,36 +23,44 @@ parse_appdetails <- function(json, appid) {
 }
 
 count_supported_languages <- function(html) {
-  if (is.null(html) || !nzchar(html)) return(NA_integer_)
-  txt <- gsub("<[^>]+>", "", html)
-  txt <- gsub("\\*?languages with full audio support", "", txt, ignore.case = TRUE)
+  if (is.null(html) || is.na(html) || !nzchar(trimws(as.character(html)))) return(NA_integer_)
+  txt <- gsub("<[^>]+>", "", as.character(html))
+  txt <- gsub("\\*?\\s*languages with full audio support", "", txt, ignore.case = TRUE)
   parts <- trimws(gsub("\\*", "", strsplit(txt, ",", fixed = TRUE)[[1]]))
-  sum(nzchar(parts))
+  n <- sum(nzchar(parts))
+  if (n == 0L) NA_integer_ else as.integer(n)
 }
 
 named_pairs <- function(x) {
-  if (is.null(x) || length(x) == 0) return(list())
+  if (is.null(x)) return(NULL)
+  if (length(x) == 0) return(list())
   lapply(x, function(e) list(id = as.character(e$id %||% NA), description = e$description %||% NA_character_))
 }
 
-# Білий список полів. Відсутнє необов'язкове поле лишається NULL (не 0): NA ≠ 0.
+# Білий список полів. Відсутнє необов'язкове поле лишається NULL (не 0 і не FALSE): NA ≠ 0.
 project_appdetails <- function(data) {
   po <- data$price_overview
+  pl_raw <- data$platforms
+  platforms <- if (is.null(pl_raw)) NULL else list(
+    windows = if (is.null(pl_raw$windows)) NA else isTRUE(pl_raw$windows),
+    mac = if (is.null(pl_raw$mac)) NA else isTRUE(pl_raw$mac),
+    linux = if (is.null(pl_raw$linux)) NA else isTRUE(pl_raw$linux)
+  )
   list(
     type = data$type,
     name = data$name %||% NA_character_,
     steam_appid = as.integer(data$steam_appid %||% NA),
     required_age = suppressWarnings(as.integer(data$required_age %||% NA)),
     is_free = if (is.null(data$is_free)) NA else isTRUE(data$is_free),
-    dlc_count = if (is.null(data$dlc)) 0L else length(data$dlc),
-    developers = as.list(unlist(data$developers %||% list())),
-    publishers = as.list(unlist(data$publishers %||% list())),
-    platforms = if (is.null(data$platforms)) NULL else
-      list(windows = isTRUE(data$platforms$windows), mac = isTRUE(data$platforms$mac), linux = isTRUE(data$platforms$linux)),
+    dlc_count = if (is.null(data$dlc)) NULL else as.integer(length(data$dlc)),
+    developers = if (is.null(data$developers)) NULL else as.list(unlist(data$developers)),
+    publishers = if (is.null(data$publishers)) NULL else as.list(unlist(data$publishers)),
+    platforms = platforms,
     categories = named_pairs(data$categories),
     genres = named_pairs(data$genres),
     release_date = if (is.null(data$release_date)) NULL else
-      list(coming_soon = isTRUE(data$release_date$coming_soon), date = data$release_date$date %||% NA_character_),
+      list(coming_soon = if (is.null(data$release_date$coming_soon)) NA else isTRUE(data$release_date$coming_soon),
+           date = data$release_date$date %||% NA_character_),
     supported_languages_n = count_supported_languages(data$supported_languages),
     price_overview = if (is.null(po)) NULL else
       list(currency = po$currency %||% NA_character_, initial = as.numeric(po$initial %||% NA),
