@@ -1,0 +1,269 @@
+{
+  "probe_version": "1.0.0",
+  "started_utc": "2026-11-27T11:08:11Z",
+  "finished_utc": "2026-11-27T11:15:24Z",
+  "mock": false,
+  "official_steam_hosts": true,
+  "key_present": false,
+  "environment": {
+    "r_version": "R version 4.6.1 (2026-06-24 ucrt)",
+    "platform": "x86_64-w64-mingw32",
+    "httr2": "1.3.0"
+  },
+  "config_used": {
+    "country_code": "us",
+    "language": "english",
+    "rate_limits": {
+      "catalog": {
+        "min_interval_seconds": 2
+      },
+      "appdetails": {
+        "min_interval_seconds": 1.6
+      },
+      "reviews": {
+        "min_interval_seconds": 1.6
+      },
+      "players": {
+        "min_interval_seconds": 1.6
+      },
+      "achievements": {
+        "min_interval_seconds": 1.6
+      }
+    },
+    "reviews": {
+      "endpoint_kind": "service",
+      "languages": "all",
+      "purchase_type": 1,
+      "filter_offtopic_activity": true,
+      "review_type": 0,
+      "filter": 1,
+      "num_per_page": 0
+    }
+  },
+  "sample": {
+    "n_appids_planned": 12,
+    "n_appids_done": 12,
+    "n_anchor": 12,
+    "n_random": 0,
+    "quick": false
+  },
+  "verdicts": {
+    "catalog": {
+      "verdict": "SKIPPED_NO_KEY",
+      "note": "STEAM_API_KEY не задано: випадкова вибірка неможлива, перевірено лише якірні AppID"
+    },
+    "appdetails": {
+      "verdict": "WORKING",
+      "n": 12,
+      "http_ok_share": 1,
+      "valid_share": 1,
+      "schema_error_share": 0,
+      "statuses": {
+        "ok": 12
+      }
+    },
+    "reviews_service": {
+      "verdict": "WORKING",
+      "n": 12,
+      "http_ok_share": 1,
+      "valid_share": 1,
+      "schema_error_share": 0,
+      "statuses": {
+        "ok": 12
+      }
+    },
+    "reviews_legacy": {
+      "verdict": "UNAVAILABLE",
+      "n": 12,
+      "http_ok_share": 0,
+      "valid_share": 0,
+      "schema_error_share": 0,
+      "statuses": {
+        "circuit_open": 4,
+        "invalid_json": 8
+      }
+    },
+    "players": {
+      "verdict": "WORKING",
+      "n": 12,
+      "http_ok_share": 1,
+      "valid_share": 1,
+      "schema_error_share": 0,
+      "statuses": {
+        "ok": 12
+      }
+    },
+    "achievements": {
+      "verdict": "WORKING",
+      "n": 10,
+      "http_ok_share": 1,
+      "valid_share": 1,
+      "schema_error_share": 0,
+      "statuses": {
+        "ok": 10
+      }
+    }
+  },
+  "reviews_endpoint_comparison": {
+    "n": 0,
+    "share_match": null
+  },
+  "review_parameter_effects": [
+    {
+      "variant": "english_only",
+      "n": 12,
+      "share_equal_to_baseline": 0,
+      "median_ratio_to_baseline": 0.444480559437338
+    },
+    {
+      "variant": "steam_purchase_only",
+      "n": 12,
+      "share_equal_to_baseline": 0,
+      "median_ratio_to_baseline": 0.761164213529067
+    },
+    {
+      "variant": "offtopic_included",
+      "n": 12,
+      "share_equal_to_baseline": 1,
+      "median_ratio_to_baseline": 1
+    },
+    {
+      "variant": "filter_helpful",
+      "n": 12,
+      "share_equal_to_baseline": 1,
+      "median_ratio_to_baseline": 1
+    },
+    {
+      "variant": "filter_updated",
+      "n": 12,
+      "share_equal_to_baseline": 1,
+      "median_ratio_to_baseline": 1
+    }
+  ],
+  "coverage": {
+    "games_in_sample": 12,
+    "free": 4,
+    "paid": 8,
+    "released_before_2012": 4,
+    "released_2012_2018": 7,
+    "released_2019_plus": 1,
+    "reviews_zero": 0,
+    "reviews_1_99": 0,
+    "reviews_100_9999": 0,
+    "reviews_10000_plus": 12,
+    "with_indie_genre": 5
+  },
+  "coverage_categories_missing": [
+    "reviews_zero",
+    "reviews_1_99",
+    "reviews_100_9999"
+  ],
+  "http": {
+    "achievements": {
+      "source": "achievements",
+      "attempts": 11,
+      "counts": {
+        "ok": 11,
+        "not_found": 0,
+        "forbidden": 0,
+        "rate_limited": 0,
+        "server_error": 0,
+        "client_error": 0,
+        "network_error": 0,
+        "invalid_json": 0
+      },
+      "slowdown_factor": 1,
+      "latency_median_s": 0.0719761848449707,
+      "latency_p95_s": 0.108506083488464,
+      "retry_after_seen_s": [],
+      "breaker_open": false,
+      "halt_reason": null
+    },
+    "appdetails": {
+      "source": "appdetails",
+      "attempts": 13,
+      "counts": {
+        "ok": 13,
+        "not_found": 0,
+        "forbidden": 0,
+        "rate_limited": 0,
+        "server_error": 0,
+        "client_error": 0,
+        "network_error": 0,
+        "invalid_json": 0
+      },
+      "slowdown_factor": 1,
+      "latency_median_s": 0.241641044616699,
+      "latency_p95_s": 0.409903955459594,
+      "retry_after_seen_s": [],
+      "breaker_open": false,
+      "halt_reason": null
+    },
+    "players": {
+      "source": "players",
+      "attempts": 13,
+      "counts": {
+        "ok": 13,
+        "not_found": 0,
+        "forbidden": 0,
+        "rate_limited": 0,
+        "server_error": 0,
+        "client_error": 0,
+        "network_error": 0,
+        "invalid_json": 0
+      },
+      "slowdown_factor": 1,
+      "latency_median_s": 0.0940158367156982,
+      "latency_p95_s": 0.151209592819214,
+      "retry_after_seen_s": [],
+      "breaker_open": false,
+      "halt_reason": null
+    },
+    "reviews": {
+      "source": "reviews",
+      "attempts": 73,
+      "counts": {
+        "ok": 73,
+        "not_found": 0,
+        "forbidden": 0,
+        "rate_limited": 0,
+        "server_error": 0,
+        "client_error": 0,
+        "network_error": 0,
+        "invalid_json": 0
+      },
+      "slowdown_factor": 1,
+      "latency_median_s": 0.387204885482788,
+      "latency_p95_s": 0.77196455001831,
+      "retry_after_seen_s": [],
+      "breaker_open": false,
+      "halt_reason": null
+    },
+    "reviews_legacy": {
+      "source": "reviews_legacy",
+      "attempts": 40,
+      "counts": {
+        "ok": 0,
+        "not_found": 0,
+        "forbidden": 0,
+        "rate_limited": 0,
+        "server_error": 0,
+        "client_error": 0,
+        "network_error": 0,
+        "invalid_json": 40
+      },
+      "slowdown_factor": 1,
+      "latency_median_s": 0.548127055168152,
+      "latency_p95_s": 0.709386456012726,
+      "retry_after_seen_s": [],
+      "breaker_open": true,
+      "halt_reason": "8 невдалих запитів підряд"
+    }
+  },
+  "requests_made": 150,
+  "recommendations": {
+    "reviews_endpoint_kind": "service",
+    "reviews_num_per_page_0_returns_review_objects": true,
+    "note_rate": "Інтервал у config залишається; 0 відповідей 429 у цьому запуску не доводить відсутності ліміту — остаточно підтверджує пілот."
+  }
+}
