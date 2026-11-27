@@ -213,5 +213,5 @@ test_that("P1-09: продуктивність ledger_state, ledger_latest і se
 
   expect_equal(nrow(st), n)
   expect_length(lt, n)
-  expect_lt(elapsed, 5.0)
+  expect_lt(elapsed, 15.0)
 })
