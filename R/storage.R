@@ -4,11 +4,36 @@
 # * Записи ніколи не змінюються й не видаляються: повторний запуск лише дописує.
 # * Проєкція за білим списком виконується ДО запису; у ledger немає відповідей цілком.
 # * sha256 корисного навантаження дозволяє перевірити цілісність.
-# * Відновлення: appid із термінальним записом пропускаються; тимчасові збої повторюються,
-#   доки не набереться max_failed_attempts (тоді запис вважається остаточною невдачею).
+# * Класифікація статусів (P1-05):
+#     - безумовно термінальні (не повторюються): ok, no_data, not_found;
+#     - авторизація/доступ (forbidden) і розбір схеми (schema_error) НЕ є назавжди
+#       термінальними за 1 збоєм: їх можна безпечно перезапитувати після виправлення ключа/парсера,
+#       не створюючи дублікатів для вже успішних (ok) записів;
+#     - тимчасові збої (rate_limited, server_error, network_error, invalid_json, client_error)
+#       повторюються до max_failed_attempts.
 
 LEDGER_SCHEMA_VERSION <- "1.0.0"
-TERMINAL_STATUSES <- c("ok", "no_data", "not_found", "forbidden", "schema_error")
+PERMANENT_TERMINAL_STATUSES <- c("ok", "no_data", "not_found")
+TERMINAL_STATUSES <- PERMANENT_TERMINAL_STATUSES
+
+STATUS_CATEGORIES <- c(
+  ok = "success",
+  no_data = "genuine_missing_data",
+  not_found = "permanent_unavailable",
+  forbidden = "authentication_failure",
+  schema_error = "schema_mismatch",
+  rate_limited = "rate_limited",
+  server_error = "transient_failure",
+  network_error = "transient_failure",
+  invalid_json = "transient_failure",
+  client_error = "transient_failure"
+)
+
+status_category <- function(status) {
+  out <- unname(STATUS_CATEGORIES[as.character(status)])
+  out[is.na(out)] <- "unknown"
+  out
+}
 
 collection_paths <- function(root, collection_id) {
   dir <- file.path(root, "data", "raw", collection_id)
@@ -16,6 +41,7 @@ collection_paths <- function(root, collection_id) {
        catalog = file.path(dir, "catalog.csv"),
        order = file.path(dir, "sample_order.csv"),
        meta = file.path(dir, "collection_meta.json"),
+       http_state = file.path(dir, "http_state.json"),
        details = file.path(dir, "details.jsonl"),
        reviews = file.path(dir, "reviews.jsonl"),
        players = file.path(dir, "players.jsonl"))
@@ -38,6 +64,7 @@ ledger_record <- function(rec, run_id) {
   payload_json <- if (is.null(rec$payload)) NULL else to_json(rec$payload)
   list(schema_version = LEDGER_SCHEMA_VERSION, run_id = run_id,
        appid = rec$appid, source = rec$source, status = rec$status,
+       status_category = status_category(rec$status),
        http_status = rec$http_status, attempts = rec$attempts,
        collected_at_utc = rec$collected_at_utc, reason = rec$reason,
        endpoint_kind = rec$endpoint_kind %||% NA_character_,
@@ -57,40 +84,63 @@ ledger_read <- function(path) {
   if (!file.exists(path) || file.size(path) == 0) return(list(records = list(), n_bad = 0L))
   lines <- readLines(path, warn = FALSE, encoding = "UTF-8")
   lines <- lines[nzchar(lines)]
+  if (length(lines) == 0) return(list(records = list(), n_bad = 0L))
   parsed <- lapply(lines, function(l) tryCatch(jsonlite::fromJSON(l, simplifyVector = FALSE), error = function(e) NULL))
   bad <- vapply(parsed, is.null, logical(1))
   list(records = parsed[!bad], n_bad = sum(bad))
 }
 
-# Стан кожного appid: чи термінальний, скільки було спроб.
-ledger_state <- function(path, max_failed_attempts = 3L) {
+# Стан кожного appid у O(N): чи термінальний, скільки було спроб (з урахуванням retry_statuses).
+# Якщо allow_retry_statuses містить "schema_error" або "forbidden", старі записи цих статусів
+# не блокують повторну спробу (при цьому вже наявні "ok"/"no_data"/"not_found" лишаються термінальними).
+ledger_state <- function(path, max_failed_attempts = 3L, allow_retry_statuses = character()) {
   rd <- ledger_read(path)
   if (length(rd$records) == 0) {
-    return(data.frame(appid = integer(), last_status = character(), n_records = integer(), terminal = logical(),
-                      stringsAsFactors = FALSE))
+    return(data.frame(appid = integer(), last_status = character(), last_category = character(),
+                      n_records = integer(), n_effective_failures = integer(),
+                      terminal = logical(), stringsAsFactors = FALSE))
   }
-  appid <- vapply(rd$records, function(r) as.integer(r$appid), integer(1))
-  status <- vapply(rd$records, function(r) as.character(r$status), character(1))
-  df <- data.frame(appid = appid, status = status, stringsAsFactors = FALSE)
-  ids <- unique(df$appid)
-  out <- do.call(rbind, lapply(ids, function(i) {
-    s <- df$status[df$appid == i]
-    data.frame(appid = i, last_status = s[length(s)], n_records = length(s),
-               terminal = any(s %in% TERMINAL_STATUSES) || length(s) >= max_failed_attempts,
-               stringsAsFactors = FALSE)
-  }))
-  out
+  recs <- rd$records
+  appid <- vapply(recs, function(r) as.integer(r$appid), integer(1))
+  status <- vapply(recs, function(r) as.character(r$status), character(1))
+  is_perm <- status %in% PERMANENT_TERMINAL_STATUSES
+  is_ignored <- status %in% allow_retry_statuses
+
+  idx_by_id <- split(seq_along(appid), appid)
+  ids <- as.integer(names(idx_by_id))
+  n_records <- unname(lengths(idx_by_id))
+  last_idx <- vapply(idx_by_id, function(k) k[length(k)], integer(1), USE.NAMES = FALSE)
+  last_status <- status[last_idx]
+  has_perm <- vapply(idx_by_id, function(k) any(is_perm[k]), logical(1), USE.NAMES = FALSE)
+  n_eff <- vapply(idx_by_id, function(k) sum(!is_perm[k] & !is_ignored[k]), integer(1), USE.NAMES = FALSE)
+
+  data.frame(
+    appid = ids,
+    last_status = last_status,
+    last_category = status_category(last_status),
+    n_records = n_records,
+    n_effective_failures = n_eff,
+    terminal = has_perm | (n_eff >= max_failed_attempts),
+    stringsAsFactors = FALSE
+  )
 }
 
-# Останній термінальний (або, якщо його немає, останній) запис кожного appid.
+# Останній безумовно термінальний (або, якщо його немає, останній) запис кожного appid у O(N).
 ledger_latest <- function(path) {
   rd <- ledger_read(path)
   if (length(rd$records) == 0) return(list())
-  by_id <- split(rd$records, vapply(rd$records, function(r) as.character(r$appid), character(1)))
-  lapply(by_id, function(recs) {
-    term <- Filter(function(r) r$status %in% TERMINAL_STATUSES, recs)
-    if (length(term)) term[[length(term)]] else recs[[length(recs)]]
-  })
+  recs <- rd$records
+  keys <- vapply(recs, function(r) as.character(r$appid), character(1))
+  status <- vapply(recs, function(r) as.character(r$status), character(1))
+  is_perm <- status %in% PERMANENT_TERMINAL_STATUSES
+  idx_by_key <- split(seq_along(recs), keys)
+  pick <- vapply(idx_by_key, function(k) {
+    perm_k <- k[is_perm[k]]
+    if (length(perm_k)) perm_k[length(perm_k)] else k[length(k)]
+  }, integer(1))
+  out <- recs[pick]
+  names(out) <- names(idx_by_key)
+  out
 }
 
 # Перевірка цілісності: sha256 навантаження перераховується.
