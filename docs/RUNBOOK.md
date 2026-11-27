@@ -1,126 +1,49 @@
 # Інструкція запуску (Windows, PowerShell)
 
-> **Важливо.** Усі команди нижче написано для Windows PowerShell, але **на Windows вони не запускалися**: виконавець працював у Linux-середовищі без доступу до Steam. Логіку перевірено тестами на локальному mock-сервері (`docs/VALIDATION.md`). Якщо команда поводиться інакше — надішліть текст помилки, **не** надсилайте ключ.
+Усі команди виконуються з **кореня проєкту** (`e:\steam-analytics`). Скрипт `scripts/run.ps1` автоматично знаходить `Rscript.exe` (навіть якщо R не додано до `PATH`) та передає керування в єдину точку входу `scripts/steam_analytics.R`.
 
-Усі команди виконуються з **кореня проєкту** (де лежить `config/collection.yml`).
-
-## 0. Що потрібно
-
-| Що | Версія | Перевірка |
-|---|---|---|
-| R | ≥ 4.2 (рекомендовано ≥ 4.3: UTF-8 за замовчуванням) | `Rscript --version` |
-| Пакети | httr2, jsonlite, yaml, digest, readr, dplyr, tibble (+ testthat, webfakes, withr для тестів) | крок 2 |
-| Ключ Steam Web API | 32 символи | крок 3 |
-| Стабільний інтернет і ПК, що не засинає | основний збір триває години | крок 8 |
-
-Якщо `Rscript` не знайдено, додайте каталог `bin` вашого R у `PATH` або викликайте його повним шляхом, наприклад `& "C:\Program Files\R\R-4.3.3\bin\Rscript.exe" --version`.
-
-## 1. Перейти в каталог проєкту
+## 1. Єдиний інтерфейс запуску
 
 ```powershell
-cd C:\шлях\до\steam-analytics
+# 1. Перевірка середовища (R, пакети, Quarto, STEAM_API_KEY, протокол, snapshot)
+.\scripts\run.ps1 --stage=doctor
+
+# 2. Реальна перевірка API (з ключем перевіряє також каталог + 88 випадкових ігор)
+.\scripts\run.ps1 --stage=probe
+
+# 3. Поетапний збір із resume: каталог -> пілот (1 000) -> огляд пілоту -> основний збір -> snapshot
+.\scripts\run.ps1 --stage=collect --max-minutes=240
+
+# 4. Повний статистичний аналіз і виконання Notebook 00-05 (без мережі Steam)
+.\scripts\run.ps1 --stage=analyze
+
+# 5. Збирання наукового звіту Quarto (та презентації, якщо погоджена)
+.\scripts\run.ps1 --stage=render
+
+# 6. Запуск інтерактивного Shiny Dashboard
+.\scripts\run.ps1 --stage=dashboard
 ```
 
-## 2. Встановити пакети
+## 2. Налаштування ключа `STEAM_API_KEY` (потрібно для каталогу)
 
-```powershell
-Rscript -e "install.packages(c('httr2','jsonlite','yaml','digest','readr','dplyr','tibble','testthat','webfakes','withr'))"
-```
-
-## 3. Ключ Steam API
-
-1. Ключ створюється на <https://steamcommunity.com/dev/apikey> (потрібен ваш акаунт Steam; поле домену — будь-яке, наприклад `localhost`).
-2. Скопіюйте шаблон і відкрийте його в редакторі:
+1. Отримайте ключ на <https://steamcommunity.com/dev/apikey> (потрібен акаунт Steam; домен будь-який, наприклад `localhost`).
+2. Скопіюйте шаблон і вставте ключ (32 шістнадцяткові символи без лапок і пробілів):
 
 ```powershell
 Copy-Item .Renviron.example .Renviron
 notepad .Renviron
 ```
 
-3. Після `STEAM_API_KEY=` вставте ключ **без лапок і пробілів**, збережіть.
-4. Закрийте й знову відкрийте PowerShell (R читає `.Renviron` при старті).
+`.Renviron` ігнорується Git (`.gitignore`). Ніколи не вставляйте ключ у чат, коміти або звіти.
 
-`.Renviron` ігнорується git. Ключ не вставляйте в чат, скриншоти, коміти, звіти.
+## 3. Низькорівневі скрипти (збережено для ручного контролю)
 
-## 4. Перевірити середовище
-
-```powershell
-Rscript scripts/check_environment.R
-```
-
-Очікується `FAIL: 0`. Значення ключа не виводиться — лише «задано (довжина 32)».
-
-## 5. (Необов'язково) Запустити тести
-
-```powershell
-Rscript scripts/run_tests.R
-```
-
-Очікується: `помилок: 0`. На Linux-сервері виконавця: 62 тести, 263 перевірки, 0 збоїв.
-
-## 6. Probe API — **шлюз G1**
-
-```powershell
-Rscript scripts/probe_api.R
-```
-
-Триває орієнтовно 10–15 хвилин (≈ 100 ігор × 3 запити з паузою 1,6 с, плюс порівняння endpoint-ів). Для швидкого контролю: `Rscript scripts/probe_api.R --quick` (кілька хвилин, але результат не підходить для рішень).
-
-Результат — три файли в `outputs/probe/` (без ключа й персональних даних):
-
-- `probe_summary.json`
-- `probe_fields.csv`
-- `probe_structure.json`
-
-**Надішліть їх виконавцю.** Після цього він зафіксує параметри в `config/collection.yml`, заморозить протокол v1.0 (G2) і повідомить, коли запускати пілот.
-
-## 7. Каталог і пілот — після G2
-
-```powershell
-Rscript scripts/collect_catalog.R
-Rscript scripts/collect_games.R --stage=pilot --max-minutes=120
-Rscript scripts/review_pilot.R
-```
-
-Пілот — перші 1 000 AppID. `review_pilot.R` створює `outputs/tables/pilot_technical_review.csv` (доступність полів, частка валідних ігор, статуси). **Зв'язок ціни з популярністю на пілоті не оцінюється.** Надішліть цей файл і `data/raw/main/collection_meta.json` (він не містить ключа).
-
-## 8. Основний збір — після G3
-
-```powershell
-Rscript scripts/collect_games.R --stage=main --max-minutes=240
-```
-
-Орієнтовно **6–8 годин** сумарно (≈ 13 000 запитів `appdetails` + ≈ 10 000 відгуків + ≈ 10 000 гравців з інтервалом 1,6 с). Це **оцінка**, не вимірювання: уточниться після probe й пілоту.
-
-- Команду можна запускати частинами (`--max-minutes`). **Повторний запуск тієї самої команди продовжує з місця зупинки** і не повторює вже збережених результатів.
-- Зупинка може бути з причини: `time_limit` (ліміт часу), `interrupted` (Ctrl-C), `circuit_open` (серія помилок 403/429/5xx — зачекайте й запустіть знову), `budget_exhausted` (ліміт запитів за запуск), `schema_changed:<джерело>` (Steam змінив структуру відповіді — повідомте виконавця), `target_reached` (ціль досягнута).
-- Не видаляйте `data/raw/`. Не змінюйте `config/collection.yml` посеред збору.
-- Щоб ПК не засинав: Параметри → Система → Живлення → «Сон: ніколи» на час збору.
-
-## 9. Snapshot — після досягнення цілі (G4)
-
-```powershell
-Rscript scripts/create_snapshot.R
-Rscript scripts/verify_snapshot.R data/snapshots/<id_snapshot>
-```
-
-Створює запечатаний `data/snapshots/<id>/` (`games.csv`, `manifest.json` із контрольними сумами, воронка відбору, перевірки якості). Якщо ціль не досягнута, скрипт зупиняється з поясненням; `--allow-incomplete` дозволяє неповний snapshot, але це треба прямо описати в протоколі.
-
-## 10. Типові проблеми
-
-| Симптом | Причина / дія |
-|---|---|
-| `Rscript` не знайдено | додайте R до `PATH` або вкажіть повний шлях |
-| `Не знайдено config/collection.yml` | ви не в корені проєкту (крок 1) |
-| `STEAM_API_KEY не задано` | не створено `.Renviron` або термінал не перезапущено (крок 3) |
-| Каталог: статус `forbidden` (HTTP 403) | ключ неправильний/без прав; перевірте формат (32 hex, без лапок) |
-| Каталог: помилка на основному хості | probe перевіряє і `partner.steam-api.com`; повідомте виконавця |
-| Багато `rate_limited` (HTTP 429) | скрипт сам сповільнюється; якщо breaker відкрився — зачекайте годину й запустіть знову |
-| Незрозумілі символи замість українського тексту | R < 4.2 на Windows; оновіть R |
-| Збій посеред запису | повторний запуск сам відсікає недописаний рядок ledger |
-
-## 11. Що **не** перевірено
-
-- запуск цих команд на Windows;
-- будь-який реальний запит до Steam (probe — перший);
-- тривалість основного збору (оцінка вище).
+- `Rscript scripts/check_environment.R` — діагностика R і пакетів
+- `Rscript scripts/run_tests.R` — усі тести `testthat`
+- `Rscript scripts/probe_api.R [--quick]` — зондування API
+- `Rscript scripts/collect_catalog.R` — фіксація каталогу й перестановки
+- `Rscript scripts/collect_games.R --stage=pilot|main [--retry-schema] [--retry-forbidden]` — збір із resume
+- `Rscript scripts/review_pilot.R` — технічний звіт пілоту
+- `Rscript scripts/create_snapshot.R` — запечатування snapshot
+- `Rscript scripts/verify_snapshot.R data/snapshots/<id>` — перевірка SHA-256
+- `Rscript scripts/run_analysis.R` — розрахунок таблиць `outputs/tables/` і `key_results.json`
