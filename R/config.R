@@ -32,6 +32,23 @@ validate_config <- function(cfg) {
   invisible(TRUE)
 }
 
+# Семантично значущі параметри, зміна яких змінює визначення даних і заборонена при resume.
+semantic_config <- function(cfg) {
+  list(
+    schema_version = as.character(cfg$schema_version),
+    seed = as.numeric(cfg$seed),
+    store = cfg$store[c("country_code", "language", "expected_currency")],
+    catalog = cfg$catalog[c("include_games", "include_dlc", "include_software", "include_videos", "include_hardware")],
+    reviews = cfg$reviews[c("endpoint_kind", "languages", "purchase_type", "filter_offtopic_activity",
+                            "review_type", "filter", "num_per_page")],
+    sampling = list(valid_requires = cfg$sampling$valid_requires)
+  )
+}
+
+semantic_config_sha256 <- function(cfg) {
+  sha256_text(to_json(semantic_config(cfg)))
+}
+
 # TRUE, якщо хости — офіційні хости Steam (а не mock). Потрібно, щоб probe не видавав
 # результат на mock-сервері за результат реального Steam.
 is_official_steam_host <- function(cfg) {
