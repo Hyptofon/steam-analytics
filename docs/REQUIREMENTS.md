@@ -51,7 +51,7 @@
 | R-104 | §7.2 | `appdetails` ізольовано в окремому модулі | `R/steam_details.R` | M2 | IN_PROGRESS |
 | R-105 | §7.3 | `GetAppReviews`: `query_summary`, мови, типи покупок, фільтри, off-topic, діапазон часу; лише агрегати першого запиту; без текстів і ідентифікаторів | `R/steam_reviews.R` (зберігаємо тільки `query_summary`); протокол §4 | M2 | IN_PROGRESS |
 | R-106 | §7.4 | `GetNumberOfCurrentPlayers` як моментальний показник із часом спостереження | `R/steam_players.R` (`players_collected_at`) | M2 | IN_PROGRESS |
-| R-107 | §7.5 | Досягнення — додаткове джерело, не обов'язкове | Лише в probe (статус LIMITED/WORKING); у вибірку не входить | M1 | PENDING |
+| R-107 | §7.5 | Досягнення — додаткове джерело, не обов'язкове | Лише в probe (статус LIMITED/WORKING); у вибірку не входить. Код `R/steam_achievements.R` написано й протестовано на mock; реальний статус — після probe | M1 | IN_PROGRESS |
 | R-108 | §8 | `STEAM_API_KEY`; `.Renviron` + `.Renviron.example`; ключ ніколи не в Git, логах, HTML, URL у файлах; не просити ключ у чаті; без обходів ліміту | `.gitignore`, редагування ключа в логах (тест), `docs/RUNBOOK.md` | M1–M2 | IN_PROGRESS |
 | R-109 | §9 | Модульний конвеєр; rate limit, ліміт запитів, retry, exponential backoff, `Retry-After`, 429/403/404/5xx, зупинка при систематичних помилках, кеш, відновлення, ідемпотентність, логи | `R/api_client.R`, `R/collection.R`; `tests/testthat/` | M2 | IN_PROGRESS |
 | R-110 | §10 | Етапи 100 → 1 000 → 5–10 тис.; фіксований каталог; випадкова вибірка з seed; збережений список AppID; критерії включення наперед; таблиця втрат каталог → … → аналітична вибірка; не Top Sellers | `R/sampling.R`, протокол §2, `sample_flow` | M2–M3 | IN_PROGRESS |
