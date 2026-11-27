@@ -1,27 +1,27 @@
 "source","field","n_records","n_present","share_present"
-"appdetails","type",12,12,1
-"appdetails","name",12,12,1
-"appdetails","steam_appid",12,12,1
-"appdetails","required_age",12,12,1
-"appdetails","is_free",12,12,1
-"appdetails","dlc",12,11,0.916666666666667
-"appdetails","developers",12,12,1
-"appdetails","publishers",12,12,1
-"appdetails","platforms",12,12,1
-"appdetails","categories",12,12,1
-"appdetails","genres",12,12,1
-"appdetails","release_date",12,12,1
-"appdetails","supported_languages",12,12,1
-"appdetails","price_overview",12,7,0.583333333333333
-"appdetails","metacritic",12,10,0.833333333333333
-"appdetails","recommendations",12,12,1
-"appdetails","achievements",12,10,0.833333333333333
-"appdetails","price_overview [лише платні ігри]",8,7,0.875
-"appdetails","genres непорожній [ігри]",12,12,1
-"appdetails","categories непорожній [ігри]",12,12,1
-"appdetails","рік випуску розібраний [ігри]",12,12,1
-"appdetails","валюта = очікувана [платні ігри]",8,7,0.875
-"reviews","total_positive+total_negative=total_reviews",12,12,1
-"reviews","total_reviews > 0",12,12,1
-"reviews","reviews_objects_returned > 0 (при num_per_page=0)",12,12,1
-"players","player_count",12,12,1
+"appdetails","type",100,100,1
+"appdetails","name",100,100,1
+"appdetails","steam_appid",100,100,1
+"appdetails","required_age",100,100,1
+"appdetails","is_free",100,100,1
+"appdetails","dlc",100,25,0.25
+"appdetails","developers",100,100,1
+"appdetails","publishers",100,100,1
+"appdetails","platforms",100,100,1
+"appdetails","categories",100,100,1
+"appdetails","genres",100,100,1
+"appdetails","release_date",100,100,1
+"appdetails","supported_languages",100,99,0.99
+"appdetails","price_overview",100,60,0.6
+"appdetails","metacritic",100,15,0.15
+"appdetails","recommendations",100,27,0.27
+"appdetails","achievements",100,49,0.49
+"appdetails","price_overview [лише платні ігри]",88,60,0.681818181818182
+"appdetails","genres непорожній [ігри]",100,100,1
+"appdetails","categories непорожній [ігри]",100,100,1
+"appdetails","рік випуску розібраний [ігри]",100,75,0.75
+"appdetails","валюта = очікувана [платні ігри]",88,60,0.681818181818182
+"reviews","total_positive+total_negative=total_reviews",100,100,1
+"reviews","total_reviews > 0",100,66,0.66
+"reviews","reviews_objects_returned > 0 (при num_per_page=0)",100,66,0.66
+"players","player_count",100,70,0.7
