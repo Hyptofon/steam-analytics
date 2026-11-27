@@ -59,6 +59,7 @@ budgets:
   # ≈ 13 000 appdetails + ≈ 10 000 reviews + ≈ 10 000 players ≈ 33 000 запитів,
   # з них до api.steampowered.com лише reviews + players + каталог ≈ 20 000.
   max_requests_per_run: 40000
+  max_requests_per_day: 90000   # добовий ліміт між перезапусками (< 100 000 Steam Web API/добу)
 
 catalog:
   # Пріоритетний інтерфейс; параметри передаються через input_json (вимога §7.1).
