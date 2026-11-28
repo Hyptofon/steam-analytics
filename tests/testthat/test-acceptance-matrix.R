@@ -449,14 +449,14 @@ test_that("B5-B8: fail-closed порожній lockdir, глобальне бл�
          collected_at_utc = "2026-06-01T00:00:00Z", status = "schema_error",
          reason = "missing_response", endpoint_kind = "current_players", payload = NULL)
   }
-  with_mocked_bindings(
-    fetch_current_players = bad_players_fn,
-    {
-      res_s <- collect_games(ctx_s, p_sch$cfg, p_sch$paths, p_sch$order, "main", "r_sch", with_players = TRUE)
-      expect_equal(res_s$stop_reason, "target_reached")
-      expect_equal(res_s$valid_games_in_prefix, 10L)
-    }
-  )
+  env_c <- environment(collect_games)
+  old_fcp <- get("fetch_current_players", envir = env_c)
+  assign("fetch_current_players", bad_players_fn, envir = env_c)
+  on.exit(assign("fetch_current_players", old_fcp, envir = env_c), add = TRUE)
+  res_s <- collect_games(ctx_s, p_sch$cfg, p_sch$paths, p_sch$order, "main", "r_sch", with_players = TRUE)
+  assign("fetch_current_players", old_fcp, envir = env_c)
+  expect_equal(res_s$stop_reason, "target_reached")
+  expect_equal(res_s$valid_games_in_prefix, 10L)
   # Окремий проект з уже зібраними 10 валідними записами (разом із players) -> 0 зайвих запитів
   p_done <- make_acceptance_project(ids = 101:130, target = 10L)
   on.exit(unlink(p_done$root, recursive = TRUE, force = TRUE), add = TRUE)
