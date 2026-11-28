@@ -1,0 +1,9 @@
+{
+  "protocol_version": "1.0.1",
+  "base_frozen_version": "1.0",
+  "frozen_utc": "2026-11-28T10:33:00Z",
+  "pre_data": true,
+  "note": "Pre-data methodological clarification recorded while main collection is running; no statistical results generated or viewed.",
+  "protocol_file": "docs/REPLICATION_PROTOCOL.md",
+  "protocol_sha256": "132b6e996054fa8e063dc5dd0b3702cb32090901df4d528d252c3edf919ff3e1"
+}
