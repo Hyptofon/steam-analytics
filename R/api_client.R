@@ -49,17 +49,19 @@ new_http_context <- function(cfg, key = Sys.getenv("STEAM_API_KEY", ""),
     if (file.exists(state_path) || file.exists(paste0(state_path, ".bak"))) {
       load_http_state(ctx, state_path)
     } else {
-      # Захист від видалення http_state.json за наявного активного raw-журналу
+      # Захист від втрати http_state.json або спільного бюджету за наявного активного raw-журналу
       raw_dir <- dirname(state_path)
       has_nonempty_ledger <- any(vapply(c("details.jsonl", "reviews.jsonl", "players.jsonl"), function(fn) {
         p <- file.path(raw_dir, fn)
         file.exists(p) && isTRUE(file.size(p) > 0)
       }, logical(1)))
-      if (has_nonempty_ledger && is.null(ctx$budget_path)) {
-        stop(sprintf("Виявлено активні сирі журнали в '%s', але http_state.json відсутній (захист від обнулення 24h бюджету).",
+      has_shared_budget <- !is.null(ctx$budget_path) &&
+        (file.exists(ctx$budget_path) || file.exists(paste0(ctx$budget_path, ".bak")))
+      if (has_nonempty_ledger && !has_shared_budget) {
+        stop(sprintf("Виявлено активні сирі журнали в '%s', але http_state.json та спільний бюджет відсутні (захист від обнулення 24h бюджету).",
                      basename(raw_dir)), call. = FALSE)
       }
-      if (!is.null(ctx$budget_path) && file.exists(ctx$budget_path)) {
+      if (has_shared_budget) {
         sync_shared_budget(ctx, write = FALSE)
       }
     }
@@ -73,6 +75,10 @@ effective_clock_epoch <- function(ctx, now_epoch = ctx$clock()) {
     log_warn(sprintf("Виявлено зворотний зсув системного годинника (%.0f с); зберігаємо консервативний годинник для 24h бюджету.",
                      last_ep - now_epoch))
     return(last_ep)
+  }
+  if ((now_epoch - last_ep) > 43200) {
+    log_warn(sprintf("Виявлено значний зсув системного годинника вперед (+%.0f с); застосовуємо поточний час для вікна 24h бюджету.",
+                     now_epoch - last_ep))
   }
   ctx$last_clock_epoch <- max(now_epoch, last_ep)
   now_epoch
