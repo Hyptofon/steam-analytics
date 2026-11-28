@@ -22,8 +22,6 @@ ctx <- load_research_context(
 )
 
 find_python <- function() {
-  py <- Sys.which("python")
-  if (nzchar(py) && !grepl("WindowsApps", py, ignore.case = TRUE)) return(unname(py))
   cands <- c(
     file.path(Sys.getenv("LOCALAPPDATA", ""), "Programs", "Python", "Python314", "python.exe"),
     file.path(Sys.getenv("LOCALAPPDATA", ""), "Programs", "Python", "Python313", "python.exe"),
@@ -31,7 +29,13 @@ find_python <- function() {
     file.path(Sys.getenv("LOCALAPPDATA", ""), "Programs", "Python", "Python311", "python.exe")
   )
   hit <- cands[file.exists(cands)]
-  if (length(hit)) hit[1] else ""
+  if (length(hit)) return(normalizePath(hit[1], winslash = "/", mustWork = FALSE))
+  py <- Sys.which("python")
+  if (nzchar(py)) {
+    py_long <- normalizePath(py, winslash = "/", mustWork = FALSE)
+    if (!grepl("WindowsApps|WINDOW~1", py_long, ignore.case = TRUE)) return(unname(py_long))
+  }
+  ""
 }
 
 py <- find_python()
