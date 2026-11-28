@@ -1,0 +1,11 @@
+{
+  "protocol_version": "1.0.2",
+  "base_frozen_version": "1.0",
+  "base_frozen_date": "2026-11-27",
+  "frozen_utc": "2026-11-28T16:52:32Z",
+  "pre_data": false,
+  "pre_analysis": true,
+  "note": "Owner-approved v1.0.2 H2 unified decision table after main collection target_reached (10,000 games) and BEFORE final snapshot creation or empirical analysis.",
+  "protocol_file": "docs/REPLICATION_PROTOCOL.md",
+  "protocol_sha256": "c0cb6f3710fe2018a3526cd2316bf8de1cd99c36af55e341d0e30f7d907513d7"
+}

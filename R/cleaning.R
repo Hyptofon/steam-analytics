@@ -1,8 +1,10 @@
 # Очищення: з ledger-ів у одну таблицю «одна гра = один рядок».
-# Правила (вимога §13, P1-06, P1-07):
+# Правила (вимога §13, P1-06, P1-07, §7.1–7.2):
 #   * NA ≠ 0 і NA ≠ FALSE (відсутні жанри -> genre_* = NA, не Non-Indie; відсутні категорії -> NA);
-#   * безкоштовна гра має ціну 0 лише за ознакою is_free; валюта звіряється;
-#   * викиди НЕ видаляються; кожне виключення має причину;
+#   * часткові пропуски платформ (напр. Windows=TRUE, Linux=NA, Mac=NA) дають n_platforms = NA
+#     (а окремо фіксується n_platforms_confirmed);
+#   * безкоштовна гра має ціну 0 лише за підтвердженої ознаки is_free = TRUE;
+#   * coming_soon = NA або некоректний логічний тип виключається як "unknown_release_status" (протокол §7, §14);
 #   * дата розбирається без залежності від локалі (DMY, MDY, ISO, MY, Y) зі збереженням точності.
 
 GENRE_FLAGS <- c(indie = "Indie", action = "Action", adventure = "Adventure", casual = "Casual", rpg = "RPG",
@@ -14,7 +16,6 @@ MULTI_CATEGORIES <- c("Multi-player", "PvP", "Online PvP", "LAN PvP", "Co-op", "
                       "Shared/Split Screen", "Shared/Split Screen PvP", "Shared/Split Screen Co-op",
                       "MMO", "Cross-Platform Multiplayer")
 
-# Строге зіставлення англійських назв місяців без залежності від локалі.
 month_index_en <- function(m) {
   m_low <- tolower(trimws(as.character(m)))
   idx <- match(m_low, tolower(month.abb))
@@ -25,13 +26,6 @@ month_index_en <- function(m) {
   idx
 }
 
-# Дата без залежності від локалі.
-# Підтримувані формати:
-#   * DMY:  "19 Nov, 2024", "5 Sep 2018", "19 November 2024" -> precision = "day"
-#   * MDY:  "Nov 19, 2024", "August 21, 2012", "Nov 19 2024" -> precision = "day"
-#   * ISO:  "2024-11-19" -> precision = "day"; "2024-11" -> precision = "month"
-#   * MY:   "Nov 2024", "November, 2024" -> precision = "month" (1 число місяця)
-#   * Y:    "2013" -> precision = "year" (1 липня)
 parse_release_date <- function(x) {
   x <- trimws(gsub("\\s+", " ", as.character(x)))
   n <- length(x)
@@ -106,7 +100,6 @@ parse_release_date <- function(x) {
   list(date = date, precision = prec)
 }
 
-# Режими гри за категоріями appdetails. Якщо категорій не надано (NULL або порожньо) -> NA (не FALSE).
 classify_modes <- function(categories) {
   if (is.null(categories) || length(categories) == 0) {
     return(list(has_single = NA, has_multi = NA, mode_group = NA_character_))
@@ -126,7 +119,21 @@ genre_names <- function(genres) {
   vapply(genres, function(g) as.character(g$description %||% NA), character(1))
 }
 
-# Таблиця ігор для вибраних appid. reference_date — фіксована дата «зараз» для віку гри (кінець збору).
+# Суворе читання логічного скаляра зі збереженого payload (старі записи без boolean_types_valid перевіряються так само).
+strict_lgl_field <- function(f, lst) {
+  vapply(lst, function(x) {
+    v <- f(x)
+    if (is.null(v) || length(v) != 1L || !is.logical(v)) NA else v
+  }, logical(1), USE.NAMES = FALSE)
+}
+
+strict_lgl_type_ok <- function(f, lst) {
+  vapply(lst, function(x) {
+    v <- f(x)
+    is.null(v) || (is.logical(v) && length(v) == 1L)
+  }, logical(1), USE.NAMES = FALSE)
+}
+
 build_games_table <- function(paths, ids, cfg, reference_date) {
   det <- ledger_latest(paths$details); rev <- ledger_latest(paths$reviews); ply <- ledger_latest(paths$players)
   key <- as.character(ids)
@@ -134,15 +141,32 @@ build_games_table <- function(paths, ids, cfg, reference_date) {
   names(d) <- names(r) <- names(p) <- key
   pl <- function(x) if (is.null(x)) NULL else x$payload
   chr <- function(f, lst) vapply(lst, function(x) { v <- f(x); if (is.null(v) || length(v) == 0) NA_character_ else as.character(v[[1]]) }, character(1), USE.NAMES = FALSE)
-  num <- function(f, lst) vapply(lst, function(x) { v <- f(x); if (is.null(v) || length(v) == 0) NA_real_ else as.numeric(v[[1]]) }, numeric(1), USE.NAMES = FALSE)
-  lgl <- function(f, lst) vapply(lst, function(x) { v <- f(x); if (is.null(v) || length(v) == 0) NA else as.logical(v[[1]]) }, logical(1), USE.NAMES = FALSE)
+  num <- function(f, lst) vapply(lst, function(x) { v <- f(x); if (is.null(v) || length(v) == 0) NA_real_ else suppressWarnings(as.numeric(v[[1]])) }, numeric(1), USE.NAMES = FALSE)
 
   dstatus <- chr(function(x) x$status, d); rstatus <- chr(function(x) x$status, r); pstatus <- chr(function(x) x$status, p)
   dp <- lapply(d, pl); rp <- lapply(r, pl); pp <- lapply(p, pl)
 
   type <- chr(function(x) x$type, dp)
-  coming_soon <- lgl(function(x) x$release_date$coming_soon, dp)
-  is_free <- lgl(function(x) x$is_free, dp)
+  steam_appid_vec <- as.integer(num(function(x) x$steam_appid, dp))
+  coming_soon <- strict_lgl_field(function(x) x$release_date$coming_soon, dp)
+  is_free <- strict_lgl_field(function(x) x$is_free, dp)
+
+  plat_w <- strict_lgl_field(function(x) x$platforms$windows, dp)
+  plat_m <- strict_lgl_field(function(x) x$platforms$mac, dp)
+  plat_l <- strict_lgl_field(function(x) x$platforms$linux, dp)
+
+  # Для старих записів (commit 11c261b без boolean_types_valid) НЕ позначаємо вихідний тип API як підтверджений:
+  # зберігаємо NA (неперевірений legacy-запис), а FALSE ставимо лише при підтвердженому порушенні типу (Етап E).
+  stored_bool_ok <- strict_lgl_field(function(x) x$boolean_types_valid, dp)
+  direct_bool_ok <- strict_lgl_type_ok(function(x) x$is_free, dp) &
+                    strict_lgl_type_ok(function(x) x$release_date$coming_soon, dp) &
+                    strict_lgl_type_ok(function(x) x$platforms$windows, dp) &
+                    strict_lgl_type_ok(function(x) x$platforms$mac, dp) &
+                    strict_lgl_type_ok(function(x) x$platforms$linux, dp)
+  bool_types_valid <- ifelse(is.na(stored_bool_ok),
+                             ifelse(direct_bool_ok, NA, FALSE),
+                             stored_bool_ok & direct_bool_ok)
+
   currency <- chr(function(x) x$price_overview$currency, dp)
   init_raw <- num(function(x) x$price_overview$initial, dp); final_raw <- num(function(x) x$price_overview$final, dp)
   has_price <- !vapply(dp, function(x) is.null(x) || is.null(x$price_overview), logical(1))
@@ -186,30 +210,34 @@ build_games_table <- function(paths, ids, cfg, reference_date) {
   }
   first_of <- function(f) chr(function(x) { v <- f(x); if (!is.null(v) && length(v)) v[[1]] else NULL }, dp)
 
-  plat_w <- lgl(function(x) x$platforms$windows, dp)
-  plat_m <- lgl(function(x) x$platforms$mac, dp)
-  plat_l <- lgl(function(x) x$platforms$linux, dp)
-  n_plat <- ifelse(is.na(plat_w) & is.na(plat_m) & is.na(plat_l), NA_integer_,
-                   as.integer(plat_w %in% TRUE) + as.integer(plat_m %in% TRUE) + as.integer(plat_l %in% TRUE))
+  # Часткові пропуски платформ -> n_platforms = NA (вимога §7.1, протокол §14);
+  # окремо рахується n_platforms_confirmed (мінімальна підтверджена кількість).
+  plat_complete <- !is.na(plat_w) & !is.na(plat_m) & !is.na(plat_l)
+  n_plat_confirmed <- ifelse(is.na(plat_w) & is.na(plat_m) & is.na(plat_l), NA_integer_,
+                             as.integer(plat_w %in% TRUE) + as.integer(plat_m %in% TRUE) + as.integer(plat_l %in% TRUE))
+  n_plat <- ifelse(plat_complete, n_plat_confirmed, NA_integer_)
 
   tot <- num(function(x) x$total_reviews, rp); pos <- num(function(x) x$total_positive, rp); neg <- num(function(x) x$total_negative, rp)
   has_det <- dstatus %in% "ok"; has_rev <- rstatus %in% "ok"
+  need_released <- identical(cfg$sampling$valid_requires$coming_soon, FALSE)
   exclusion <- ifelse(!has_det, "no_details",
                ifelse(!(type %in% cfg$sampling$valid_requires$type), "not_game",
-               ifelse(isTRUE(cfg$sampling$valid_requires$coming_soon == FALSE) & coming_soon %in% TRUE, "coming_soon",
-               ifelse(!has_rev, "no_review_data", NA_character_))))
+               ifelse(need_released & (coming_soon %in% TRUE), "coming_soon",
+               ifelse(need_released & is.na(coming_soon), "unknown_release_status",
+               ifelse(!has_rev, "no_review_data", NA_character_)))))
 
   df <- data.frame(
-    appid = as.integer(ids), name = chr(function(x) x$name, dp), type = type,
+    appid = as.integer(ids), steam_appid = steam_appid_vec, name = chr(function(x) x$name, dp), type = type,
     details_status = dstatus, reviews_status = rstatus, players_status = pstatus,
-    exclusion_reason = exclusion,
+    exclusion_reason = exclusion, boolean_types_valid = bool_types_valid,
     is_free = is_free, price_status = price_status, price_currency = currency,
     price_usd = price_usd, price_final_usd = price_final_usd, discount_percent = num(function(x) x$price_overview$discount_percent, dp),
     release_date_raw = chr(function(x) x$release_date$date, dp), release_date = rd$date, release_precision = rd$precision,
     age_years = age_years, coming_soon = coming_soon,
     developer_main = first_of(function(x) x$developers), publisher_main = first_of(function(x) x$publishers),
     n_developers = list_len(function(x) x$developers), n_publishers = list_len(function(x) x$publishers),
-    platform_windows = plat_w, platform_mac = plat_m, platform_linux = plat_l, n_platforms = n_plat,
+    platform_windows = plat_w, platform_mac = plat_m, platform_linux = plat_l,
+    n_platforms = n_plat, n_platforms_confirmed = n_plat_confirmed,
     has_single = vapply(modes, function(m) m$has_single, logical(1), USE.NAMES = FALSE),
     has_multi = vapply(modes, function(m) m$has_multi, logical(1), USE.NAMES = FALSE),
     mode_group = vapply(modes, function(m) as.character(m$mode_group), character(1), USE.NAMES = FALSE),
@@ -222,7 +250,7 @@ build_games_table <- function(paths, ids, cfg, reference_date) {
     store_recommendations_total = num(function(x) x$recommendations_total, dp),
     total_reviews = tot, total_positive = pos, total_negative = neg,
     positive_share = ifelse(!is.na(tot) & tot > 0 & !is.na(pos) & pos <= tot, pos / tot, NA_real_),
-    reviews_consistent = lgl(function(x) x$consistent, rp),
+    reviews_consistent = strict_lgl_field(function(x) x$consistent, rp),
     current_players = num(function(x) x$player_count, pp),
     collected_details_utc = chr(function(x) x$collected_at_utc, d), collected_reviews_utc = chr(function(x) x$collected_at_utc, r),
     collected_players_utc = chr(function(x) x$collected_at_utc, p),
@@ -233,12 +261,14 @@ build_games_table <- function(paths, ids, cfg, reference_date) {
   df
 }
 
-# Воронка відбору: скільки AppID залишилось після кожного кроку.
 sample_funnel <- function(df) {
-  steps <- c("no_details", "not_game", "coming_soon", "no_review_data")
+  steps <- c("no_details", "not_game", "coming_soon", "unknown_release_status", "no_review_data")
   n <- nrow(df); out <- data.frame(step = "Відібрано AppID (префікс перестановки)", n_remaining = n, n_excluded = 0L, stringsAsFactors = FALSE)
-  labels <- c(no_details = "appdetails недоступний (success=false, 404, збій)", not_game = "тип не «game»",
-              coming_soon = "ще не вийшла (coming_soon)", no_review_data = "немає даних про відгуки")
+  labels <- c(no_details = "appdetails недоступний (success=false, 404, збій)",
+              not_game = "тип не «game»",
+              coming_soon = "ще не вийшла (coming_soon=true)",
+              unknown_release_status = "невідомий або некоректний статус релізу (coming_soon=NA)",
+              no_review_data = "немає даних про відгуки")
   rem <- n
   for (s in steps) {
     k <- sum(df$exclusion_reason %in% s)

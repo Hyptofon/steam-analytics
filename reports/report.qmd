@@ -5,6 +5,8 @@ author: "Войтюк Назарій Васильович · група КН-41"
 date: today
 lang: uk
 bibliography: references.bib
+params:
+  steam_root: ""
 format:
   html:
     output-file: Report.html
@@ -18,40 +20,57 @@ format:
 ---
 
 ```{r setup, include=FALSE}
-knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE, fig.width = 9, fig.height = 5.2)
-source(file.path("..", "R", "load_all.R"))
-source(file.path("..", "R", "chart_theme.R"))
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE, fig.width = 9.2, fig.height = 5.2)
+root_cand <- if (nzchar(Sys.getenv("STEAM_ROOT", ""))) Sys.getenv("STEAM_ROOT", "") else if (nzchar(params$steam_root)) params$steam_root else ".."
+source(file.path(root_cand, "R", "utils.R"), encoding = "UTF-8")
+root <- project_root(root_cand)
+local({
+  r_dir <- file.path(root, "R")
+  files <- sort(list.files(r_dir, pattern = "\\.R$", full.names = TRUE))
+  files <- files[!basename(files) %in% c("load_all.R", "chart_theme.R", "notebook_helpers.R", "utils.R")]
+  for (f in files) source(f, encoding = "UTF-8")
+})
+source(file.path(root, "R", "chart_theme.R"), encoding = "UTF-8")
 library(ggplot2)
 library(dplyr)
 
-root <- project_root("..")
-kr_path <- file.path(root, "outputs", "metadata", "key_results.json")
-if (!file.exists(kr_path)) {
-  stop("Відсутній outputs/metadata/key_results.json. Запустіть Rscript scripts/steam_analytics.R --stage=analyze на реальному snapshot.")
-}
-kr <- jsonlite::fromJSON(kr_path, simplifyVector = TRUE)
+is_test <- identical(Sys.getenv("STEAM_TEST_MODE", ""), "1")
+env_ad <- Sys.getenv("STEAM_ANALYSIS_DIR", "")
+src_mode <- if (is_test) "test" else if (nzchar(env_ad)) "candidate" else "published"
+an <- load_published_analysis(
+  root = root,
+  analysis_dir = if (nzchar(env_ad)) env_ad else NULL,
+  source_mode = src_mode,
+  verify_snapshot_chain = TRUE,
+  require_notebooks = !is_test
+)
+kr <- an$key_results
+is_test <- is_test || isTRUE(an$manifest$is_test_mode)
 
-snap_dir <- file.path(root, "data", "snapshots", kr$snapshot_id)
-games <- read_snapshot_games(snap_dir, verify = TRUE)
+snap_dir <- resolve_snapshot_for_bundle(an$manifest, root = root) %||% file.path(root, "data", "snapshots", kr$snapshot_id)
+ctx <- load_research_context(
+  root = root,
+  snapshot_dir = snap_dir,
+  mode = if (is_test) "test" else "research",
+  require_protocol = !is_test,
+  verify = TRUE
+)
+games <- ctx$games
 base <- games[games$in_analysis_base %in% TRUE, , drop = FALSE]
 paid <- prepare_regression_sample(games, include_free = FALSE)
+```
 
-rep_tbl <- readr::read_csv(file.path(root, "outputs", "tables", "replication_table4.csv"), show_col_types = FALSE)
-reg_tbl <- readr::read_csv(file.path(root, "outputs", "tables", "regression_models.csv"), show_col_types = FALSE)
-h3_tbl <- readr::read_csv(file.path(root, "outputs", "tables", "heterogeneity_h3.csv"), show_col_types = FALSE)
-diag_tbl <- readr::read_csv(file.path(root, "outputs", "tables", "diagnostics_summary.csv"), show_col_types = FALSE)
-gvif_tbl <- readr::read_csv(file.path(root, "outputs", "tables", "diagnostics_gvif.csv"), show_col_types = FALSE)
-rob_tbl <- readr::read_csv(file.path(root, "outputs", "tables", "robustness_checks.csv"), show_col_types = FALSE)
-plc_tbl <- readr::read_csv(file.path(root, "outputs", "tables", "placebo_permutations.csv"), show_col_types = FALSE)
-ver_tbl <- readr::read_csv(file.path(root, "outputs", "tables", "hypotheses_verdicts.csv"), show_col_types = FALSE)
-orig_tbl <- readr::read_csv(file.path(root, "outputs", "tables", "original_vs_us.csv"), show_col_types = FALSE)
-funnel_tbl <- readr::read_csv(file.path(root, "outputs", "tables", "sample_funnel.csv"), show_col_types = FALSE)
-miss_tbl <- readr::read_csv(file.path(root, "outputs", "tables", "missingness.csv"), show_col_types = FALSE)
+```{r test-banner, results='asis'}
+if (is_test) {
+  cat('<div style="padding:12px 16px;border:2px solid #EF4444;background:#FEF2F2;color:#991B1B;font-weight:700;margin-bottom:16px;border-radius:6px;">
+TEST DATA — NOT RESEARCH RESULTS. Цей звіт зібрано на ізольованому тестовому наборі для технічної перевірки конвеєра і не є емпіричним результатом дослідження.
+</div>\n')
+}
 ```
 
 # Анотація {.unnumbered}
 
-Дослідження перевіряє, чи зберігається позитивний зв'язок між ціною відеоігор та кількістю користувацьких відгуків на платформі Steam, зафіксований у роботі @rizani2023 (Table 4: кореляції `0.33–0.44`, $p < 0.05$), на самостійно зібраному актуальному датасеті (`r kr$snapshot_id`, база аналізу $N = `r kr$n_analysis_base`$, платних у регресії $N = `r kr$n_paid_regression`$). Ми поєднуємо наближену реплікацію шести груп (`Indie / Non-Indie × single / multi / both`) із розширеним пояснювальним регресійним моделюванням (`log1p(total_reviews)` на `log1p(price_usd)`, робастні похибки HC3 та кластерні SE за розробником), діагностикою специфікації, батареєю перевірок стійкості R1–R9 та стратифікованим перестановочним плацебо-тестом ($1\,000$ ітерацій). Головний результат моделі M3: коефіцієнт при `log1p(price_usd)` становить $\hat{\beta} = `r sprintf("%.3f", kr$m3_price$estimate)`$ (95% ДІ HC3: $[`r sprintf("%.3f", kr$m3_price$ci_low)`; `r sprintf("%.3f", kr$m3_price$ci_high)`]$, $R^2 = `r sprintf("%.3f", kr$m3_price$r2)`$). Результати трактуються суворо як статистична асоціація без причинних тверджень.
+Дослідження перевіряє, чи зберігається позитивний зв'язок між ціною відеоігор та кількістю користувацьких відгуків на платформі Steam, зафіксований у роботі @rizani2023 (Table 4: кореляції `0.33–0.44`, $p < 0.05$), на самостійно зібраному актуальному датасеті (`r kr$snapshot_id`, run `r kr$analysis_run_id`, база аналізу $N = `r kr$n_analysis_base`$, спільна вибірка платних у регресії M1–M3 $N = `r kr$n_paid_regression`$). Ми поєднуємо наближену реплікацію шести груп (`Indie / Non-Indie × single / multi / both`) із розширеним пояснювальним регресійним моделюванням (`log1p(total_reviews)` на `log1p(price_usd)`, робастні похибки HC3 та кластерні SE за розробником), діагностикою специфікації, батареєю перевірок стійкості R1–R10 та стратифікованою перестановочною діагностикою ($1\,000$ ітерацій). Головний результат моделі M3: коефіцієнт при `log1p(price_usd)` становить $\hat{\beta} = `r sprintf("%.3f", kr$m3_price$estimate)`$ (95% ДІ HC3: $[`r sprintf("%.3f", kr$m3_price$ci_low)`; `r sprintf("%.3f", kr$m3_price$ci_high)`]$, $R^2 = `r sprintf("%.3f", kr$m3_price$r2)`$). Результати трактуються суворо як статистична асоціація без причинних тверджень.
 
 # Вступ
 
@@ -61,36 +80,32 @@ miss_tbl <- readr::read_csv(file.path(root, "outputs", "tables", "missingness.cs
 
 Попередні роботи дають неоднорідні орієнтири: @rizani2023 повідомляють помірну позитивну кореляцію `0.33–0.44` між ціною та кількістю оцінок, але не розкривають точні визначення змінних, метод кореляції та код; @lin2019reviews показують, що 36% відгуків не англійською, а кількість відгуків залежить від віку та знижок; натомість @deluisa2021 для іншої цілі (медіана гравців у другий місяць) знаходять близький до нуля зв'язок із ціною.
 
-**Головний результат уже у вступі:** на нашому власному наборі даних (`r kr$snapshot_id`, дата відліку `r kr$reference_date`, база аналізу $N = `r kr$n_analysis_base`$) оцінка реплікації H1 дає вердикт **`r kr$replication_A$overall_verdict`** (підтверджено `r kr$replication_A$n_confirmed`/6 груп). У пояснювальній регресії серед платних ігор ($N = `r kr$n_paid_regression`$) після повного контролю віку, Indie, режимів, жанрів та платформ (модель M3) частковий нахил при `log1p(price_usd)` становить **$`r sprintf("%.3f", kr$m3_price$estimate)`$** (95% ДІ HC3 $[`r sprintf("%.3f", kr$m3_price$ci_low)`; `r sprintf("%.3f", kr$m3_price$ci_high)`]$).
+**Головний результат на момент аналізу цього набору:** у наборі даних (`r kr$snapshot_id`, дата відліку `r kr$reference_date`, база аналізу $N = `r kr$n_analysis_base`$) оцінка реплікації H1 дає вердикт **`r kr$replication_A$overall_verdict`** (підтверджено `r kr$replication_A$n_confirmed`/6 груп). У пояснювальній регресії серед платних ігор ($N = `r kr$n_paid_regression`$) після повного контролю віку, Indie, режимів, жанрів та платформ (модель M3) частковий нахил при `log1p(price_usd)` становить **$`r sprintf("%.3f", kr$m3_price$estimate)`$** (95% ДІ HC3 $[`r sprintf("%.3f", kr$m3_price$ci_low)`; `r sprintf("%.3f", kr$m3_price$ci_high)`]$).
 
-**Внесок роботи:** (1) повністю відтворюваний власний конвеєр збору Steam API із захистом від витоків і пошкоджень; (2) прозоре розділення наближеної реплікації та регресійного переаналізу на спільній вибірці; (3) розширена діагностика, стійкість і стратифікований плацебо-контроль.
-
-Далі в розділах подано мотивацію (§3), огляд літератури (§4), протокол реплікації (§5), дані й методи (§6), EDA (§7), реплікацію (§8), регресійні моделі (§9), діагностику (§10), перевірки стійкості (§11), плацебо та неоднорідність (§12), обговорення (§13), обмеження (§14), висновки (§15) і відтворюваність (§16).
+**Внесок роботи:** (1) повністю відтворюваний власний конвеєр збору Steam API із захистом від витоків і пошкоджень; (2) прозоре розділення наближеної реплікації та регресійного переаналізу на спільній вибірці; (3) розширена діагностика, батарея стійкості з порівнянними шкалами та стратифікована плацебо-діагностика.
 
 # Мотивація
 
-Цифровий ринок ПК-ігор концентрований, а кількість відгуків виступає ключовим публічним сигналом накопиченої аудиторії. Втім між ціною та кількістю відгуків діють **дві протилежні сили**:
+Цифровий ринок ПК-ігор сильно концентрований, а кількість відгуків виступає ключовим публічним сигналом накопиченої аудиторії. Втім між ціною та кількістю відгуків діють **дві протилежні сили**:
 
 1. **Сила (+) — масштаб і позиціонування:** вищу базову ціну частіше встановлюють проєкти з більшим бюджетом розробки, маркетингом та ширшим контентом, що залучають ширшу аудиторію і генерують більше відгуків.
 2. **Сила (−) — ціновий бар'єр попиту:** за інших рівних умов нижча ціна знижує поріг покупки, а безкоштовні та дешеві ігри здатні охопити масову аудиторію.
 
-Отже, знак і сила зв'язку ціни з популярністю в актуальній екосистемі Steam є **емпіричним питанням**, яке потребує перевірки на свіжих даних із чітким контролем віку, жанрів і бізнес-моделі.
-
 # Огляд літератури
 
-Огляд охоплює базову статтю для реплікації та 4 додаткові роботи з перевіреними повними текстами (`reports/references.bib`):
+Огляд охоплює базову статтю для реплікації та 4 додаткові роботи з перевіреними повними текстами (`references.bib`):
 
 - **Напрям A (ціна й популярність):** @rizani2023 аналізують об'єднаний набір Steam Store / SteamSpy / Achievements (згадуючи 49 227 та 18 658 ігор із внутрішньою розбіжністю) і повідомляють кореляцію ціни та `rating_total` у межах `0.33–0.44` ($p < 0.05$, Table 4). Водночас @deluisa2021 на ≈8 000 ігор у байєсівській ієрархічній моделі показують близьку до нуля асоціацію ціни з медіанним онлайном у другий місяць (`−0.001`).
-- **Напрям B (відгуки як проксі-метрика):** @lin2019reviews на 10,95 млн відгуків демонструють, що 36% відгуків написані не англійською (а наш власний probe-замір показав навіть вищу частку не-англомовних відгуків) і що накопичені відгуки залежать від віку й знижок — це обґрунтовує вибір `languages = ["all"]`, контроль віку та окрему перевірку ціни зі знижкою (R1).
+- **Напрям B (відгуки як проксі-метрика):** @lin2019reviews на 10,95 млн відгуків демонструють, що 36% відгуків написані не англійською і що накопичені відгуки залежать від віку й знижок — це обґрунтовує вибір `languages = ["all"]`, контроль віку та окрему перевірку ціни зі знижкою (R1).
 - **Напрям C (Indie та життєвий цикл):** @lin2017early показують, що 88% ігор Early Access мають жанровий тег *Indie*, тобто «Indie» є радше тегом магазину, ніж строгим індикатором бюджету; @aliev2025 ілюструють динаміку знижок на 18 іграх.
 
 # Протокол реплікації
 
-Детальний протокол зафіксовано у `docs/REPLICATION_PROTOCOL.md` до перегляду результатів основного snapshot:
+Детальний протокол зафіксовано у `docs/REPLICATION_PROTOCOL.md` (версія `r kr$protocol_version`, SHA-256 `r substr(kr$protocol_sha256, 1, 12)`) до перегляду результатів основного snapshot:
 
 - **Тип реплікації:** наближена реплікація з розширенням на незалежних власних даних (оскільки код, дані та операційні визначення @rizani2023 недоступні).
 - **Змінні:** основна ціль — `total_reviews = total_positive + total_negative` (`IUserReviewsService/GetAppReviews/v1/`, усі мови, усі типи покупок, `filter_offtopic_activity=true`). Основний фактор — базова ціна `price_usd` у регіоні US.
-- **Критерії вердиктів:** зафіксовані правила поправки Холма (6 груп H1), спільна вибірка для M1–M3, вимога HC3 та позитивного знака в обов'язкових перевірках стійкості для H2, двосторонній тест взаємодії `P × indie` для H3.
+- **Критерії вердиктів:** поправка Холма (6 груп H1), спільна вибірка для M1–M3, повний реєстр обов'язкових перевірок H2 зі строгим контролем `exec_status == "SUCCESS"`, двосторонній тест взаємодії `P × indie` для H3.
 
 # Дані та методи
 
@@ -101,73 +116,141 @@ $$Y_i = \beta_0 + \beta_1 \log(1 + \text{price}_i) + f_{\text{ns}}(\text{age}_i)
 де $Y_i = \log(1 + \text{total\_reviews}_i)$.
 
 ```{r tbl-funnel}
-knitr::kable(funnel_tbl, caption = "Воронка відбору спостережень snapshot")
+knitr::kable(an$sample_funnel, caption = "Воронка відбору спостережень snapshot")
+```
+
+```{r tbl-loss}
+knitr::kable(an$sample_loss, caption = "Втрати спостережень до спільної регресійної вибірки M1–M3")
 ```
 
 # Розвідувальний аналіз даних (EDA)
 
+Повна батарея з 15+ дослідницьких візуалізацій подана в `notebooks/02_eda.ipynb`. Нижче — ключовий огляд зв'язку базової ціни та накопичених відгуків серед платних ігор.
+
 ```{r fig-eda-price-reviews, fig.cap="Зв'язок базової ціни та накопичених відгуків (платні ігри; обидві осі у шкалі log1p)"}
-ggplot(paid, aes(x = P, y = Y)) +
-  geom_hex(bins = 32) +
-  geom_smooth(method = "lm", formula = y ~ x, color = STEAM_PALETTE$coral, linewidth = 1) +
-  scale_fill_gradient(low = STEAM_PALETTE$surface_light, high = STEAM_PALETTE$blue) +
-  labs(title = "Взаємозв'язок log1p(ціни) та log1p(total_reviews) серед платних ігор",
-       subtitle = sprintf("N = %d платних ігор; лінія OLS показує неконтрольований тренд", nrow(paid)),
-       x = "log1p(price_usd)", y = "log1p(total_reviews)", fill = "Ігор",
-       caption = paste("Джерело:", kr$snapshot_id)) +
-  theme_steam_eda()
+if (nrow(paid) >= 10 && length(unique(paid$P)) > 1) {
+  ggplot(paid, aes(x = P, y = Y)) +
+    geom_hex(bins = 32) +
+    geom_smooth(method = "lm", formula = y ~ x, color = STEAM_PALETTE$coral, linewidth = 1) +
+    scale_fill_gradient(low = STEAM_PALETTE$surface_light, high = STEAM_PALETTE$blue) +
+    labs(title = "Взаємозв'язок log1p(ціни) та log1p(total_reviews) серед платних ігор",
+         subtitle = sprintf("N = %d платних ігор; лінія OLS показує неконтрольований тренд", nrow(paid)),
+         x = "log1p(price_usd)", y = "log1p(total_reviews)", fill = "Ігор",
+         caption = paste("Джерело:", kr$snapshot_id)) +
+    theme_steam_eda()
+} else {
+  plot_insufficient_data("Зв'язок ціни та відгуків")
+}
 ```
 
 # Результати реплікації (H1)
 
 ```{r tbl-replication}
-knitr::kable(orig_tbl, caption = "Порівняння наших групових оцінок Spearman/Pearson із Table 4 (Rizani et al., 2023)")
+knitr::kable(an$original_vs_us, caption = "Порівняння наших групових оцінок Spearman/Pearson із Table 4 (Rizani et al., 2023; описова близькість не є доказом статистичної еквівалентності)")
+```
+
+```{r fig-rep-ci, fig.cap="Порівняння наших 95% ДІ Spearman (Варіант A) із точковими оцінками Rizani et al. (2023)"}
+rep_a <- an$replication[an$replication$sample_variant == "A_all" & is.finite(an$replication$v1_spearman), ]
+if (nrow(rep_a) > 0) {
+  rep_a$group <- paste(rep_a$indie_label, rep_a$mode_group, sep = " / ")
+  ggplot(rep_a, aes(x = group, y = v1_spearman)) +
+    geom_hline(yintercept = 0, linetype = "dashed", color = STEAM_PALETTE$neutral) +
+    geom_pointrange(aes(ymin = v1_ci_low, ymax = v1_ci_high), color = STEAM_PALETTE$cyan, size = 0.8) +
+    geom_point(aes(y = orig_r), color = STEAM_PALETTE$amber, shape = 18, size = 4) +
+    coord_flip() +
+    labs(title = "Реплікація Table 4: наш Spearman (95% ДІ) проти оригіналу",
+         x = NULL, y = "Коефіцієнт кореляції", caption = paste("Джерело:", kr$snapshot_id)) +
+    theme_steam_eda()
+}
 ```
 
 # Регресійні результати (M1–M3, M3F)
 
 ```{r tbl-regression}
-reg_p <- reg_tbl[reg_tbl$term == "P", c("model", "se_type", "n", "estimate", "std_error", "ci_low", "ci_high", "p_value", "r2")]
+reg_p <- an$regression[an$regression$term == "P", c("model", "se_type", "n", "estimate", "std_error", "ci_low", "ci_high", "p_value", "r2", "model_status")]
 knitr::kable(reg_p, digits = 4, caption = "Порівняння коефіцієнта log1p(price_usd) у моделях M1–M3, M3_CL та M3F")
+```
+
+```{r tbl-contrasts}
+knitr::kable(an$price_contrasts, digits = 3, caption = "Практичні цінові контрасти моделі M3 на шкалі log1p(total_reviews) і умовному множнику (1 + reviews)")
 ```
 
 # Діагностика моделей
 
 ```{r tbl-diag}
-knitr::kable(diag_tbl, digits = 4, caption = "Зведення діагностичних перевірок моделі M3")
+knitr::kable(an$diagnostics_summary, digits = 4, caption = "Зведення діагностичних перевірок моделі M3")
 ```
 
 ```{r tbl-gvif}
-knitr::kable(gvif_tbl, digits = 3, caption = "Перевірка мультиколінеарності (GVIF) моделі M3")
+knitr::kable(an$diagnostics_gvif, digits = 3, caption = "Перевірка мультиколінеарності (GVIF) моделі M3")
+```
+
+```{r fig-diag-plots, fig.cap="Діагностичні графіки M3: залишки проти підігнаних значень і повний Q-Q графік"}
+rd_full <- an$diagnostics_residuals
+if (nrow(rd_full) >= 10) {
+  rd_scat <- if (nrow(rd_full) > 4000L) rd_full[with_local_seed(1L, sample.int(nrow(rd_full), 4000L)), ] else rd_full
+  p1 <- ggplot(rd_scat, aes(x = fitted, y = resid)) +
+    geom_point(alpha = 0.25, color = STEAM_PALETTE$neutral, size = 1) +
+    geom_hline(yintercept = 0, linetype = "dashed", color = STEAM_PALETTE$coral) +
+    geom_smooth(method = "loess", formula = y ~ x, se = FALSE, color = STEAM_PALETTE$cyan) +
+    labs(title = "Залишки vs підігнані",
+         subtitle = sprintf("Показано %d із N = %d", nrow(rd_scat), nrow(rd_full)),
+         x = "Підігнане Y", y = "Залишок") + theme_steam_eda()
+  p2 <- ggplot(rd_full, aes(sample = std_resid)) +
+    stat_qq(alpha = 0.3, color = STEAM_PALETTE$blue, size = 1) +
+    stat_qq_line(color = STEAM_PALETTE$coral, linewidth = 0.8) +
+    labs(title = "Q-Q стандартизованих залишків",
+         subtitle = sprintf("Повна вибірка N = %d", nrow(rd_full)),
+         x = "N(0,1)", y = "Емпіричні") + theme_steam_eda()
+  patchwork::wrap_plots(p1, p2, ncol = 2L)
+}
 ```
 
 # Перевірки стійкості (R1–R10)
 
+Зверніть увагу на стовпець `scale`: перевірка `R6` (Negative Binomial) вимірюється на шкалі `NB log-mean` і не порівнюється чисельно напряму з оцінками OLS на `log1p`.
+
 ```{r tbl-robustness}
-knitr::kable(rob_tbl[, c("spec_id", "changed", "n", "estimate", "ci_low", "ci_high", "verdict")],
-             digits = 4, caption = "Результати батареї перевірок стійкості (кожна змінює одну умову)")
+knitr::kable(an$robustness[, c("spec_id", "changed", "scale", "n", "exec_status", "est_method", "estimate", "ci_low", "ci_high", "verdict")],
+             digits = 4, caption = "Повний реєстр перевірок стійкості R1–R10 із зазначенням шкали, статусу і методу SE")
 ```
 
-# Плацебо-тест та неоднорідність (H3)
+```{r fig-rob-ols, fig.cap="Стійкість коефіцієнта P серед OLS-сумісних специфікацій (без R6 у шкалі NB)"}
+rob_ols <- an$robustness[an$robustness$scale_comparable_ols %in% TRUE & an$robustness$exec_status == "SUCCESS" & is.finite(an$robustness$estimate), ]
+if (nrow(rob_ols) > 0) {
+  rob_ols$spec_id <- factor(rob_ols$spec_id, levels = rev(rob_ols$spec_id))
+  ggplot(rob_ols, aes(x = spec_id, y = estimate)) +
+    geom_hline(yintercept = 0, linetype = "dashed", color = STEAM_PALETTE$neutral) +
+    geom_pointrange(aes(ymin = ci_low, ymax = ci_high), color = STEAM_PALETTE$cyan) +
+    coord_flip() +
+    labs(title = "Порівняння OLS-сумісних перевірок стійкості", x = NULL, y = "Оцінка нахилу (log1p)") +
+    theme_steam_eda()
+}
+```
+
+# Плацебо-діагностика та неоднорідність (H3)
 
 ```{r tbl-h3}
-knitr::kable(h3_tbl, digits = 4, caption = "Оцінка неоднорідності зв'язку між Indie та Non-Indie (контраст у M2)")
+knitr::kable(an$h3_contrast, digits = 4, caption = "Оцінка неоднорідності зв'язку між Indie та Non-Indie (контраст взаємодії у M2, HC3)")
 ```
 
-```{r fig-placebo, fig.cap="Стратифікований перестановочний плацебо-тест (1 000 ітерацій усередині страт вік × Indie)"}
-ggplot(plc_tbl, aes(x = beta)) +
-  geom_histogram(bins = 35, fill = STEAM_PALETTE$neutral, color = "white") +
-  geom_vline(xintercept = kr$placebo$observed_beta, color = STEAM_PALETTE$coral, linewidth = 1.2) +
-  labs(title = "Розподіл плацебо-коефіцієнтів vs фактичний коефіцієнт M2",
-       subtitle = sprintf("b_obs = %.4f | емпіричне p = %.4f (N_iter = %d)",
-                          kr$placebo$observed_beta, kr$placebo$empirical_p, kr$placebo$n_iter),
-       x = "Перестановочний коефіцієнт P*", y = "Кількість ітерацій") +
-  theme_steam_eda()
+```{r fig-placebo, fig.cap="Діагностична стратифікована перестановка (1 000 ітерацій усередині страт вік × Indie)"}
+plc <- an$placebo[is.finite(an$placebo$beta), ]
+if (nrow(plc) >= 10 && is.finite(kr$placebo$observed_beta)) {
+  ggplot(plc, aes(x = beta)) +
+    geom_histogram(bins = 35, fill = STEAM_PALETTE$neutral, color = "white") +
+    geom_vline(xintercept = kr$placebo$observed_beta, color = STEAM_PALETTE$coral, linewidth = 1.2) +
+    labs(title = "Розподіл плацебо-коефіцієнтів vs фактичний коефіцієнт M2",
+         subtitle = sprintf("b_obs = %.4f | емпіричне p = %.4f (N_iter = %d)",
+                            kr$placebo$observed_beta, kr$placebo$empirical_p, kr$placebo$n_iter),
+         x = "Перестановочний коефіцієнт P*", y = "Кількість ітерацій") +
+    theme_steam_eda()
+}
 ```
 
 # Обговорення
 
-Порівняння результатів H1, M1–M3 та батареї стійкості дозволяє відокремити загальноринкову кореляцію від часткового зв'язку після контролю віку, жанрів та ігрових режимів. Навіть за наявності позитивного зв'язку, його не можна інтерпретувати як причинний ефект ціни через спостережний характер даних та неспостережуваний бюджет розробки.
+Порівняння результатів H1, M1–M3, парних підмножин R1/R4c та лічильної моделі R6 дозволяє відокремити загальноринкову кореляцію від часткового зв'язку після контролю віку, жанрів, платформ та ігрових режимів. Навіть за наявності статистично значущої асоціації, її не можна трактувати як причинний ефект ціни через неспостережувані бюджети розробки, маркетинг і позиціонування. Розгорнута змістовна інтерпретація фіксується після отримання остаточного 10 000-ігрового snapshot.
 
 # Обмеження
 
@@ -175,18 +258,17 @@ ggplot(plc_tbl, aes(x = beta)) +
 2. **Метрика популярності:** `total_reviews` відображає активність користувачів, але **не** є кількістю проданих копій.
 3. **Поточний зріз:** базова ціна фіксується на момент збору (`r kr$reference_date`), а не на дату релізу; каталог не містить ігор, вилучених із магазину (ефект виживання).
 4. **Класифікація Indie:** `genre_indie` є тегом магазину Steam, а не незалежною характеристикою розміру студії.
-5. **Орієнтовність реплікації:** джерело відгуків (`GetAppReviews`) відрізняється від SteamSpy у @rizani2023.
+5. **Орієнтовність реплікації:** джерело відгуків (`GetAppReviews`) відрізняється від SteamSpy у @rizani2023, а оригінал не надає ДІ та не уточнює метод кореляції.
 
 # Висновки
 
 ```{r tbl-verdicts}
-knitr::kable(ver_tbl, caption = "Підсумкова таблиця вердиктів за гіпотезами H1–H3")
+knitr::kable(an$verdicts, caption = "Підсумкова таблиця вердиктів за гіпотезами H1–H3")
 ```
 
 # Відтворюваність
 
-Увесь аналіз відтворюється автономно без мережевих запитів до Steam API через запечатаний snapshot (`r kr$snapshot_id`, перевірений SHA-256), фіксований `seed = 20261126`, середовище R (`renv.lock`) та єдину команду:
-`Rscript scripts/steam_analytics.R --stage=analyze && Rscript scripts/steam_analytics.R --stage=render`.
+Увесь аналіз відтворюється автономно без мережевих запитів до Steam API через запечатаний snapshot (`r kr$snapshot_id`, перевірений SHA-256), ізольований запуск аналізу (`r kr$analysis_run_id`), фіксований `seed = 20261126`, середовище R (`renv.lock`) та послідовність команд `--stage=analyze` → `--stage=render`.
 
 # Література {.unnumbered}
 

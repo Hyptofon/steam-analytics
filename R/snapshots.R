@@ -1,13 +1,12 @@
 # Запечатаний snapshot аналітичного шару: CSV + manifest із контрольними сумами.
-# Після створення файли лише читаються (права 0444 де можливо); аналітичні notebook читають
-# snapshot через read_snapshot_games(), який за замовчуванням перевіряє контрольні суми.
+# Після створення файли лише читаються (права 0444 де можливо); аналітичні потреби читають
+# snapshot через load_research_context() або read_snapshot_games().
 #
-# Виправлення P0-01, P0-02, P0-03, P1-08, P1-09:
-#   * select_prefix() у O(N) перевіряє термінальність details, reviews і (за наявності) players;
-#   * target_valid_games вимагає наявності валідних appdetails І reviews_status == "ok";
-#   * перевірка семантичної сумісності конфігурації перед запечатуванням;
-#   * період збору обчислюється окремо по всіх джерелах (details, reviews, players) і загалом;
-#   * запис у staging-директорію з атомарним перейменуванням.
+# Виправлення P0-01..P0-03, P1-08, P1-09, §4.3, §8.4:
+#   * select_prefix() розділяє обов'язкові джерела (details, reviews) і додаткові (players);
+#   * target_valid_games вимагає валідних appdetails (з confirmed coming_soon=FALSE) І reviews_status="ok";
+#   * manifest фіксує protocol_version, protocol_sha256, players_optional_status, semantic_config_sha256;
+#   * атомарний запис через staging-директорію з перевіркою file.rename().
 
 git_commit_or_unknown <- function(root) {
   if (!nzchar(Sys.which("git"))) return("unknown")
@@ -27,11 +26,9 @@ status_env <- function(path, max_failed_attempts) {
   list(term = term, last_st = last_st)
 }
 
-# Найкоротший префікс перестановки, у якому ≥ target ігор бази аналізу (валідні деталі + ok відгуки).
-# Рух лише по суцільних рангах: зупиняємось на першому appid без остаточного запису в обов'язкових джерелах.
 select_prefix <- function(paths, order, cfg, target = cfg$sampling$target_valid_games,
                           max_failed_attempts = 3L, require_reviews = TRUE,
-                          require_players = file.exists(paths$players),
+                          require_players = FALSE,
                           stop_on_missing_sources = TRUE) {
   det <- ledger_latest(paths$details)
   det_se <- status_env(paths$details, max_failed_attempts)
@@ -94,8 +91,19 @@ source_period_summary <- function(recs) {
 }
 
 create_snapshot <- function(root, collection_id, cfg, allow_incomplete = FALSE, max_failed_attempts = 3L,
-                            snapshot_id = NULL, require_players = NULL) {
+                            snapshot_id = NULL, require_players = FALSE, use_lock = TRUE) {
   paths <- collection_paths(root, collection_id)
+  if (isTRUE(use_lock)) {
+    # Захист від зчитування ledger одночасно з іншим активним процесом запису (D1)
+    if (file.exists(file.path(paths$dir, "collection.lock"))) {
+      old <- tryCatch(jsonlite::fromJSON(file.path(paths$dir, "collection.lock"), simplifyVector = FALSE), error = function(e) NULL)
+      if (!is.null(old) && !is.null(old$pid) && !identical(as.integer(old$pid), as.integer(Sys.getpid())) && is_pid_running(old$pid)) {
+        stop(sprintf("Неможливо створити snapshot: колекція '%s' блокується процесом PID=%s.", collection_id, as.character(old$pid)), call. = FALSE)
+      }
+    }
+    lk <- acquire_dir_lock(file.path(paths$dir, "collection.lockdir"), list(stage = "snapshot", collection_id = collection_id))
+    on.exit(release_dir_lock(lk), add = TRUE)
+  }
   stopifnot(file.exists(paths$order), file.exists(paths$meta), file.exists(paths$catalog))
   for (p in c(paths$details, paths$reviews, paths$players)) {
     v <- ledger_verify(p)
@@ -113,7 +121,7 @@ create_snapshot <- function(root, collection_id, cfg, allow_incomplete = FALSE, 
   }
 
   order <- utils::read.csv(paths$order)
-  req_ply <- if (is.null(require_players)) file.exists(paths$players) && file.size(paths$players) > 0 else isTRUE(require_players)
+  req_ply <- isTRUE(require_players)
   sel <- select_prefix(paths, order, cfg, max_failed_attempts = max_failed_attempts,
                        require_reviews = TRUE,
                        require_players = req_ply,
@@ -173,12 +181,14 @@ create_snapshot <- function(root, collection_id, cfg, allow_incomplete = FALSE, 
   file.copy(paths$catalog, file.path(staging, "raw", "catalog.csv"))
   file.copy(paths$order, file.path(staging, "raw", "sample_order.csv"))
 
-  files <- list.files(staging, recursive = TRUE)
+  files <- sort(gsub("\\\\", "/", list.files(staging, recursive = TRUE)))
   fl <- data.frame(path = files, sha256 = vapply(file.path(staging, files), sha256_file, character(1)),
                    bytes = file.size(file.path(staging, files)), stringsAsFactors = FALSE)
   pkgs <- c("httr2", "jsonlite", "yaml", "digest", "readr")
   sem <- meta$semantic_config %||% semantic_config(cfg)
-  n_doc_missing <- sum(!(games$reviews_status %in% "ok") & games$type %in% "game" & !(games$coming_soon %in% TRUE))
+  n_base <- sum(games$in_analysis_base %in% TRUE)
+  n_ply_ok <- sum(games$in_analysis_base %in% TRUE & games$players_status %in% "ok")
+  n_doc_missing <- sum(!(games$reviews_status %in% "ok") & games$type %in% "game" & (games$coming_soon %in% FALSE))
   snapshot_kind <- if (!sel$reached || (isTRUE(allow_incomplete) && isTRUE(sel$stopped_incomplete))) {
     "incomplete_technical"
   } else if (n_doc_missing > 0L) {
@@ -187,6 +197,9 @@ create_snapshot <- function(root, collection_id, cfg, allow_incomplete = FALSE, 
     "complete"
   }
 
+  proto <- if (exists("protocol_metadata")) protocol_metadata(root) else list(version = NA_character_, sha256 = NA_character_)
+  git_dirty_val <- if (exists("git_is_dirty")) git_is_dirty(root) else NA
+
   manifest <- list(
     snapshot_id = id, created_utc = utc_iso(), schema_version = cfg$schema_version, ledger_schema_version = LEDGER_SCHEMA_VERSION,
     snapshot_kind = snapshot_kind,
@@ -194,11 +207,20 @@ create_snapshot <- function(root, collection_id, cfg, allow_incomplete = FALSE, 
     collection_id = collection_id, seed = cfg$seed, catalog_sha256 = meta$catalog_sha256, catalog_size = meta$catalog_size,
     sample_order_sha256 = sha256_file(paths$order),
     semantic_config_sha256 = meta$semantic_config_sha256 %||% semantic_config_sha256(cfg),
+    protocol_version = proto$version,
+    protocol_sha256 = proto$sha256,
     sample = list(prefix_ranks = sel$prefix_n, valid_details = sel$n_valid_details, valid_games = sel$n_valid,
                   target_valid_games = cfg$sampling$target_valid_games, target_reached = sel$reached,
                   stopped_incomplete = sel$stopped_incomplete,
-                  n_rows = nrow(games), n_analysis_base = sum(games$in_analysis_base),
+                  n_rows = nrow(games), n_analysis_base = n_base,
                   n_documented_missing_reviews = n_doc_missing),
+    sources_policy = list(
+      mandatory_sources = c("details", "reviews"),
+      optional_sources = c("players"),
+      players_required = req_ply,
+      players_ok_in_base = n_ply_ok,
+      players_optional_status = if (n_base == 0L) "empty" else if (n_ply_ok == n_base) "complete" else if (n_ply_ok > 0L) "partial" else "unavailable"
+    ),
     collection_period = list(first_utc = utc_iso(min(all_dt)), last_utc = utc_iso(max(all_dt)),
                              reference_date = as.character(reference_date)),
     source_periods = list(details = per_det, reviews = per_rev, players = per_ply),
@@ -207,6 +229,7 @@ create_snapshot <- function(root, collection_id, cfg, allow_incomplete = FALSE, 
     sampling_criteria = sem$sampling,
     config_sha256 = sha256_file(file.path(root, "config", "collection.yml")),
     code_commit = git_commit_or_unknown(root),
+    git_dirty = git_dirty_val,
     environment = list(r_version = R.version.string, platform = R.version$platform,
                        packages = stats::setNames(lapply(pkgs, function(p) as.character(utils::packageVersion(p))), pkgs)),
     validation = list(errors = sum(checks$severity == "error" & !checks$passed), warnings = sum(checks$severity == "warning" & !checks$passed)),
@@ -218,19 +241,64 @@ create_snapshot <- function(root, collection_id, cfg, allow_incomplete = FALSE, 
 
   ensure_dir(dirname(dir))
   ok_rename <- file.rename(staging, dir)
-  if (!isTRUE(ok_rename)) stop("Не вдалося атомарно перемістити snapshot у ", dir, call. = FALSE)
+  if (!isTRUE(ok_rename) || !dir.exists(dir)) stop("Не вдалося атомарно перемістити snapshot у ", dir, call. = FALSE)
   for (f in list.files(dir, recursive = TRUE, full.names = TRUE)) Sys.chmod(f, "0444")
-  log_info("Snapshot створено (", snapshot_kind, "): ", dir, " (рядків ", nrow(games), ", у вибірці аналізу ", sum(games$in_analysis_base), ")")
+  log_info("Snapshot створено (", snapshot_kind, "): ", dir, " (рядків ", nrow(games), ", у вибірці аналізу ", n_base, ")")
   invisible(list(dir = dir, id = id, manifest = manifest, games = games, checks = checks, funnel = funnel))
 }
 
-verify_snapshot <- function(dir) {
-  mf <- jsonlite::fromJSON(file.path(dir, "manifest.json"), simplifyVector = FALSE)
+verify_snapshot <- function(dir, require_all_core_files = TRUE) {
+  mf_p <- file.path(dir, "manifest.json")
+  if (!file.exists(mf_p)) {
+    return(data.frame(path = "manifest.json", expected = NA_character_, actual = NA_character_,
+                      ok = FALSE, detail = "missing_manifest", stringsAsFactors = FALSE))
+  }
+  mf <- tryCatch(jsonlite::fromJSON(mf_p, simplifyVector = FALSE), error = function(e) NULL)
+  if (is.null(mf) || !is.list(mf) || is.null(mf$files) || length(mf$files) == 0L) {
+    return(data.frame(path = "manifest.json", expected = NA_character_, actual = NA_character_,
+                      ok = FALSE, detail = "corrupt_or_empty_files_list", stringsAsFactors = FALSE))
+  }
+
+  paths_vec <- vapply(mf$files, function(f) as.character(f$path %||% ""), character(1))
   res <- do.call(rbind, lapply(mf$files, function(f) {
-    p <- file.path(dir, f$path)
+    rel <- as.character(f$path %||% "")
+    if (!is_safe_rel_path(rel)) {
+      return(data.frame(path = rel, expected = as.character(f$sha256 %||% NA), actual = NA_character_,
+                        ok = FALSE, detail = "unsafe_path_traversal", stringsAsFactors = FALSE))
+    }
+    p <- file.path(dir, rel)
     now <- if (file.exists(p)) sha256_file(p) else NA_character_
-    data.frame(path = f$path, expected = f$sha256, actual = now, ok = identical(now, f$sha256), stringsAsFactors = FALSE)
+    exp_bytes <- suppressWarnings(as.numeric(f$bytes %||% NA))
+    act_bytes <- if (file.exists(p)) as.numeric(file.size(p)) else NA_real_
+    bytes_ok <- is.na(exp_bytes) || identical(act_bytes, exp_bytes)
+    hash_ok <- identical(now, f$sha256)
+    data.frame(path = rel, expected = as.character(f$sha256 %||% NA), actual = now,
+               ok = hash_ok && bytes_ok,
+               detail = if (!hash_ok) "hash_mismatch_or_missing" else if (!bytes_ok) "bytes_mismatch" else "ok",
+               stringsAsFactors = FALSE)
   }))
+
+  # Перевірка на дублікати і повноту обов'язкових файлів snapshot (B1)
+  dups <- unique(paths_vec[duplicated(paths_vec)])
+  if (length(dups) > 0L) {
+    res <- rbind(res, data.frame(path = dups, expected = "unique", actual = "duplicate",
+                                 ok = FALSE, detail = "duplicate_file_entry", stringsAsFactors = FALSE))
+  }
+  if (isTRUE(require_all_core_files)) {
+    req_files <- c("games.csv", "sample_order_prefix.csv", "sample_funnel.csv",
+                   "validation_checks.csv", "missingness.csv",
+                   "raw/catalog.csv", "raw/sample_order.csv",
+                   "raw/details.jsonl.gz", "raw/reviews.jsonl.gz")
+    miss_req <- setdiff(req_files, paths_vec)
+    if (length(miss_req) > 0L) {
+      res <- rbind(res, data.frame(path = miss_req, expected = "present_in_manifest", actual = "missing",
+                                   ok = FALSE, detail = "missing_required_snapshot_file", stringsAsFactors = FALSE))
+    }
+    if (!file.exists(file.path(dir, "SEALED.txt"))) {
+      res <- rbind(res, data.frame(path = "SEALED.txt", expected = "present_on_disk", actual = "missing",
+                                   ok = FALSE, detail = "missing_sealed_marker", stringsAsFactors = FALSE))
+    }
+  }
   res
 }
 
@@ -241,7 +309,8 @@ read_snapshot_games <- function(dir, verify = TRUE) {
   }
   readr::read_csv(file.path(dir, "games.csv"), show_col_types = FALSE, na = "",
                   col_types = readr::cols(.default = readr::col_guess(),
-                                          appid = readr::col_integer(), release_date = readr::col_date(),
+                                          appid = readr::col_integer(), steam_appid = readr::col_integer(),
+                                          release_date = readr::col_date(),
                                           release_date_raw = readr::col_character(), name = readr::col_character(),
                                           genres = readr::col_character(), developer_main = readr::col_character(),
                                           publisher_main = readr::col_character()))

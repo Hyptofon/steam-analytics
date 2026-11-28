@@ -43,7 +43,7 @@ collect_special <- function(ids, runs = 1L) {
 }
 
 test_that("таблиця ігор: статуси, причини виключення, ціна, режими, прапорці жанрів", {
-  ids <- c(101, 100, 900007, 900010, 900011, 900009, 900005, 102)
+  ids <- c(101, 100, 900007, 900010, 900011, 900009, 900012, 900005, 102)
   x <- collect_special(ids)
   g <- build_games_table(x$paths, x$order$appid, x$cfg, as.Date("2026-06-01"))
   row <- function(a) g[g$appid == a, ]
@@ -54,15 +54,17 @@ test_that("таблиця ігор: статуси, причини виключ�
   expect_equal(row(900005)$exclusion_reason, "no_details")
   expect_equal(row(900010)$exclusion_reason, "not_game")
   expect_equal(row(900011)$exclusion_reason, "coming_soon")
-  expect_true(is.na(row(900009)$exclusion_reason))                                      # відсутні необов'язкові поля — не причина виключення
-  expect_true(is.na(row(900009)$release_date)); expect_equal(row(900009)$release_precision, "none")
-  expect_true(is.na(row(900009)$mode_group))
+  expect_equal(row(900009)$exclusion_reason, "unknown_release_status")                 # coming_soon=NA виключається за протоколом §7
+  expect_true(is.na(row(900012)$exclusion_reason))                                      # підтверджене coming_soon=FALSE при відсутніх опційних полях
+  expect_true(is.na(row(900012)$release_date)); expect_equal(row(900012)$release_precision, "none")
+  expect_true(is.na(row(900012)$mode_group))
   expect_true(all(c("genre_indie", "genre_action", "genre_early_access") %in% names(g)))
   base <- g[g$in_analysis_base, ]
   expect_true(all(base$type == "game"))
   expect_true(all(base$total_reviews >= 0)); expect_true(all(base$reviews_consistent))
-  # DLC і «ще не вийшла» не отримали запитів відгуків/гравців
+  # DLC і «ще не вийшла» / невідомий статус релізу не отримали запитів відгуків/гравців
   expect_equal(row(900010)$reviews_status, NA_character_); expect_equal(row(900011)$players_status, NA_character_)
+  expect_equal(row(900009)$reviews_status, NA_character_)
 })
 
 test_that("валідні ігри з нулем відгуків лишаються (нуль ≠ пропуск), частка позитивних для них NA", {

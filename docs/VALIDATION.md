@@ -1,32 +1,21 @@
 # Валідація
 
-Дата останнього прогону: **2026-11-27** · середовище: **Windows (x86_64-w64-mingw32), R 4.6.1, UTF-8 локаль, Quarto 1.11.9**, пакети зафіксовані в `renv.lock`.
+Дата останнього прогону: **2026-11-28** · середовище: **Windows (x86_64-w64-mingw32), R 4.6.1, UTF-8 локаль, Quarto 1.11.9, Jupyter `nbclient` + `IRkernel` (Python 3.14.0)**, пакети зафіксовані в `renv.lock` (`142` пакети, `renv::status(library = .libPaths()[1])` без розбіжностей; обмеження: окрема локальна `renv/library` проєкту порожня, а чистий CRAN-тест у порожню бібліотеку перевіряв 4 базові пакети `digest`, `jsonlite`, `yaml`, `uuid`, а не повне відновлення всіх 142 пакетів із нуля; Python-залежності у `requirements-notebooks.txt`).
 
 ## 0. Що підтверджено, а що ні
 
-| Підтверджено (фактично перевірено) | **Не** підтверджено (очікує `STEAM_API_KEY`) |
+| Підтверджено (фактично перевірено) | **Не** підтверджено / обмеження |
 |---|---|
-| Повний набір тестів `scripts/run_tests.R`: **74 тести, 332 перевірки, 0 помилок, 0 попереджень** (включаючи P0-01..P1-09 та математичні тести статистики) | Повний 100-ігровий probe з каталогом (`IStoreService/GetAppList` має статус `SKIPPED_NO_KEY`) |
-| Бенчмарк продуктивності на 40 000 JSONL-записів: `ledger_state = 8.30 с`, `ledger_latest = 7.59 с`, разом `15.89 с` | Пілот (1 000) та основний збір (≈ 10 000) реальних даних Steam і фактична швидкість масового збору |
-| Реальний probe безключових Steam API (`outputs/probe/probe_summary.json`, 150 запитів): `appdetails` (`WORKING`), `reviews_service` (`WORKING`), `players` (`WORKING`), `achievements` (`WORKING`), `reviews_legacy` (`UNAVAILABLE` — повертає HTML) | Фінальні статистичні результати дослідження та рендеринг `Report.html` / презентації на реальному snapshot |
-| Перевірка Windows Launcher (`.\scripts\run.ps1 --stage=doctor`: `FAIL: 0`) | Візуальна перевірка згенерованих слайдів у браузері (після G5) |
-| Прогін усіх 6 Jupyter Notebook (`00..05.ipynb`, 114 комірок) через `IRkernel` на ізольованому тимчасовому snapshot: `0` помилок | |
-| Запуск Shiny Dashboard (`dashboard/app.R`) у headless-режимі: HTTP `200 OK` | |
+| Повний набір тестів `scripts/run_tests.R`: **86 тестів, 466 перевірок, 0 збоїв, 0 пропущено, 0 попереджень** у `10` файлах (включно з `B1–B8`, `v1.0.2` H2 матрицею, 2-процесним блокуванням і Windows `tasklist`-фіксом) | Фінальний sealed `research` snapshot і результати на реальній вибірці (`E:\steam-analytics\data\raw\main`, `10 000` ігор) — **виконуються в етапах E–O** |
+| Канонічний ізольований E2E (`scripts/run_e2e_qa.R`): `E2E_QA_REPRO_OK`, блокування `incomplete_technical`, виконання всіх 6 Notebook у `IRkernel` (`00..05.ipynb`), рендеринг `Test_Report.html` і запечатування `REPORT_COMPLETED` у bundle без мутації канонічних `.ipynb` | Повне чисте `renv::restore()` усіх 142 залежностей із нуля на окремій чистій машині (перевірено активне `.libPaths()[1]` + вибірковий CRAN-тест 4 пакетів) |
+| Ізольований research publication E2E (`STATS -> NOTEBOOKS -> REPORT -> PUBLISHED` + перевірки збою Quarto, збою Notebook, пошкодження таблиць, заборони `--stage=publish` без звіту і незмінності попередньої публікації) | Фінальна презентація Reveal.js (`presentation/`) — чекає погодження плану слайдів (шлюз G5) |
+| 10k offline synthetic stress test (`STRESS_10K_OK`): `N_base=10000`, `N_paid_reg=7950`, `N_resid=7950`, `analyze+6_notebooks_time=65.44s`, `peak_Vcells_Mb=133.8`, `R6 status: SUCCESS` (`theta=0.36`) | |
+| Перевірка `--stage=doctor` у `E:\steam-analytics`: **`FAIL: 0, WARN: 0`**, замок протоколу **`v1.0.2`** (`SHA-256: c0cb6f3710fe2018a3526cd2316bf8de1cd99c36af55e341d0e30f7d907513d7`) = `OK` | |
 
 ## 1. Результат прогону `scripts/run_tests.R`
 
-| Файл | Перевірок | Збоїв | Пропущено | Попереджень |
-|---|---:|---:|---:|---:|
-| `test-api_client.R` | 49 | 0 | 0 | 0 |
-| `test-audit-fixes.R` | 46 | 0 | 0 | 0 |
-| `test-cleaning.R` | 55 | 0 | 0 | 0 |
-| `test-endpoints.R` | 66 | 0 | 0 | 0 |
-| `test-probe.R` | 30 | 0 | 0 | 0 |
-| `test-snapshot.R` | 34 | 0 | 0 | 0 |
-| `test-statistics.R` | 23 | 0 | 0 | 0 |
-| `test-storage-sampling.R` | 29 | 0 | 0 | 0 |
-| **Разом** | **332** | **0** | **0** | **0** |
+Останній прогін на фінальному коді перед merge PR #1: **86 тестів, 466 перевірок, 0 збоїв, 0 пропущено, 0 попереджень** у `10` тестових файлах (`test-acceptance-matrix.R`, `test-api_client.R`, `test-audit-fixes.R`, `test-cleaning.R`, `test-endpoints.R`, `test-probe.R`, `test-quality-gate.R`, `test-snapshot.R`, `test-statistics.R`, `test-storage-sampling.R`).
 
 ## 2. Незалежний аудит
 
-Первинний незалежний аудит початкової реалізації задокументовано у [`docs/INDEPENDENT_AUDIT.md`](INDEPENDENT_AUDIT.md); усі знайдені критичні проблеми P0–P1 виправлено й покрито регресійними тестами.
+Первинний аудит та результати **FINAL PRE-DATA ACCEPTANCE & RESEARCH READINESS** (`feature/pre-data-quality-gate`) задокументовано у [`docs/INDEPENDENT_AUDIT.md`](INDEPENDENT_AUDIT.md).

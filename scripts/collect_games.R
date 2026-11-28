@@ -24,6 +24,9 @@ if (!file.exists(paths$order)) stop("Немає каталогу й порядк
 if (!all(is_official_steam_host(cfg))) stop("Хости не є офіційними хостами Steam (тестове перевизначення). Приберіть STEAM_ANALYTICS_*_HOST.", call. = FALSE)
 
 order <- utils::read.csv(paths$order)
+lock_h <- acquire_collection_lock(file.path(paths$dir, "collection.lock"), stage = stage, collection_id = collection)
+on.exit(release_collection_lock(lock_h), add = TRUE)
+
 meta <- read_meta(paths$meta)
 cat_now <- utils::read.csv(paths$catalog)
 compat <- check_collection_compat(meta, cat_now, cfg)
@@ -41,7 +44,7 @@ run_id <- paste0(format(Sys.time(), "%Y%m%dT%H%M%S", tz = "UTC"), "_", stage)
 ctx <- new_http_context(cfg, state_path = paths$http_state)
 res <- collect_games(ctx, cfg, paths, order, stage = stage, run_id = run_id,
                      max_minutes = max_minutes, with_players = with_players,
-                     allow_retry_statuses = retry_statuses)
+                     allow_retry_statuses = retry_statuses, use_lock = FALSE)
 run_info <- res[c("run_id", "stage", "finished_utc", "stop_reason", "ranks_visited",
                   "valid_details_in_prefix", "valid_games_in_prefix", "requests_made",
                   "new_records", "elapsed_minutes")]

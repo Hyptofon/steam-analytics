@@ -94,6 +94,17 @@ mock_steam_app <- function() {
       if (appid == 900009L) data[c("genres", "categories", "release_date", "platforms")] <- NULL
       if (appid == 900010L) data$type <- "dlc"
       if (appid == 900011L) data$release_date <- list(coming_soon = TRUE, date = "Coming soon")
+      if (appid == 900012L) {
+        data[c("genres", "categories", "platforms")] <- NULL
+        data$release_date <- list(coming_soon = FALSE, date = "Missing")
+      }
+      if (appid == 900013L) {
+        data$is_free <- "no"
+        data$release_date <- list(coming_soon = "false", date = "12 Jul, 2020")
+      }
+      if (appid == 900014L) {
+        data$platforms <- list(windows = TRUE, mac = NULL, linux = NULL)
+      }
       body <- list(list(success = TRUE, data = data)); names(body) <- appid
     }
     res$send_json(body, auto_unbox = TRUE, null = "null")

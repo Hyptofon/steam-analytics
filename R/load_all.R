@@ -1,5 +1,5 @@
-# Завантажує всі модулі проєкту (крім chart_theme.R, який потрібен лише графікам).
-# Використання зі скриптів і notebook: source("R/load_all.R") з кореня проєкту (або будь-якого підкаталогу).
+# Завантажує всі базові модулі проєкту (окрім chart_theme.R і notebook_helpers.R, які потрібні лише візуалізації та Notebook).
+# Використання зі скриптів: source("R/load_all.R") з кореня проєкту (або будь-якого підкаталогу).
 local({
   d <- normalizePath(getwd(), winslash = "/", mustWork = TRUE)
   repeat {
@@ -10,7 +10,7 @@ local({
   }
   r_dir <- file.path(d, "R")
   files <- sort(list.files(r_dir, pattern = "\\.R$", full.names = TRUE))
-  files <- files[!basename(files) %in% c("load_all.R", "chart_theme.R", "utils.R")]
-  source(file.path(r_dir, "utils.R"), encoding = "UTF-8")   # першим: визначає project_root()
+  files <- files[!basename(files) %in% c("load_all.R", "chart_theme.R", "notebook_helpers.R", "utils.R")]
+  source(file.path(r_dir, "utils.R"), encoding = "UTF-8")
   for (f in files) source(f, encoding = "UTF-8")
 })
