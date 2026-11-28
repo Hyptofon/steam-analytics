@@ -93,7 +93,7 @@ ui <- bslib::page_navbar(
       bslib::card_header("Зафіксовані результати дослідження (глобальні фільтри бокової панелі не змінюють таблиці висновків)"),
       uiOutput("research_banner"),
       h5("Вердикти гіпотез H1–H3"),
-      div(class = "mb-3", DTOutput("res_verdicts_dt")),
+      div(class = "mb-3", style = "width: 100%; overflow-x: auto;", DTOutput("res_verdicts_dt")),
       bslib::layout_columns(
         col_widths = c(6, 6),
         fill = FALSE,
@@ -424,7 +424,8 @@ server <- function(input, output, session) {
 
   output$res_verdicts_dt <- renderDT({
     mr <- matched_research(); validate(need(mr$ok, mr$reason))
-    DT::datatable(mr$analysis$verdicts, options = list(dom = "t", scrollX = TRUE), rownames = FALSE)
+    DT::datatable(mr$analysis$verdicts, class = "compact stripe",
+                  options = list(dom = "t", scrollX = TRUE, autoWidth = FALSE), rownames = FALSE)
   })
 
   output$res_rep_plot <- renderPlotly({
