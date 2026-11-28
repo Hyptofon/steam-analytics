@@ -136,15 +136,24 @@ acquire_dir_lock <- function(lock_dir, owner_info = list(), wait_owner_ms = 500L
   token <- paste0(Sys.getpid(), "_", format(Sys.time(), "%Y%m%d%H%M%S"), "_", as.integer(stats::runif(1, 10000, 99999)))
   owner <- utils::modifyList(list(pid = Sys.getpid(), token = token, started_utc = utc_iso()), owner_info)
   owner_file <- file.path(lock_dir, "owner.json")
+  reclaim_dir <- paste0(lock_dir, ".reclaim")
 
   for (attempt in seq_len(3L)) {
     if (suppressWarnings(dir.create(lock_dir, recursive = FALSE, showWarnings = FALSE))) {
       tmp_own <- paste0(owner_file, ".tmp.", Sys.getpid())
-      writeLines(to_json(owner, pretty = TRUE), tmp_own, useBytes = TRUE)
-      suppressWarnings(file.rename(tmp_own, owner_file))
+      write_ok <- tryCatch({
+        writeLines(to_json(owner, pretty = TRUE), tmp_own, useBytes = TRUE)
+        atomic_replace_file_safe(tmp_own, owner_file, keep_backup = FALSE)
+      }, error = function(e) FALSE)
+      if (!isTRUE(write_ok) || !file.exists(owner_file)) {
+        unlink(tmp_own, force = TRUE)
+        unlink(lock_dir, recursive = TRUE, force = TRUE)
+        stop("Не вдалося записати метадані власника блокування (fail-closed): ", owner_file, call. = FALSE)
+      }
       return(list(path = lock_dir, token = token, pid = Sys.getpid()))
     }
-    # Інший процес міг щойно створити директорію і ще дописує owner.json — коротке очікування
+
+    # Інший процес міг щойно створити директорію і ще дописує owner.json — очікуємо появу owner.json
     old <- NULL
     n_wait <- max(1L, as.integer(wait_owner_ms / 25L))
     for (w in seq_len(n_wait)) {
@@ -154,25 +163,47 @@ acquire_dir_lock <- function(lock_dir, owner_info = list(), wait_owner_ms = 500L
       }
       Sys.sleep(0.025)
     }
-    old_pid <- if (!is.null(old)) old$pid else NA_integer_
+    if (is.null(old) || is.null(old$pid) || is.null(old$token)) {
+      stop(sprintf("Ресурс '%s' має блокування без валідного owner.json (%s). Перевірте активні процеси та приберіть '%s' вручну (fail-closed).",
+                   basename(lock_dir), lock_dir, lock_dir), call. = FALSE)
+    }
+    old_pid <- suppressWarnings(as.integer(old$pid))
     if (!is.na(old_pid) && is_pid_running(old_pid)) {
       stop(sprintf("Ресурс '%s' уже заблоковано активним процесом (PID=%s, старт=%s).",
                    basename(lock_dir), as.character(old_pid), old$started_utc %||% "?"), call. = FALSE)
     }
-    if (is.null(old) && dir.exists(lock_dir)) {
-      # Власник не встиг дописати owner.json або впав; без живого PID прибираємо лише після перевірки віку > 5 с
-      age_s <- as.numeric(difftime(Sys.time(), file.info(lock_dir)$mtime, units = "secs"))
-      if (is.finite(age_s) && age_s < 5) {
-        stop(sprintf("Ресурс '%s' заблокований конкуруючим процесом (ініціалізація блокування).",
-                     basename(lock_dir)), call. = FALSE)
-      }
+
+    # Безпечне очищення застарілого lock лише під координуючим mutex і з повторною перевіркою token+PID
+    if (!suppressWarnings(dir.create(reclaim_dir, recursive = FALSE, showWarnings = FALSE))) {
+      stop(sprintf("Конкурентне очищення застарілого блокування '%s' (fail-closed). За потреби перевірте та видаліть '%s' вручну.",
+                   basename(lock_dir), lock_dir), call. = FALSE)
     }
-    stale_dir <- paste0(lock_dir, ".stale.", Sys.getpid(), ".", attempt)
-    if (isTRUE(suppressWarnings(file.rename(lock_dir, stale_dir)))) {
-      log_warn("Знайдено застаріле блокування '", basename(lock_dir), "' (PID=", as.character(old_pid), " не активний); очищено.")
-      unlink(stale_dir, recursive = TRUE, force = TRUE)
-    } else {
-      Sys.sleep(0.05)
+    reclaim_res <- tryCatch({
+      old2 <- if (file.exists(owner_file)) tryCatch(jsonlite::fromJSON(owner_file, simplifyVector = FALSE), error = function(e) NULL) else NULL
+      if (is.null(old2) || !identical(old2$token, old$token) || !identical(suppressWarnings(as.integer(old2$pid)), old_pid)) {
+        list(action = "changed", pid = if (!is.null(old2)) old2$pid else NA_integer_)
+      } else if (!is.na(old_pid) && is_pid_running(old_pid)) {
+        list(action = "alive", pid = old_pid)
+      } else {
+        stale_dir <- paste0(lock_dir, ".stale.", Sys.getpid(), ".", attempt)
+        if (isTRUE(suppressWarnings(file.rename(lock_dir, stale_dir)))) {
+          log_warn("Знайдено застаріле блокування '", basename(lock_dir), "' (PID=", as.character(old_pid), " не активний); очищено.")
+          unlink(stale_dir, recursive = TRUE, force = TRUE)
+          list(action = "reclaimed")
+        } else {
+          list(action = "rename_failed")
+        }
+      }
+    }, finally = {
+      unlink(reclaim_dir, recursive = TRUE, force = TRUE)
+    })
+
+    if (identical(reclaim_res$action, "alive")) {
+      stop(sprintf("Ресурс '%s' заблоковано активним процесом (PID=%s).", basename(lock_dir), as.character(reclaim_res$pid)), call. = FALSE)
+    }
+    if (!identical(reclaim_res$action, "reclaimed")) {
+      stop(sprintf("Неоднозначний стан блокування '%s' (власник змінився під час перевірки або rename не вдався; fail-closed). Перевірте '%s'.",
+                   basename(lock_dir), lock_dir), call. = FALSE)
     }
   }
   stop("Не вдалося отримати ексклюзивне блокування: ", lock_dir, call. = FALSE)
