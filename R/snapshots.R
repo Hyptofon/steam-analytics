@@ -28,7 +28,7 @@ status_env <- function(path, max_failed_attempts) {
 
 select_prefix <- function(paths, order, cfg, target = cfg$sampling$target_valid_games,
                           max_failed_attempts = 3L, require_reviews = TRUE,
-                          require_players = file.exists(paths$players),
+                          require_players = FALSE,
                           stop_on_missing_sources = TRUE) {
   det <- ledger_latest(paths$details)
   det_se <- status_env(paths$details, max_failed_attempts)
@@ -91,8 +91,19 @@ source_period_summary <- function(recs) {
 }
 
 create_snapshot <- function(root, collection_id, cfg, allow_incomplete = FALSE, max_failed_attempts = 3L,
-                            snapshot_id = NULL, require_players = NULL) {
+                            snapshot_id = NULL, require_players = FALSE, use_lock = TRUE) {
   paths <- collection_paths(root, collection_id)
+  if (isTRUE(use_lock)) {
+    # Захист від зчитування ledger одночасно з іншим активним процесом запису (D1)
+    if (file.exists(file.path(paths$dir, "collection.lock"))) {
+      old <- tryCatch(jsonlite::fromJSON(file.path(paths$dir, "collection.lock"), simplifyVector = FALSE), error = function(e) NULL)
+      if (!is.null(old) && !is.null(old$pid) && !identical(as.integer(old$pid), as.integer(Sys.getpid())) && is_pid_running(old$pid)) {
+        stop(sprintf("Неможливо створити snapshot: колекція '%s' блокується процесом PID=%s.", collection_id, as.character(old$pid)), call. = FALSE)
+      }
+    }
+    lk <- acquire_dir_lock(file.path(paths$dir, "collection.lockdir"), list(stage = "snapshot", collection_id = collection_id))
+    on.exit(release_dir_lock(lk), add = TRUE)
+  }
   stopifnot(file.exists(paths$order), file.exists(paths$meta), file.exists(paths$catalog))
   for (p in c(paths$details, paths$reviews, paths$players)) {
     v <- ledger_verify(p)
@@ -110,7 +121,7 @@ create_snapshot <- function(root, collection_id, cfg, allow_incomplete = FALSE, 
   }
 
   order <- utils::read.csv(paths$order)
-  req_ply <- if (is.null(require_players)) file.exists(paths$players) && file.size(paths$players) > 0 else isTRUE(require_players)
+  req_ply <- isTRUE(require_players)
   sel <- select_prefix(paths, order, cfg, max_failed_attempts = max_failed_attempts,
                        require_reviews = TRUE,
                        require_players = req_ply,
@@ -170,7 +181,7 @@ create_snapshot <- function(root, collection_id, cfg, allow_incomplete = FALSE, 
   file.copy(paths$catalog, file.path(staging, "raw", "catalog.csv"))
   file.copy(paths$order, file.path(staging, "raw", "sample_order.csv"))
 
-  files <- list.files(staging, recursive = TRUE)
+  files <- sort(gsub("\\\\", "/", list.files(staging, recursive = TRUE)))
   fl <- data.frame(path = files, sha256 = vapply(file.path(staging, files), sha256_file, character(1)),
                    bytes = file.size(file.path(staging, files)), stringsAsFactors = FALSE)
   pkgs <- c("httr2", "jsonlite", "yaml", "digest", "readr")
@@ -236,13 +247,58 @@ create_snapshot <- function(root, collection_id, cfg, allow_incomplete = FALSE, 
   invisible(list(dir = dir, id = id, manifest = manifest, games = games, checks = checks, funnel = funnel))
 }
 
-verify_snapshot <- function(dir) {
-  mf <- jsonlite::fromJSON(file.path(dir, "manifest.json"), simplifyVector = FALSE)
+verify_snapshot <- function(dir, require_all_core_files = TRUE) {
+  mf_p <- file.path(dir, "manifest.json")
+  if (!file.exists(mf_p)) {
+    return(data.frame(path = "manifest.json", expected = NA_character_, actual = NA_character_,
+                      ok = FALSE, detail = "missing_manifest", stringsAsFactors = FALSE))
+  }
+  mf <- tryCatch(jsonlite::fromJSON(mf_p, simplifyVector = FALSE), error = function(e) NULL)
+  if (is.null(mf) || !is.list(mf) || is.null(mf$files) || length(mf$files) == 0L) {
+    return(data.frame(path = "manifest.json", expected = NA_character_, actual = NA_character_,
+                      ok = FALSE, detail = "corrupt_or_empty_files_list", stringsAsFactors = FALSE))
+  }
+
+  paths_vec <- vapply(mf$files, function(f) as.character(f$path %||% ""), character(1))
   res <- do.call(rbind, lapply(mf$files, function(f) {
-    p <- file.path(dir, f$path)
+    rel <- as.character(f$path %||% "")
+    if (!is_safe_rel_path(rel)) {
+      return(data.frame(path = rel, expected = as.character(f$sha256 %||% NA), actual = NA_character_,
+                        ok = FALSE, detail = "unsafe_path_traversal", stringsAsFactors = FALSE))
+    }
+    p <- file.path(dir, rel)
     now <- if (file.exists(p)) sha256_file(p) else NA_character_
-    data.frame(path = f$path, expected = f$sha256, actual = now, ok = identical(now, f$sha256), stringsAsFactors = FALSE)
+    exp_bytes <- suppressWarnings(as.numeric(f$bytes %||% NA))
+    act_bytes <- if (file.exists(p)) as.numeric(file.size(p)) else NA_real_
+    bytes_ok <- is.na(exp_bytes) || identical(act_bytes, exp_bytes)
+    hash_ok <- identical(now, f$sha256)
+    data.frame(path = rel, expected = as.character(f$sha256 %||% NA), actual = now,
+               ok = hash_ok && bytes_ok,
+               detail = if (!hash_ok) "hash_mismatch_or_missing" else if (!bytes_ok) "bytes_mismatch" else "ok",
+               stringsAsFactors = FALSE)
   }))
+
+  # Перевірка на дублікати і повноту обов'язкових файлів snapshot (B1)
+  dups <- unique(paths_vec[duplicated(paths_vec)])
+  if (length(dups) > 0L) {
+    res <- rbind(res, data.frame(path = dups, expected = "unique", actual = "duplicate",
+                                 ok = FALSE, detail = "duplicate_file_entry", stringsAsFactors = FALSE))
+  }
+  if (isTRUE(require_all_core_files)) {
+    req_files <- c("games.csv", "sample_order_prefix.csv", "sample_funnel.csv",
+                   "validation_checks.csv", "missingness.csv",
+                   "raw/catalog.csv", "raw/sample_order.csv",
+                   "raw/details.jsonl.gz", "raw/reviews.jsonl.gz")
+    miss_req <- setdiff(req_files, paths_vec)
+    if (length(miss_req) > 0L) {
+      res <- rbind(res, data.frame(path = miss_req, expected = "present_in_manifest", actual = "missing",
+                                   ok = FALSE, detail = "missing_required_snapshot_file", stringsAsFactors = FALSE))
+    }
+    if (!file.exists(file.path(dir, "SEALED.txt"))) {
+      res <- rbind(res, data.frame(path = "SEALED.txt", expected = "present_on_disk", actual = "missing",
+                                   ok = FALSE, detail = "missing_sealed_marker", stringsAsFactors = FALSE))
+    }
+  }
   res
 }
 
