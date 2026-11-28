@@ -34,27 +34,27 @@ is_pid_running <- function(pid) {
 
 acquire_collection_lock <- function(lock_path, stage = "main", collection_id = "main") {
   ensure_dir(dirname(lock_path))
-  if (file.exists(lock_path)) {
-    old <- tryCatch(jsonlite::fromJSON(lock_path, simplifyVector = FALSE), error = function(e) NULL)
-    old_pid <- if (!is.null(old)) old$pid else NA_integer_
-    if (!is.na(old_pid) && !identical(as.integer(old_pid), as.integer(Sys.getpid())) && is_pid_running(old_pid)) {
-      stop(sprintf("Колекція '%s' уже заблокована активним процесом (PID=%s, етап=%s, старт=%s). Не запускайте два колектори одночасно.",
-                   collection_id, as.character(old_pid), old$stage %||% "?", old$started_utc %||% "?"), call. = FALSE)
-    }
-    log_warn("Знайдено застарілий lockfile '", basename(lock_path), "' (процес PID=", as.character(old_pid), " не активний); очищено.")
-    unlink(lock_path)
-  }
-  info <- list(pid = Sys.getpid(), stage = stage, collection_id = collection_id, started_utc = utc_iso())
-  writeLines(to_json(info, pretty = TRUE), lock_path, useBytes = TRUE)
-  lock_path
+  lock_dir <- paste0(lock_path, ".dir")
+  handle <- acquire_dir_lock(lock_dir, owner_info = list(stage = stage, collection_id = collection_id))
+  info <- list(pid = Sys.getpid(), token = handle$token, stage = stage, collection_id = collection_id, started_utc = utc_iso())
+  atomic_write_text(to_json(info, pretty = TRUE), lock_path, keep_backup = FALSE)
+  structure(lock_path, dir_lock = handle)
 }
 
 release_collection_lock <- function(lock_path) {
-  if (!is.null(lock_path) && file.exists(lock_path)) {
+  if (is.null(lock_path)) return(invisible(TRUE))
+  dir_handle <- attr(lock_path, "dir_lock")
+  if (file.exists(lock_path)) {
     cur <- tryCatch(jsonlite::fromJSON(lock_path, simplifyVector = FALSE), error = function(e) NULL)
     if (is.null(cur) || identical(as.integer(cur$pid), as.integer(Sys.getpid()))) {
       unlink(lock_path)
     }
+  }
+  if (!is.null(dir_handle)) {
+    release_dir_lock(dir_handle)
+  } else {
+    lock_dir <- paste0(as.character(lock_path), ".dir")
+    if (dir.exists(lock_dir)) release_dir_lock(lock_dir)
   }
   invisible(TRUE)
 }
@@ -197,10 +197,15 @@ collect_games <- function(ctx, cfg, paths, order, stage = c("pilot", "main"), ru
 }
 
 read_meta <- function(path) {
-  if (!file.exists(path)) return(NULL)
-  jsonlite::fromJSON(path, simplifyVector = FALSE)
+  if (!file.exists(path) && !file.exists(paste0(path, ".bak"))) return(NULL)
+  rec <- read_json_recoverable(path, allow_backup_recovery = TRUE)
+  if (!isTRUE(rec$ok)) {
+    stop("Файл collection_meta.json пошкоджено і резервна копія недоступна: ", path, call. = FALSE)
+  }
+  if (isTRUE(rec$recovered)) log_warn("Відновлено collection_meta.json із резервної копії: ", path)
+  rec$data
 }
 
 write_meta <- function(path, meta) {
-  writeLines(to_json(meta, pretty = TRUE), path, useBytes = TRUE)
+  atomic_write_text(to_json(meta, pretty = TRUE), path, keep_backup = TRUE)
 }
