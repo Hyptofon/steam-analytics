@@ -1,21 +1,20 @@
 # Валідація
 
-Дата останнього прогону: **2026-11-28** · середовище: **Windows (x86_64-w64-mingw32), R 4.6.1, UTF-8 локаль, Quarto 1.11.9, Jupyter `nbclient` + `IRkernel` (Python 3.14.0)**, пакети зафіксовані в `renv.lock` (`142` пакети, `renv::status()` без розбіжностей + ізольований CRAN-тест встановлення у порожню бібліотеку успішний; Python-залежності у `requirements-notebooks.txt`).
+Дата останнього прогону: **2026-11-28** · середовище: **Windows (x86_64-w64-mingw32), R 4.6.1, UTF-8 локаль, Quarto 1.11.9, Jupyter `nbclient` + `IRkernel` (Python 3.14.0)**, пакети зафіксовані в `renv.lock` (`142` пакети, `renv::status(library = .libPaths()[1])` без розбіжностей; обмеження: окрема локальна `renv/library` проєкту порожня, а чистий CRAN-тест у порожню бібліотеку перевіряв 4 базові пакети `digest`, `jsonlite`, `yaml`, `uuid`, а не повне відновлення всіх 142 пакетів із нуля; Python-залежності у `requirements-notebooks.txt`).
 
 ## 0. Що підтверджено, а що ні
 
-| Підтверджено (фактично перевірено) | **Не** підтверджено (очікує завершення основного збору G4) |
+| Підтверджено (фактично перевірено) | **Не** підтверджено / обмеження |
 |---|---|
-| Повний набір тестів `scripts/run_tests.R`: **85 тестів, 437 перевірок, 0 збоїв, 0 пропущено, 0 попереджень** (включно з P0/P1, статистикою, `test-quality-gate.R` та `test-acceptance-matrix.R`) | Основний збір `G4` (`10 000` валідних ігор) і sealed `research` snapshot — **триває у локальному каталозі колектора** |
-| Канонічний ізольований E2E-прогін (`scripts/run_e2e_qa.R`, `--test-mode` на 140 mock-іграх): `E2E_QA_REPRO_OK`, блокування `incomplete_technical` у Research Mode, виконання всіх 6 ізольованих копій Notebook (`00..05.ipynb`) у `IRkernel` без мутації канонічних `.ipynb` (`lifecycle_state = NOTEBOOKS_COMPLETED`), ізольований рендеринг `Test_Report.html` | Фінальні емпіричні оцінки H1–H3, фінальна регресія та `reports/Report.html` / `outputs/published_research.json` на реальному 10k snapshot |
-| 10k offline synthetic stress test (`STRESS_10K_OK`): `N_base=10000`, `N_paid_reg=7950`, `N_resid=7950`, `analyze+6_notebooks_time=65.44s`, `peak_Vcells_Mb=133.8`, `R6 status: SUCCESS` (NB `theta=0.36` + Cluster by `developer`), збереження всіх діагностичних викидів (`N > 4000`) | Фінальна презентація Reveal.js (`presentation/`) та текст захисту (шлюз G5 після G4) |
-| Реальний G1 probe (`outputs/probe/probe_summary.json`): каталог `IStoreService/GetAppList/v1/` (`202 668` застосунків) та безключові `appdetails`, `reviews_service`, `players`, `achievements` (`WORKING`); `reviews_legacy` = `UNAVAILABLE` | |
-| Перевірка `--stage=doctor` в ізольованому worktree: `FAIL: 0, WARN: 1` (лише очікувана відсутність `.Renviron` у worktree); замок протоколу `v1.0.1` (`SHA-256: 132b6e9960...`) = `OK` | |
-| Візуальна QA-перевірка у браузері (`1280×720` та `1920×1080`) ізольованого Shiny Dashboard, `Test_Report.html` та HTML-прев'ю Notebook (`02_eda.html` з 19 графіками, `04_regression.html`, `05_robustness.html`): `0` помилок консолі/HTTP, коректне 2-рядкове перенесення мітки часу в 4-й KPI-картці, підтверджене очищення Research Mode | |
+| Повний набір тестів `scripts/run_tests.R`: **86 тестів, 466 перевірок, 0 збоїв, 0 пропущено, 0 попереджень** у `10` файлах (включно з `B1–B8`, `v1.0.2` H2 матрицею, 2-процесним блокуванням і Windows `tasklist`-фіксом) | Фінальний sealed `research` snapshot і результати на реальній вибірці (`E:\steam-analytics\data\raw\main`, `10 000` ігор) — **виконуються в етапах E–O** |
+| Канонічний ізольований E2E (`scripts/run_e2e_qa.R`): `E2E_QA_REPRO_OK`, блокування `incomplete_technical`, виконання всіх 6 Notebook у `IRkernel` (`00..05.ipynb`), рендеринг `Test_Report.html` і запечатування `REPORT_COMPLETED` у bundle без мутації канонічних `.ipynb` | Повне чисте `renv::restore()` усіх 142 залежностей із нуля на окремій чистій машині (перевірено активне `.libPaths()[1]` + вибірковий CRAN-тест 4 пакетів) |
+| Ізольований research publication E2E (`STATS -> NOTEBOOKS -> REPORT -> PUBLISHED` + перевірки збою Quarto, збою Notebook, пошкодження таблиць, заборони `--stage=publish` без звіту і незмінності попередньої публікації) | Фінальна презентація Reveal.js (`presentation/`) — чекає погодження плану слайдів (шлюз G5) |
+| 10k offline synthetic stress test (`STRESS_10K_OK`): `N_base=10000`, `N_paid_reg=7950`, `N_resid=7950`, `analyze+6_notebooks_time=65.44s`, `peak_Vcells_Mb=133.8`, `R6 status: SUCCESS` (`theta=0.36`) | |
+| Перевірка `--stage=doctor` у `E:\steam-analytics`: **`FAIL: 0, WARN: 0`**, замок протоколу **`v1.0.2`** (`SHA-256: c0cb6f3710fe2018a3526cd2316bf8de1cd99c36af55e341d0e30f7d907513d7`) = `OK` | |
 
 ## 1. Результат прогону `scripts/run_tests.R`
 
-Останній прогін на фінальному коді якості gate: **85 тестів, 437 перевірок, 0 збоїв, 0 пропущено, 0 попереджень** у `10` тестових файлах (`test-acceptance-matrix.R`, `test-api_client.R`, `test-audit-fixes.R`, `test-cleaning.R`, `test-endpoints.R`, `test-probe.R`, `test-quality-gate.R`, `test-snapshot.R`, `test-statistics.R`, `test-storage-sampling.R`).
+Останній прогін на фінальному коді перед merge PR #1: **86 тестів, 466 перевірок, 0 збоїв, 0 пропущено, 0 попереджень** у `10` тестових файлах (`test-acceptance-matrix.R`, `test-api_client.R`, `test-audit-fixes.R`, `test-cleaning.R`, `test-endpoints.R`, `test-probe.R`, `test-quality-gate.R`, `test-snapshot.R`, `test-statistics.R`, `test-storage-sampling.R`).
 
 ## 2. Незалежний аудит
 
