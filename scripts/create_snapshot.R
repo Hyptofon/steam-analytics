@@ -4,7 +4,7 @@ source(file.path("R", "load_all.R"))
 opts <- parse_cli()
 root <- project_root(); cfg <- load_config()
 log_init(file = file.path(root, "logs", paste0("snapshot_", format(Sys.Date(), "%Y%m%d"), ".log")))
-req_ply <- if (isTRUE(opts[["no-players"]])) FALSE else NULL
+req_ply <- isTRUE(opts[["require-players"]])
 res <- create_snapshot(root, cli_get(opts, "collection", "main"), cfg,
                        allow_incomplete = isTRUE(opts[["allow-incomplete"]]),
                        require_players = req_ply)
