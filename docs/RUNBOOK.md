@@ -14,13 +14,16 @@
 # 3. Поетапний збір із resume: каталог -> пілот (1 000) -> огляд пілоту -> основний збір -> snapshot
 .\scripts\run.ps1 --stage=collect --max-minutes=240
 
-# 4. Повний статистичний аналіз і виконання Notebook 00-05 (без мережі Steam; --only-stats лише таблиці; --test-mode для QA)
+# 4. Повний статистичний аналіз і ізольовані Notebook 00-05 (створює candidate run NOTEBOOKS_COMPLETED; --only-stats не публікує)
 .\scripts\run.ps1 --stage=analyze
 
-# 5. Збирання наукового звіту Quarto (та презентації, якщо погоджена)
-.\scripts\run.ps1 --stage=render
+# 5. Рендеринг звіту Quarto та публікація в outputs/published_research.json після перевірки повного циклу
+.\scripts\run.ps1 --stage=render --analysis-dir=outputs/research/<snapshot_id>/<analysis_run_id>
 
-# 6. Запуск інтерактивного Shiny Dashboard
+# (Альтернативно: явна публікація candidate run після завершених Notebook)
+.\scripts\run.ps1 --stage=publish --analysis-dir=outputs/research/<snapshot_id>/<analysis_run_id>
+
+# 6. Запуск інтерактивного Shiny Dashboard (Research Mode читає виключно published_research.json)
 .\scripts\run.ps1 --stage=dashboard
 ```
 
@@ -47,5 +50,6 @@ notepad .Renviron
 - `Rscript scripts/create_snapshot.R` — запечатування snapshot
 - `Rscript scripts/recheck_collection.R` — пост-збірна перевірка суворої валідності (`coming_soon = FALSE`) і план детермінованого дозбору
 - `Rscript scripts/verify_snapshot.R data/snapshots/<id>` — перевірка SHA-256
-- `Rscript scripts/run_analysis.R` — ізольований розрахунок таблиць у `outputs/research/<snapshot_id>/<run_id>/` та оновлення `outputs/published_research.json`
-- `Rscript scripts/execute_notebooks.R` — виконання канонічних `notebooks/00..05.ipynb` у чистому R-ядрі (IRkernel)
+- `Rscript scripts/run_analysis.R` — ізольований розрахунок таблиць (`STATS_COMPLETED`, без оновлення `published_research.json`)
+- `Rscript scripts/execute_notebooks.R` — ізольоване виконання копій `notebooks/00..05.ipynb` (`NOTEBOOKS_COMPLETED`, без зміни вихідних `.ipynb`)
+- `Rscript scripts/run_e2e_qa.R` — канонічний відтворюваний E2E прогін у тимчасову або передану через `--out-dir=` директорію
