@@ -1,7 +1,7 @@
 ---
 title: "Анатомія успіху відеоігор: зв'язок ціни та характеристик ігор із їхньою популярністю на платформі Steam"
 subtitle: "STEAM ANALYTICS — фінальне наукове дослідження (реплікація з розширенням)"
-author: "Войтюк Назарій Васильович · група КН-41"
+author: "Войтюк Назарій Ігорович · група КН-41"
 date: today
 lang: uk
 bibliography: references.bib
@@ -318,7 +318,8 @@ knitr::kable(an$diagnostics_summary, digits = 4, caption = "Зведення д�
 
 ```{r tbl-posthoc-spec}
 if (!is.null(an$posthoc_spec_tests) && nrow(an$posthoc_spec_tests) > 0L) {
-  knitr::kable(an$posthoc_spec_tests[, c("check", "se_type", "f_stat", "df1", "df2", "p_value", "r2_m3", "r2_alt")],
+  cols_sp <- intersect(c("check", "se_type", "f_stat", "df1", "df2", "p_value", "r2_m3", "r2_alt", "status"), names(an$posthoc_spec_tests))
+  knitr::kable(an$posthoc_spec_tests[, cols_sp, drop = FALSE],
                digits = 4, caption = "Post-hoc розвідувальні HC3/Cluster-робастні тести специфікації (N = 8 598; не змінюють M3 і H2)")
 }
 ```
