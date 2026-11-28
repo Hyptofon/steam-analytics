@@ -15,6 +15,7 @@ root <- project_root("..")
 
 ui <- bslib::page_navbar(
   title = "STEAM ANALYTICS — Market Explorer",
+  fillable = FALSE,
   theme = bslib::bs_theme(
     version = 5,
     bg = STEAM_PALETTE$bg_dark,
@@ -56,8 +57,9 @@ ui <- bslib::page_navbar(
     br(),
     bslib::layout_columns(
       col_widths = c(6, 6),
-      bslib::card(bslib::card_header("Розподіл базової ціни (платні ігри)"), plotlyOutput("ov_price_hist", height = "340px")),
-      bslib::card(bslib::card_header("Концентрація популярності (ECDF відгуків)"), plotlyOutput("ov_rev_ecdf", height = "340px"))
+      fill = FALSE,
+      bslib::card(min_height = "380px", bslib::card_header("Розподіл базової ціни (платні ігри)"), plotlyOutput("ov_price_hist", height = "340px")),
+      bslib::card(min_height = "380px", bslib::card_header("Концентрація популярності (ECDF відгуків)"), plotlyOutput("ov_rev_ecdf", height = "340px"))
     )
   ),
   bslib::nav_panel(
@@ -79,22 +81,24 @@ ui <- bslib::page_navbar(
   bslib::nav_panel(
     "Game Explorer",
     bslib::card(
+      fill = FALSE,
       bslib::card_header(textOutput("explorer_header")),
-      DTOutput("games_table")
+      div(style = "width: 100%; overflow-x: auto;", DTOutput("games_table"))
     )
   ),
   bslib::nav_panel(
     "Research",
     bslib::card(
+      fill = FALSE,
       bslib::card_header("Зафіксовані результати дослідження (глобальні фільтри бокової панелі не змінюють таблиці висновків)"),
       uiOutput("research_banner"),
       h5("Вердикти гіпотез H1–H3"),
-      DTOutput("res_verdicts_dt"),
-      br(),
+      div(class = "mb-3", DTOutput("res_verdicts_dt")),
       bslib::layout_columns(
         col_widths = c(6, 6),
-        bslib::card(bslib::card_header("Реплікація Table 4 (Spearman, 95% ДІ)"), plotlyOutput("res_rep_plot", height = "340px")),
-        bslib::card(bslib::card_header("Стійкість OLS-оцінок log1p(price) (без NB R6)"), plotlyOutput("res_rob_plot", height = "340px"))
+        fill = FALSE,
+        bslib::card(min_height = "380px", bslib::card_header("Реплікація Table 4 (Spearman, 95% ДІ)"), plotlyOutput("res_rep_plot", height = "340px")),
+        bslib::card(min_height = "380px", bslib::card_header("Стійкість OLS-оцінок log1p(price) (без NB R6)"), plotlyOutput("res_rob_plot", height = "340px"))
       )
     )
   )
@@ -176,6 +180,9 @@ server <- function(input, output, session) {
 
   active_snapshot <- reactive({
     sn <- all_snapshots()
+    if (identical(input$app_mode, "research")) {
+      sn <- sn[sn$is_research_ready %in% TRUE, , drop = FALSE]
+    }
     sid <- input$snapshot_id
     if (is.null(sid) || !nzchar(sid) || nrow(sn) == 0L) return(NULL)
     row <- sn[sn$snapshot_id == sid, , drop = FALSE]
@@ -291,10 +298,13 @@ server <- function(input, output, session) {
     med_r <- if (length(rev_v)) stats::median(rev_v) else NA_real_
     bslib::layout_columns(
       col_widths = c(3, 3, 3, 3),
+      fill = FALSE,
       bslib::value_box("Знайдено ігор", fmt_int(nrow(df)), theme = "primary"),
       bslib::value_box("Медіана ціни (платні)", if (is.finite(med_p)) fmt_usd(med_p) else "—", theme = "info"),
       bslib::value_box("Медіана відгуків", if (is.finite(med_r)) fmt_int(med_r) else "—", theme = "secondary"),
-      bslib::value_box("Фактичний час даних (UTC)", ref_txt, theme = "dark")
+      bslib::value_box("Фактичний час даних (UTC)",
+                       tags$span(style = "font-size: 1.05rem; white-space: nowrap;", sub("T", " ", ref_txt)),
+                       theme = "dark")
     )
   })
 
@@ -377,12 +387,17 @@ server <- function(input, output, session) {
     df <- filtered_games()
     cols <- intersect(c("appid", "name", "price_status", "price_usd", "total_reviews", "positive_share",
                         "age_years", "mode_group", "genres", "n_platforms", "current_players"), names(df))
-    DT::datatable(df[, cols, drop = FALSE], options = list(pageLength = 15, scrollX = TRUE), rownames = FALSE)
+    tbl <- df[, cols, drop = FALSE]
+    if ("price_usd" %in% names(tbl)) tbl$price_usd <- round(tbl$price_usd, 2)
+    if ("positive_share" %in% names(tbl)) tbl$positive_share <- round(tbl$positive_share, 3)
+    if ("age_years" %in% names(tbl)) tbl$age_years <- round(tbl$age_years, 2)
+    DT::datatable(tbl, class = "compact stripe nowrap",
+                  options = list(pageLength = 15, scrollX = TRUE, autoWidth = FALSE), rownames = FALSE)
   })
 
   matched_research <- reactive({
     row <- active_snapshot()
-    if (is.null(row)) {
+    if (is.null(row) || (identical(input$app_mode, "research") && !isTRUE(row$is_research_ready))) {
       return(list(ok = FALSE, reason = if (identical(input$app_mode, "research")) {
         "Основне дослідження ще не завершено."
       } else {
