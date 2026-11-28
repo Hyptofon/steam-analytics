@@ -11,7 +11,7 @@ opts <- parse_cli()
 root <- project_root()
 cfg <- load_config(file.path(root, "config", "collection.yml"))
 collection <- cli_get(opts, "collection", "main")
-req_ply <- !isTRUE(opts[["no-players"]])
+req_ply <- isTRUE(opts[["require-players"]])
 paths <- collection_paths(root, collection)
 
 stopifnot(file.exists(paths$order), file.exists(paths$meta), file.exists(paths$details))
@@ -25,7 +25,7 @@ for (p in c(paths$details, paths$reviews, paths$players)) {
 
 order <- utils::read.csv(paths$order)
 sel <- select_prefix(paths, order, cfg, require_reviews = TRUE,
-                     require_players = req_ply && file.exists(paths$players),
+                     require_players = req_ply,
                      stop_on_missing_sources = TRUE)
 cat("=== Результат повторної перевірки колекції:", collection, "===\n")
 cat("Рангів у суцільному префіксі:", sel$prefix_n, "\n")
