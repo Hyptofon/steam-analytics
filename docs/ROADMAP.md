@@ -1,17 +1,17 @@
 # Roadmap
 
 Статуси: `PENDING` · `IN_PROGRESS` · `BLOCKED` · `PENDING_ACCEPTANCE` · `COMPLETED`.
-Оновлено: **2026-11-28** (після фінального pre-data acceptance етапу на гілці `feature/pre-data-quality-gate`, PR #1; активний збір даних `G4` триває в `E:\steam-analytics`).
+Оновлено: **2026-11-28** (після фінального аналізу, публікації звіту та браузерного QA на реальному 10 000-ігровому snapshot на гілці `feat/real-data-analysis-report`; очікує лише погодження плану презентації G5).
 
 ## Шлюзи (точки, де потрібна дія користувача або погодження)
 
 | Шлюз | Умова | Хто | Блокує |
 |---|---|---|---|
-| G1 | Додавання `STEAM_API_KEY` у `.Renviron` і повний запуск `.\scripts\run.ps1 --stage=probe` (каталог + 100 ігор) | користувач (`STEAM_API_KEY`) | `catalog`, заморозка протоколу v1.0 |
-| G2 | Заморозка `docs/REPLICATION_PROTOCOL.md` v1.0 датованим git-комітом **до** перегляду результатів основного snapshot | виконавець (після G1) | основний збір і аналіз |
-| G3 | Пілот (1 000 AppID): технічний огляд доступності полів і швидкості. **Ціна–популярність на пілоті не оцінюється** | авто-етап (`--stage=collect`) | основний збір |
-| G4 | Основний збір (≈ 10 000 ігор) і sealed snapshot | авто-етап (`--stage=collect`) | фінальний аналіз на реальних даних |
-| G5 | План слайдів із фактичними заголовками-твердженнями погоджено користувачем | користувач | збирання презентації (`M7`) |
+| G1 | Додавання `STEAM_API_KEY` у `.Renviron` і повний запуск `.\scripts\run.ps1 --stage=probe` (каталог + 100 ігор) — **CLOSED** | користувач (`STEAM_API_KEY`) | `catalog`, заморозка протоколу v1.0 |
+| G2 | Заморозка `docs/REPLICATION_PROTOCOL.md` v1.0–v1.0.2 датованим git-комітом **до** перегляду результатів основного snapshot — **CLOSED** | виконавець / власник | основний збір і аналіз |
+| G3 | Пілот (1 000 AppID): технічний огляд доступності полів і швидкості — **CLOSED** | авто-етап (`--stage=collect`) | основний збір |
+| G4 | Основний збір (10 000 ігор) і sealed snapshot `snapshot_20261128_a7799fb0` — **CLOSED** | авто-етап (`--stage=collect` / `create_snapshot.R`) | фінальний аналіз на реальних даних |
+| G5 | План слайдів (`docs/PRESENTATION_PLAN.md`) із фактичними заголовками-твердженнями погоджено користувачем — **OPEN** | користувач | генерація фінальної презентації (`M7`) |
 
 ## M0 — Requirements & Research Foundation — `COMPLETED`
 
@@ -25,45 +25,41 @@
 - [x] Перевірка середовища Windows (R 4.6.1, Quarto 1.11.9, CRAN, IRkernel, `nbclient`) — пройдена (`FAIL: 0`).
 - [x] Повний G1 probe із каталогом `IStoreService/GetAppList/v1/` (`202 668` застосунків) + 100 ігор виконано; проміжні обмеження `STEAM_API_KEY` знято.
 
-## M2 — Data Pipeline — `PENDING_ACCEPTANCE` (код, блокування, тести й E2E `VERIFIED`; чекає на acceptance review PR #1 та фініш активного колектора)
+## M2 — Data Pipeline — `COMPLETED`
 
-- [x] `IMPLEMENTED` + `VERIFIED`: усунено всі підтверджені дефекти P0/P1 початкового аудиту, Quality Gate і Final Pre-Data Acceptance (`docs/INDEPENDENT_AUDIT.md`): OS-атомарний `acquire_dir_lock()`, спільний rolling 24h `http_budget_shared.json`, pre-request резервування бюджету, опційний `players`, чесна перевірка legacy-записів (`11c261b`), повний ланцюг `validate_snapshot_provenance()` + `verify_analysis_bundle()`, розділення `candidate` / `published` / `test`.
-- [x] `VERIFIED`: відтворюваність середовища (`renv.lock` на `142` пакети, `renv::status()` без розбіжностей, ізольоване CRAN-встановлення, `requirements-notebooks.txt`, `scripts/run_e2e_qa.R`).
-- [x] `VERIFIED`: `85` тестів (`437` перевірок, `0` помилок, `0` попереджень), включно з 2-процесним міжпроцесним блокуванням і 10k offline stress-тестом.
-- [ ] `PENDING_ACCEPTANCE`: незалежний acceptance review PR #1 та злиття у `main` після безпечного завершення поточного колектора.
+- [x] `COMPLETED`: усунено всі підтверджені дефекти P0/P1 початкового аудиту, Quality Gate і Final Pre-Data Acceptance (`docs/INDEPENDENT_AUDIT.md`); PR #1 злито у `main` (`a91c22d`).
+- [x] `COMPLETED`: відтворюваність середовища (`renv.lock` на `142` пакети, `renv::status()` без розбіжностей, ізольоване CRAN-встановлення, `requirements-notebooks.txt`, `scripts/run_e2e_qa.R`).
+- [x] `COMPLETED`: `86` тестів (`466` перевірок, `0` помилок, `0` попереджень), включно з 2-процесним міжпроцесним блокуванням і 10k offline stress-тестом.
 
-## M3 — Research Protocol & Dataset — `IN_PROGRESS`
+## M3 — Research Protocol & Dataset — `COMPLETED`
 
 - [x] `COMPLETED` (`G2` / `v1.0.2`): протокол `docs/REPLICATION_PROTOCOL.md` (`v1.0.2`) погоджено Owner після завершення збору та ДО фінального аналізу й зафіксовано SHA-256 замком `config/protocol_lock.json` (`c0cb6f3710...`).
-- [x] `COMPLETED` (`G3`): пілот (1 000 AppID); `scripts/recheck_collection.R` готовий для суворого read-only приймання.
-- [ ] `IN_PROGRESS` (`G4`): сирий збір завершено (`stop_reason = target_reached`, `10 000 / 10 000` ігор); очікує пост-збірну ревалідацію (`recheck_collection.R`) і створення запечатаного `research` snapshot.
+- [x] `COMPLETED` (`G3`): пілот (1 000 AppID); `scripts/recheck_collection.R` пройдено (`0` помилок, `4` попередження).
+- [x] `COMPLETED` (`G4`): сирий збір (`14 429` префікс → `10 000 / 10 000` у базі аналізу, `9 999 / 10 000` з онлайном) запечатано у `snapshot_20261128_a7799fb0` (SHA-256 `aad1080bd1...`).
 
-## M4 — Exploratory Data Analysis — `IN_PROGRESS` (`VERIFIED` у test/stress режимі, чекає `G4`)
+## M4 — Exploratory Data Analysis — `COMPLETED`
 
-- [x] `IMPLEMENTED` + `VERIFIED`: дизайн-система (`docs/DESIGN.md`, `R/chart_theme.R`, `R/notebook_helpers.R`), канонічні `00_data_collection.ipynb`, `01_data_quality.ipynb`, `02_eda.ipynb` (19 графіків EDA з блоками H1–H5, перевірено в `IRkernel` на E2E, деградованих all-NA полях і 10k stress-тесті).
-- [ ] `PENDING`: фінальне виконання на реальному Steam snapshot (`G4`).
+- [x] `COMPLETED`: дизайн-система (`docs/DESIGN.md`, `R/chart_theme.R`, `R/notebook_helpers.R`), канонічні `00_data_collection.ipynb`, `01_data_quality.ipynb`, `02_eda.ipynb` виконано на реальному `10 000`-ігровому snapshot (`20261128T173251Z_0ae4a3`) і перевірено в браузері.
 
-## M5 — Replication & Regression — `IN_PROGRESS` (`VERIFIED` у test/stress режимі, чекає `G4`)
+## M5 — Replication & Regression — `COMPLETED`
 
-- [x] `IMPLEMENTED` + `VERIFIED`: `R/analysis_replication.R`, спільні формули `R/analysis_regression.R`, модульний `03_replication.ipynb` та `04_regression.ipynb` (повний набір Q-Q та Cook's D без підвибірки > 4 000), перевірено на 10k stress-тесті й E2E.
-- [ ] `PENDING`: фінальні оцінки на реальному Steam snapshot (`G4`).
+- [x] `COMPLETED`: `03_replication.ipynb` (`H1`: `Невизначене` — `4/6` у `A_all`, усі `6/6` позитивні у `B_paid`) та `04_regression.ipynb` (`M3 = 0.930 [0.862; 0.999]`, `MDE = 0.0976`, `H3 p < 0.0001`, діагностика без підвибірки > 4 000) виконано на `10 000`-ігровому snapshot.
 
-## M6 — Robustness & Scientific Conclusions — `IN_PROGRESS` (`VERIFIED` у test/stress режимі, чекає `G4` і рішення по H2)
+## M6 — Robustness & Scientific Conclusions — `COMPLETED`
 
-- [x] `IMPLEMENTED` + `VERIFIED`: `R/analysis_robustness.R` (`H2_MANDATORY_SPECS`, `evaluate_h2_decision()`, парні підмножини, строгий `fit_nb_robustness()`, плацебо-симуляція), модульний `05_robustness.ipynb` (перевірено на 10k stress-тесті й E2E).
-- [ ] `PENDING`: фінальні таблиці та вердикти на реальному Steam snapshot (`G4`).
+- [x] `COMPLETED`: `05_robustness.ipynb` (`H2`: `Підтверджена`, `10/10` обов'язкових `SUCCESS` & `CI > 0`, `R6 NB = 1.439`, плацебо `p = 0.0010` на 1 000 ітераціях) виконано та запечатано.
 
-## M7 — Report & Presentation — `IN_PROGRESS` (шаблон і test-mode `VERIFIED`, чекає `G4` та `G5`)
+## M7 — Report & Presentation — `IN_PROGRESS` (звіт `PUBLISHED`, презентація чекає `G5`)
 
-- [x] `IMPLEMENTED` + `VERIFIED`: `reports/report.qmd` із 17 розділами (`published` / `candidate` / `test`), ізольований `--stage=render --test-mode` (`Test_Report.html`) перевірений у браузері (`1280×720`, `1920×1080`).
-- [ ] `PENDING`: генерація офіційного `reports/Report.html` на реальному `G4` snapshot та promotion у `published_research.json`.
-- [ ] `BLOCKED` (`G5`): план слайдів презентації з реальними числами на погодження → `presentation/presentation.qmd` + `presentation/defense_notes.md`.
+- [x] `COMPLETED`: офіційний `reports/Report.html` (`2 451 276` B, SHA-256 `35c324f3cd...`) згенеровано на `snapshot_20261128_a7799fb0`, опубліковано в `outputs/published_research.json` (`20261128T173251Z_0ae4a3`, `PUBLISHED`) і перевірено в браузері (`1280×720`, `1920×1080`).
+- [x] `COMPLETED`: підготовлено детальний план 11-слайдової презентації в [`docs/PRESENTATION_PLAN.md`](PRESENTATION_PLAN.md) із реальними цифрами.
+- [ ] `BLOCKED` (`G5`): очікує схвалення плану `docs/PRESENTATION_PLAN.md` користувачем перед генерацією `presentation/presentation.qmd` + `presentation/defense_notes.md`.
 
-## M8 — Interactive Dashboard — `IN_PROGRESS` (`VERIFIED` у браузері в Test Mode, чекає `G4`)
+## M8 — Interactive Dashboard — `COMPLETED`
 
-- [x] `IMPLEMENTED` + `VERIFIED`: `dashboard/app.R` (`Research Mode` жорстко читає лише `outputs/published_research.json`; виправлено KPI-обгортання, flexbox висоту, округлення DataTable), візуально перевірено в браузері (`1280×720`, `1920×1080`, 0 помилок консолі/мережі).
-- [ ] `PENDING`: фінальна перевірка `Research Mode` на реальному опублікованому дослідженні `G4`.
+- [x] `COMPLETED`: `dashboard/app.R` у `Research Mode` (`outputs/published_research.json`, `snapshot_20261128_a7799fb0`, `N = 10 000`, `M3 N = 8 598`) перевірено в безголовому браузері на `1280×720` та `1920×1080` (`0` помилок консолі/мережі, усунено обрізання на 1280px).
 
-## M9 — Final Validation & Delivery — `PENDING`
+## M9 — Final Validation & Delivery — `IN_PROGRESS`
 
-Прогін `--stage=analyze` → `--stage=render` на реальному snapshot, перевірка HTML/слайдів у браузері (1280×720, 1920×1080), підсумкове закриття матриці.
+- [x] `COMPLETED`: реальний цикл `--stage=analyze` → `--stage=render`, верифікація `verify_analysis_bundle()`, HTML-перевірка звіту, ноутбуків і Dashboard.
+- [ ] `PENDING`: генерація фінальної презентації Reveal.js після схвалення шлюзу `G5`.
