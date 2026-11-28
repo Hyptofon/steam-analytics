@@ -72,10 +72,22 @@ if (!identical(attr(chk_res, "status") %||% 0L, 0L)) {
 }
 
 src_nb_dir <- file.path(root, "notebooks")
-nbs <- sort(list.files(src_nb_dir, pattern = "^[0-9]{2}_.*\\.ipynb$", full.names = TRUE))
-if (length(nbs) == 0L) stop("У notebooks/ не знайдено канонічних .ipynb файлів.", call. = FALSE)
+nbs <- file.path(src_nb_dir, EXPECTED_CANONICAL_NOTEBOOKS)
+miss_src <- EXPECTED_CANONICAL_NOTEBOOKS[!file.exists(nbs)]
+if (length(miss_src) > 0L) {
+  stop("У notebooks/ бракує обов'язкових канонічних Notebook: ", paste(miss_src, collapse = ", "), call. = FALSE)
+}
 
-# Ізольоване виконання: ЗАВЖДИ виконуємо копії Notebook поза вихідними notebooks/, не змінюючи канонічні файли у Git (Етап I).
+norm_cmp <- function(p) {
+  np <- normalizePath(p, winslash = "/", mustWork = FALSE)
+  np <- sub("/+$", "", np)
+  if (.Platform$OS.type == "windows") tolower(np) else np
+}
+is_same_or_under <- function(cand, parent) {
+  cand == parent || startsWith(cand, paste0(parent, "/"))
+}
+
+# Ізольоване виконання: ЗАВЖДИ виконуємо копії 6 канонічних Notebook поза вихідними notebooks/ і чужими запусками (B8).
 work_nb_dir <- if (!is.null(out_dir) && nzchar(out_dir)) {
   out_dir
 } else if (!is.null(analysis_dir) && nzchar(analysis_dir)) {
@@ -85,11 +97,50 @@ work_nb_dir <- if (!is.null(out_dir) && nzchar(out_dir)) {
 } else {
   file.path(tempdir(), paste0("steam_nb_work_", Sys.getpid()))
 }
-ensure_dir(work_nb_dir)
-for (f in nbs) file.copy(f, file.path(work_nb_dir, basename(f)), overwrite = TRUE)
-work_nb_dir <- normalizePath(work_nb_dir, winslash = "/", mustWork = TRUE)
 
-target_nbs <- sort(list.files(work_nb_dir, pattern = "^[0-9]{2}_.*\\.ipynb$", full.names = TRUE))
+out_cmp <- norm_cmp(work_nb_dir)
+for (bad_p in list(
+  list(p = src_nb_dir, lbl = "канонічні notebooks/"),
+  list(p = file.path(root, "data"), lbl = "data/ (сирі дані та snapshots)"),
+  list(p = file.path(root, "reports"), lbl = "reports/"),
+  list(p = file.path(root, "outputs", "published_research.json"), lbl = "published_research.json")
+)) {
+  bp_cmp <- norm_cmp(bad_p$p)
+  if (is_same_or_under(out_cmp, bp_cmp) || is_same_or_under(bp_cmp, out_cmp)) {
+    stop("Заборонений шлях --out-dir: може перезаписати ", bad_p$lbl, " (", work_nb_dir, ").", call. = FALSE)
+  }
+}
+
+res_root_cmp <- norm_cmp(file.path(root, "outputs", "research"))
+if (is_same_or_under(out_cmp, res_root_cmp)) {
+  allowed_sub <- if (!is.null(analysis_dir) && nzchar(analysis_dir)) norm_cmp(file.path(analysis_dir, "executed_notebooks")) else ""
+  if (!nzchar(allowed_sub) || !identical(out_cmp, allowed_sub)) {
+    stop("Заборонений --out-dir усередині outputs/research/ поза ізольованою підпапкою executed_notebooks поточного запуску: ",
+         work_nb_dir, call. = FALSE)
+  }
+}
+
+if (!is.null(out_dir) && nzchar(out_dir) && dir.exists(work_nb_dir)) {
+  existing_nbs <- list.files(work_nb_dir, pattern = "\\.ipynb$", full.names = TRUE)
+  if (length(existing_nbs) > 0L) {
+    stop("Цільова директорія --out-dir уже містить виконані .ipynb файли інших запусків: ", work_nb_dir, call. = FALSE)
+  }
+}
+
+ensure_dir(work_nb_dir)
+target_nbs <- file.path(work_nb_dir, EXPECTED_CANONICAL_NOTEBOOKS)
+if (!is.null(analysis_dir) && nzchar(analysis_dir) && dir.exists(file.path(analysis_dir, "notebooks")) &&
+    length(list.files(file.path(analysis_dir, "notebooks"), pattern = "\\.ipynb$")) > 0L) {
+  stop("У запуску вже присутні виконані Notebook; створіть новий analysis_run_id (не перезаписуйте існуючий run).", call. = FALSE)
+}
+for (i in seq_along(nbs)) {
+  ok_cp <- file.copy(nbs[i], target_nbs[i], overwrite = TRUE)
+  if (!isTRUE(ok_cp) || !file.exists(target_nbs[i])) {
+    stop("Не вдалося скопіювати канонічний Notebook у робочу директорію: ", basename(nbs[i]), call. = FALSE)
+  }
+}
+work_nb_dir <- normalizePath(work_nb_dir, winslash = "/", mustWork = TRUE)
+target_nbs <- file.path(work_nb_dir, EXPECTED_CANONICAL_NOTEBOOKS)
 
 Sys.setenv(
   STEAM_SNAPSHOT_DIR = ctx$snapshot_dir,
@@ -123,6 +174,6 @@ for (nb_path in target_nbs) {
   }
 }
 if (!is.null(analysis_dir) && nzchar(analysis_dir)) {
-  record_notebooks_completion(analysis_dir, target_nbs, status = "PASSED")
+  record_notebooks_completion(analysis_dir, target_nbs, status = "PASSED", root = root)
 }
 cat("Усі", length(target_nbs), "Notebook успішно виконано в чистому ядрі R ->", work_nb_dir, "\n")
