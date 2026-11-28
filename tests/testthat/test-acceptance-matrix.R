@@ -40,7 +40,7 @@ make_acceptance_project <- function(ids = 101:145, target = 15L, seed_val = 2026
 }
 
 make_valid_bundle <- function(root, snap_dir, snap_mf, cfg, run_id, mode = "research",
-                              notebooks_st = "PASSED", report_st = "PENDING") {
+                              notebooks_st = "PASSED", report_st = "PASSED") {
   out_base <- if (mode == "test") file.path(root, "outputs", "test") else file.path(root, "outputs", "research")
   st <- file.path(out_base, snap_mf$snapshot_id, paste0(".staging_", run_id))
   fin <- file.path(out_base, snap_mf$snapshot_id, run_id)
@@ -66,12 +66,25 @@ make_valid_bundle <- function(root, snap_dir, snap_mf, cfg, run_id, mode = "rese
     protocol_version = proto$version,
     protocol_sha256 = proto$sha256,
     code_commit = "testcommit",
-    lifecycle_state = if (notebooks_st == "PASSED") "NOTEBOOKS_COMPLETED" else "STATS_COMPLETED",
+    lifecycle_state = "STATS_COMPLETED",
     stage_status = list(snapshot_verified = "PASSED", stats = "PASSED",
-                        notebooks = notebooks_st, report = report_st)
+                        notebooks = "PENDING", report = "PENDING")
   )
   publish_analysis_staging(st, fin, meta, ANALYSIS_REQUIRED_TABLES, root = root,
                            publish_pointer = FALSE, test_mode = identical(mode, "test"))
+  if (identical(notebooks_st, "PASSED")) {
+    nb_src <- file.path(root, ".nb_stubs", run_id)
+    ensure_dir(nb_src)
+    nb_paths <- file.path(nb_src, EXPECTED_CANONICAL_NOTEBOOKS)
+    for (np in nb_paths) writeLines('{"cells":[],"metadata":{},"nbformat":4,"nbformat_minor":5}', np)
+    record_notebooks_completion(fin, nb_paths, status = "PASSED", root = root)
+  }
+  if (identical(report_st, "PASSED")) {
+    rep_src <- file.path(root, paste0(".rep_stub_", run_id, ".html"))
+    writeLines("<html><body><h1>Research Report</h1></body></html>", rep_src)
+    record_report_completion(fin, report_path = rep_src, status = "PASSED", root = root)
+    unlink(rep_src)
+  }
   fin
 }
 
@@ -158,20 +171,56 @@ test_that("C1-C3: життєвий цикл публікації, only-stats, cr
   snap <- create_snapshot(p$root, "main", p$cfg, snapshot_id = "snap_pub")
 
   # only-stats (notebooks=PENDING) блокується при публікації
-  run_stats <- make_valid_bundle(p$root, snap$dir, snap$manifest, p$cfg, "run_stats_only", mode = "research", notebooks_st = "PENDING")
-  expect_error(promote_published_research(p$root, run_stats, require_notebooks = TRUE), "Notebook")
+  run_stats <- make_valid_bundle(p$root, snap$dir, snap$manifest, p$cfg, "run_stats_only", mode = "research",
+                                 notebooks_st = "PENDING", report_st = "PENDING")
+  expect_error(promote_published_research(p$root, run_stats, require_notebooks = TRUE, require_report = TRUE), "Notebook")
   expect_false(file.exists(file.path(p$root, "outputs", "published_research.json")))
 
+  # B1: Заборона публікації без готового HTML-звіту, навіть якщо caller передає require_report=FALSE
+  run_no_rep <- make_valid_bundle(p$root, snap$dir, snap$manifest, p$cfg, "run_no_report", mode = "research",
+                                  notebooks_st = "PASSED", report_st = "PENDING")
+  expect_error(promote_published_research(p$root, run_no_rep, require_notebooks = TRUE, require_report = FALSE), "HTML-звіту")
+  expect_error(promote_published_research(p$root, run_no_rep, require_notebooks = TRUE, require_report = TRUE), "Quarto-звіту")
+  expect_false(file.exists(file.path(p$root, "outputs", "published_research.json")))
+
+  # B3: Зміна попередньої таблиці між етапами блокує record_report_completion та record_notebooks_completion (не перехешовує!)
+  writeLines("tampered,col\n99,0", file.path(run_no_rep, "tables", "regression_models.csv"))
+  rep_stub <- file.path(p$root, ".bad_rep.html"); writeLines("<html>tamper</html>", rep_stub)
+  expect_error(record_report_completion(run_no_rep, report_path = rep_stub, status = "PASSED", root = p$root), "пошкоджено або змінено")
+  unlink(rep_stub)
+
+  writeLines("tampered,col\n99,0", file.path(run_stats, "tables", "regression_models.csv"))
+  nb_stub <- file.path(p$root, ".nb_stubs", "t"); ensure_dir(nb_stub)
+  nbs_t <- file.path(nb_stub, EXPECTED_CANONICAL_NOTEBOOKS)
+  for (np in nbs_t) writeLines('{"cells":[]}', np)
+  expect_error(record_notebooks_completion(run_stats, nbs_t, status = "PASSED", root = p$root), "пошкоджено або змінено")
+
+  # B4: Технічний збій статистики (stats=FAILED) блокує публікацію
+  run_bad_stat <- make_valid_bundle(p$root, snap$dir, snap$manifest, p$cfg, "run_bad_stat", mode = "research",
+                                    notebooks_st = "PASSED", report_st = "PASSED")
+  mf_bs <- jsonlite::fromJSON(file.path(run_bad_stat, "analysis_manifest.json"), simplifyVector = FALSE)
+  mf_bs$stage_status$stats <- "FAILED"
+  writeLines(to_json(mf_bs, pretty = TRUE), file.path(run_bad_stat, "analysis_manifest.json"), useBytes = TRUE)
+  expect_error(promote_published_research(p$root, run_bad_stat), "FAILED|PASSED")
+
   # test_mode не можна опублікувати
-  run_test <- make_valid_bundle(p$root, snap$dir, snap$manifest, p$cfg, "run_t", mode = "test", notebooks_st = "PASSED")
+  run_test <- make_valid_bundle(p$root, snap$dir, snap$manifest, p$cfg, "run_t", mode = "test",
+                                notebooks_st = "PASSED", report_st = "PASSED")
   expect_error(promote_published_research(p$root, run_test), "Research Mode|режиму")
 
-  # Коректний run публікується, і попередня публікація лишається в .bak при перериванні
-  run_ok <- make_valid_bundle(p$root, snap$dir, snap$manifest, p$cfg, "run_full_1", mode = "research", notebooks_st = "PASSED")
-  ptr1 <- promote_published_research(p$root, run_ok, require_notebooks = TRUE)
+  # B2/B3: Коректний run (STATS -> NOTEBOOKS -> REPORT -> PUBLISHED) публікується і не може бути змінений після PUBLISHED
+  run_ok <- make_valid_bundle(p$root, snap$dir, snap$manifest, p$cfg, "run_full_1", mode = "research",
+                              notebooks_st = "PASSED", report_st = "PASSED")
+  ptr1 <- promote_published_research(p$root, run_ok)
   expect_equal(ptr1$lifecycle_state, "PUBLISHED")
-  run_ok2 <- make_valid_bundle(p$root, snap$dir, snap$manifest, p$cfg, "run_full_2", mode = "research", notebooks_st = "PASSED")
-  ptr2 <- promote_published_research(p$root, run_ok2, require_notebooks = TRUE)
+  expect_true(file.exists(file.path(run_ok, ptr1$report_file)))
+  expect_error(record_report_completion(run_ok, report_path = file.path(run_ok, ptr1$report_file), status = "PASSED", root = p$root),
+               "вже опублікований")
+  expect_error(promote_published_research(p$root, run_ok), "вже опублікований")
+
+  run_ok2 <- make_valid_bundle(p$root, snap$dir, snap$manifest, p$cfg, "run_full_2", mode = "research",
+                               notebooks_st = "PASSED", report_st = "PASSED")
+  ptr2 <- promote_published_research(p$root, run_ok2)
   expect_equal(ptr2$analysis_run_id, "run_full_2")
   expect_true(file.exists(file.path(p$root, "outputs", "published_research.json.bak")))
 
@@ -301,13 +350,22 @@ test_that("E/F/G: legacy 11c261b без boolean_types_valid, матриця H2 �
   expect_equal(chk_leg$n_violations[chk_leg$check == "boolean_types_valid"], 0L)
   expect_equal(chk_leg$n_violations[chk_leg$check == "boolean_types_legacy_unverified"], 1L)
 
-  # Матриця рішень H2
+  # Матриця рішень H2 (усі крайові випадки v1.0.2)
   expect_equal(evaluate_h2_decision(FALSE, TRUE, TRUE, TRUE, FALSE, TRUE, TRUE, TRUE, TRUE), "Не оцінено (помилка базових моделей M2/M3)")
-  expect_equal(evaluate_h2_decision(TRUE, TRUE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE, TRUE), "Недостатньо доказів (неповний набір обов'язкових перевірок)")
+  expect_equal(evaluate_h2_decision(FALSE, TRUE, TRUE, TRUE, FALSE, TRUE, TRUE, TRUE, TRUE, m2_failed = FALSE, m3_failed = FALSE),
+               "Недостатньо доказів (M2/M3 науково не оцінювані)")
+  expect_equal(evaluate_h2_decision(TRUE, TRUE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE, TRUE),
+               "Недостатньо доказів (неповний набір обов'язкових перевірок)")
+  expect_equal(evaluate_h2_decision(TRUE, TRUE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE, TRUE, any_req_failed = TRUE),
+               "Недостатньо доказів (технічний збій обов'язкових перевірок)")
   expect_equal(evaluate_h2_decision(TRUE, TRUE, FALSE, FALSE, TRUE, TRUE, FALSE, FALSE, FALSE), "Обернений зв'язок")
   expect_equal(evaluate_h2_decision(TRUE, TRUE, TRUE, TRUE, FALSE, TRUE, TRUE, TRUE, TRUE), "Підтверджена")
+  expect_equal(evaluate_h2_decision(TRUE, TRUE, FALSE, TRUE, FALSE, TRUE, TRUE, TRUE, TRUE), "Частково підтверджена")
+  expect_equal(evaluate_h2_decision(TRUE, TRUE, FALSE, TRUE, FALSE, TRUE, TRUE, TRUE, TRUE, m2_sig_neg = TRUE), "Частково підтверджена")
+  expect_equal(evaluate_h2_decision(TRUE, TRUE, TRUE, TRUE, FALSE, TRUE, FALSE, FALSE, TRUE), "Частково підтверджена")
   expect_equal(evaluate_h2_decision(TRUE, TRUE, TRUE, TRUE, FALSE, TRUE, TRUE, FALSE, TRUE), "Частково підтверджена")
   expect_equal(evaluate_h2_decision(TRUE, TRUE, FALSE, FALSE, FALSE, TRUE, TRUE, FALSE, FALSE), "Не підтверджена")
+  expect_equal(evaluate_h2_decision(TRUE, TRUE, FALSE, FALSE, FALSE, TRUE, TRUE, FALSE, FALSE, m2_sig_neg = TRUE), "Не підтверджена")
 
   # Понад 4 000 спостережень у діагностиці: найвпливовіше спостереження (index 4500) не втрачається
   with_local_seed(42L, {
@@ -329,4 +387,98 @@ test_that("E/F/G: legacy 11c261b без boolean_types_valid, матриця H2 �
     top1_id <- diag_b$residuals$appid[which.max(diag_b$residuals$cooks_d)]
     expect_equal(top1_id, n_big)
   })
+})
+
+test_that("B5-B8: fail-closed порожній lockdir, глобальне блокування збору, стійкість до збоїв players і --out-dir", {
+  # B5: Директорія блокування без owner.json НЕ видаляється автоматично (fail-closed)
+  bad_lk <- tempfile("no_own_lock_")
+  dir.create(bad_lk, recursive = TRUE)
+  on.exit(unlink(c(bad_lk, paste0(bad_lk, ".reclaim")), recursive = TRUE, force = TRUE), add = TRUE)
+  expect_error(acquire_dir_lock(bad_lk, wait_owner_ms = 50L), "fail-closed|owner\\.json")
+
+  # B6: Глобальне блокування не дозволяє двом різним колекціям у спільній data/raw запускатися одночасно
+  p_raw <- tempfile("proj_raw_")
+  d_c1 <- file.path(p_raw, "raw", "c1"); d_c2 <- file.path(p_raw, "raw", "c2")
+  ensure_dir(d_c1); ensure_dir(d_c2)
+  on.exit(unlink(p_raw, recursive = TRUE, force = TRUE), add = TRUE)
+  lk1 <- acquire_collection_lock(file.path(d_c1, "collection.lock"), "main", "c1")
+  expect_error(acquire_collection_lock(file.path(d_c2, "collection.lock"), "main", "c2"), "заблоковано активним процесом")
+  release_collection_lock(lk1)
+
+  # B6: Втрата http_state.json + shared budget при непустих сирих журналах -> fail closed
+  writeLines('{"appid":1}', file.path(d_c1, "details.jsonl"))
+  expect_error(new_http_context(test_config(proc$url()), state_path = file.path(d_c1, "http_state.json")),
+               "захист від обнулення")
+
+  # B7: circuit_open на players НЕ зупиняє обов'язковий збір details/reviews і не робить зайвих запитів
+  p_ply <- make_acceptance_project(ids = 101:130, target = 10L)
+  on.exit(unlink(p_ply$root, recursive = TRUE, force = TRUE), add = TRUE)
+  ctx_p <- virtual_context(p_ply$cfg)
+  source_state(ctx_p, "players")$open <- TRUE
+  source_state(ctx_p, "players")$halt_reason <- "mock_players_down"
+  res_p <- collect_games(ctx_p, p_ply$cfg, p_ply$paths, p_ply$order, "main", "r_ply_down", with_players = TRUE)
+  expect_equal(res_p$stop_reason, "target_reached")
+  expect_equal(res_p$valid_games_in_prefix, 10L)
+
+  # B8: execute_notebooks.R блокує --out-dir=notebooks та --stage=publish без звіту
+  rscript <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript")
+  snap_p <- create_snapshot(p_ply$root, "main", p_ply$cfg, snapshot_id = "snap_cli_chk")
+  st_nb_bad <- suppressWarnings(system2(rscript, c(
+    "scripts/execute_notebooks.R",
+    paste0("--snapshot=", shQuote(snap_p$dir)),
+    "--test-mode",
+    paste0("--out-dir=", shQuote(file.path(project_root(), "notebooks")))
+  ), stdout = TRUE, stderr = TRUE))
+  expect_false(identical(attr(st_nb_bad, "status") %||% 0L, 0L))
+
+  run_no_rep <- make_valid_bundle(p_ply$root, snap_p$dir, snap_p$manifest, p_ply$cfg, "r_norep", mode = "research",
+                                  notebooks_st = "PASSED", report_st = "PENDING")
+  st_pub_bad <- suppressWarnings(system2(rscript, c(
+    "scripts/steam_analytics.R", "--stage=publish",
+    paste0("--analysis-dir=", shQuote(run_no_rep))
+  ), stdout = TRUE, stderr = TRUE))
+  expect_false(identical(attr(st_pub_bad, "status") %||% 0L, 0L))
+
+  # B7: 5x schema_error на players НЕ зупиняє збір details/reviews; наявні terminal players не перезапитуються
+  p_sch <- make_acceptance_project(ids = 101:130, target = 10L)
+  on.exit(unlink(p_sch$root, recursive = TRUE, force = TRUE), add = TRUE)
+  ctx_s <- virtual_context(p_sch$cfg)
+  # Перезаписуємо endpoint players поверненням schema_error (відсутнє поле response)
+  bad_players_fn <- function(ctx, appid) {
+    list(appid = as.integer(appid), source = "players", http_status = 200L, attempts = 1L,
+         collected_at_utc = "2026-06-01T00:00:00Z", status = "schema_error",
+         reason = "missing_response", endpoint_kind = "current_players", payload = NULL)
+  }
+  with_mocked_bindings(
+    fetch_current_players = bad_players_fn,
+    {
+      res_s <- collect_games(ctx_s, p_sch$cfg, p_sch$paths, p_sch$order, "main", "r_sch", with_players = TRUE)
+      expect_equal(res_s$stop_reason, "target_reached")
+      expect_equal(res_s$valid_games_in_prefix, 10L)
+    }
+  )
+  # Повторний запуск коли вже є 10 terminal записів не витрачає зайвих запитів
+  ctx_resume <- virtual_context(p_sch$cfg)
+  res_res <- collect_games(ctx_resume, p_sch$cfg, p_sch$paths, p_sch$order, "main", "r_resume", with_players = TRUE)
+  expect_equal(res_res$requests_made, 0L)
+
+  # B6: Значний стрибок годинника вперед логується як WARN без збою
+  t_clk <- 1780272000
+  ctx_clk <- new_http_context(p_sch$cfg, clock = function() t_clk)
+  t_clk <- t_clk + 50000
+  expect_no_error(prune_daily_buckets(ctx_clk, t_clk))
+
+  # B2/D: Невдалий рендер нового candidate run (в т.ч. без Quarto/з пошкодженим QMD) не змінює попередньої публікації
+  p_pub <- make_acceptance_project(ids = 101:140, target = 15L)
+  on.exit(unlink(p_pub$root, recursive = TRUE, force = TRUE), add = TRUE)
+  collect_games(virtual_context(p_pub$cfg), p_pub$cfg, p_pub$paths, p_pub$order, "main", "r1", with_players = FALSE)
+  snap_pub <- create_snapshot(p_pub$root, "main", p_pub$cfg, snapshot_id = "snap_imm")
+  r_good <- make_valid_bundle(p_pub$root, snap_pub$dir, snap_pub$manifest, p_pub$cfg, "r_good", mode = "research",
+                              notebooks_st = "PASSED", report_st = "PASSED")
+  promote_published_research(p_pub$root, r_good)
+  ptr_before <- sha256_file(file.path(p_pub$root, "outputs", "published_research.json"))
+  r_cand <- make_valid_bundle(p_pub$root, snap_pub$dir, snap_pub$manifest, p_pub$cfg, "r_cand", mode = "research",
+                              notebooks_st = "PASSED", report_st = "PENDING")
+  expect_error(record_report_completion(r_cand, report_path = file.path(p_pub$root, "nonexistent.html"), status = "PASSED", root = p_pub$root))
+  expect_equal(sha256_file(file.path(p_pub$root, "outputs", "published_research.json")), ptr_before)
 })
