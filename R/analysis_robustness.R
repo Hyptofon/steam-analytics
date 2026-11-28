@@ -387,6 +387,34 @@ run_placebo_permutation <- function(df, seed, n_iter = 1000L) {
   )
 }
 
+# Явна детермінована таблиця рішень H2 за протоколом v1.0.1 (Етап F):
+# розділяє M2, M3, повноту обов'язкових перевірок, стійкість знаку, стійкість ДІ та зворотний знак.
+evaluate_h2_decision <- function(m2_ok, m3_ok, m2_sig_pos, m3_sig_pos, m3_sig_neg,
+                                 all_req_executed, all_pos_sign, all_ci_pos, any_sig_pos_req) {
+  if (!m2_ok || !m3_ok) {
+    return("Не оцінено (помилка базових моделей M2/M3)")
+  }
+  if (!all_req_executed) {
+    return("Недостатньо доказів (неповний набір обов'язкових перевірок)")
+  }
+  if (m3_sig_neg) {
+    return("Обернений зв'язок")
+  }
+  if (m2_sig_pos && m3_sig_pos && all_pos_sign && all_ci_pos) {
+    return("Підтверджена")
+  }
+  if (m3_sig_pos && ( !all_pos_sign || !all_ci_pos )) {
+    return("Частково підтверджена")
+  }
+  if (m2_sig_pos && !m3_sig_pos) {
+    return("Частково підтверджена")
+  }
+  if (!m3_sig_pos && !any_sig_pos_req) {
+    return("Не підтверджена")
+  }
+  "Частково підтверджена"
+}
+
 build_hypothesis_verdicts <- function(rep_a, rep_summary_a, core_res, rob_tab, placebo_res) {
   # Перевірка унікальності spec_id і повноти обов'язкових перевірок H2
   if (is.null(rob_tab) || nrow(rob_tab) == 0L) {
@@ -427,24 +455,13 @@ build_hypothesis_verdicts <- function(rep_a, rep_summary_a, core_res, rob_tab, p
   any_sig_pos_req <- any(valid_exec & req_rows$ci_low > 0)
   any_sign_flip <- any(valid_exec & req_rows$estimate <= 0)
 
-  # Логіка вердикту H2 за протоколом §11 + уточненням §14 (v1.0.1)
-  h2_verdict <- if (!m2_ok || !m3_ok) {
-    "Не оцінено (помилка базових моделей M2/M3)"
-  } else if (m3_sig_neg && all_req_executed) {
-    "Обернений зв'язок"
-  } else if (!all_req_executed) {
-    "Недостатньо доказів (неповний набір обов'язкових перевірок)"
-  } else if (m2_sig_pos && m3_sig_pos && all_pos_sign && all_ci_pos) {
-    "Підтверджена"
-  } else if (m3_sig_pos && (any_sign_flip || !all_ci_pos)) {
-    "Частково підтверджена"
-  } else if (m2_sig_pos && !m3_sig_pos) {
-    "Частково підтверджена"
-  } else if (!m3_sig_pos && !any_sig_pos_req) {
-    "Не підтверджена"
-  } else {
-    "Частково підтверджена"
-  }
+  # Логіка вердикту H2 за єдиною таблицею рішень протоколу v1.0.1
+  h2_verdict <- evaluate_h2_decision(
+    m2_ok = m2_ok, m3_ok = m3_ok,
+    m2_sig_pos = m2_sig_pos, m3_sig_pos = m3_sig_pos, m3_sig_neg = m3_sig_neg,
+    all_req_executed = all_req_executed, all_pos_sign = all_pos_sign,
+    all_ci_pos = all_ci_pos, any_sig_pos_req = any_sig_pos_req
+  )
 
   h2_result <- sprintf(
     "M2: b=%s [%s; %s]; M3: b=%s [%s; %s]; обов'язкових успішно: %d/%d (>0: %d, ДІ>0: %d)",
