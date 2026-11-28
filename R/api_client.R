@@ -13,7 +13,8 @@ new_http_context <- function(cfg, key = Sys.getenv("STEAM_API_KEY", ""),
                              clock = function() as.numeric(Sys.time()),
                              sleep = Sys.sleep,
                              now_time = Sys.time,
-                             state_path = NULL) {
+                             state_path = NULL,
+                             budget_path = NULL) {
   ctx <- new.env(parent = emptyenv())
   ctx$cfg <- cfg
   ctx$key <- key
@@ -21,41 +22,89 @@ new_http_context <- function(cfg, key = Sys.getenv("STEAM_API_KEY", ""),
   ctx$sleep <- sleep
   ctx$now_time <- now_time
   ctx$state_path <- state_path
+  if (!is.null(budget_path) && nzchar(budget_path)) {
+    ctx$budget_path <- budget_path
+  } else if (!is.null(state_path) && nzchar(state_path)) {
+    st_norm <- normalizePath(state_path, winslash = "/", mustWork = FALSE)
+    parent_raw <- dirname(dirname(st_norm))
+    if (identical(basename(parent_raw), "raw")) {
+      ctx$budget_path <- file.path(parent_raw, "http_budget_shared.json")
+    } else {
+      ctx$budget_path <- NULL
+    }
+  } else {
+    ctx$budget_path <- NULL
+  }
+  ctx$collection_id <- if (!is.null(state_path) && nzchar(state_path)) basename(dirname(normalizePath(state_path, winslash = "/", mustWork = FALSE))) else "default"
   ctx$requests_made <- 0L
   now_epoch <- clock()
+  ctx$last_clock_epoch <- now_epoch
   ctx$daily_window_start <- now_epoch
   ctx$daily_buckets <- list()   # minute_epoch_str -> integer count (rolling 24h)
+  ctx$other_collections_daily <- 0L
   ctx$daily_requests_made <- 0L
   ctx$sources <- new.env(parent = emptyenv())
   log_register_secret(key)
-  if (!is.null(state_path) && file.exists(state_path)) {
-    load_http_state(ctx, state_path)
+  if (!is.null(state_path)) {
+    if (file.exists(state_path) || file.exists(paste0(state_path, ".bak"))) {
+      load_http_state(ctx, state_path)
+    } else {
+      # Захист від видалення http_state.json за наявного активного raw-журналу
+      raw_dir <- dirname(state_path)
+      has_nonempty_ledger <- any(vapply(c("details.jsonl", "reviews.jsonl", "players.jsonl"), function(fn) {
+        p <- file.path(raw_dir, fn)
+        file.exists(p) && isTRUE(file.size(p) > 0)
+      }, logical(1)))
+      if (has_nonempty_ledger && is.null(ctx$budget_path)) {
+        stop(sprintf("Виявлено активні сирі журнали в '%s', але http_state.json відсутній (захист від обнулення 24h бюджету).",
+                     basename(raw_dir)), call. = FALSE)
+      }
+      if (!is.null(ctx$budget_path) && file.exists(ctx$budget_path)) {
+        sync_shared_budget(ctx, write = FALSE)
+      }
+    }
   }
   ctx
 }
 
-prune_daily_buckets <- function(ctx, now_epoch = ctx$clock()) {
-  if (is.null(ctx$daily_buckets) || !length(ctx$daily_buckets)) {
-    ctx$daily_buckets <- list()
-    ctx$daily_requests_made <- 0L
-    return(0L)
+effective_clock_epoch <- function(ctx, now_epoch = ctx$clock()) {
+  last_ep <- ctx$last_clock_epoch %||% now_epoch
+  if (now_epoch < (last_ep - 300)) {
+    log_warn(sprintf("Виявлено зворотний зсув системного годинника (%.0f с); зберігаємо консервативний годинник для 24h бюджету.",
+                     last_ep - now_epoch))
+    return(last_ep)
   }
-  keys <- names(ctx$daily_buckets)
+  ctx$last_clock_epoch <- max(now_epoch, last_ep)
+  now_epoch
+}
+
+prune_bucket_map <- function(buckets, eff_epoch) {
+  if (is.null(buckets) || !length(buckets)) return(list())
+  keys <- names(buckets)
   ts <- suppressWarnings(as.numeric(keys))
-  # Відкидаємо бакети старші 86400 с (справжній rolling 24h); відхиляємо майбутні > +300с при зсуві годинника
-  keep <- !is.na(ts) & ts > (now_epoch - 86400) & ts <= (now_epoch + 300)
-  ctx$daily_buckets <- ctx$daily_buckets[keep]
-  total <- if (length(ctx$daily_buckets)) sum(unlist(ctx$daily_buckets, use.names = FALSE)) else 0L
+  # Консервативно: бакет [ts, ts+60) випадає лише коли його кінець (ts+60) старший за 86400с.
+  # Не відкидаємо бакети > eff_epoch при можливому зсуві годинника назад.
+  keep <- !is.na(ts) & (ts + 60) > (eff_epoch - 86400)
+  buckets[keep]
+}
+
+prune_daily_buckets <- function(ctx, now_epoch = ctx$clock()) {
+  eff_epoch <- effective_clock_epoch(ctx, now_epoch)
+  ctx$daily_buckets <- prune_bucket_map(ctx$daily_buckets, eff_epoch)
+  own_total <- if (length(ctx$daily_buckets)) sum(unlist(ctx$daily_buckets, use.names = FALSE)) else 0L
+  total <- as.integer(own_total) + as.integer(ctx$other_collections_daily %||% 0L)
   ctx$daily_requests_made <- as.integer(total)
   ctx$daily_requests_made
 }
 
 record_daily_request <- function(ctx, now_epoch = ctx$clock()) {
-  prune_daily_buckets(ctx, now_epoch)
-  bkey <- as.character(floor(now_epoch / 60) * 60)
+  eff_epoch <- effective_clock_epoch(ctx, now_epoch)
+  prune_daily_buckets(ctx, eff_epoch)
+  bkey <- as.character(floor(eff_epoch / 60) * 60)
   prev <- as.integer(ctx$daily_buckets[[bkey]] %||% 0L)
   ctx$daily_buckets[[bkey]] <- prev + 1L
-  ctx$daily_requests_made <- ctx$daily_requests_made + 1L
+  own_total <- sum(unlist(ctx$daily_buckets, use.names = FALSE))
+  ctx$daily_requests_made <- as.integer(own_total) + as.integer(ctx$other_collections_daily %||% 0L)
   ctx$daily_requests_made
 }
 
@@ -83,28 +132,56 @@ source_state <- function(ctx, source) {
 }
 
 atomic_replace_file <- function(tmp_path, target_path) {
-  bak_path <- paste0(target_path, ".bak.", Sys.getpid())
-  had <- file.exists(target_path)
-  if (had) {
-    if (!isTRUE(file.copy(target_path, bak_path, overwrite = TRUE))) {
-      unlink(tmp_path)
-      stop("Не вдалося створити резервну копію файлу стану HTTP: ", target_path, call. = FALSE)
-    }
-    unlink(target_path)
+  atomic_replace_file_safe(tmp_path, target_path, keep_backup = TRUE)
+}
+
+sync_shared_budget <- function(ctx, write = TRUE) {
+  if (is.null(ctx$budget_path) || !nzchar(ctx$budget_path)) return(invisible(0L))
+  eff_epoch <- effective_clock_epoch(ctx, ctx$clock())
+  lock_h <- acquire_dir_lock(paste0(ctx$budget_path, ".lockdir"), list(stage = "http_budget", collection_id = ctx$collection_id))
+  on.exit(release_dir_lock(lock_h), add = TRUE)
+
+  shared <- if (file.exists(ctx$budget_path) || file.exists(paste0(ctx$budget_path, ".bak"))) {
+    rec <- read_json_recoverable(ctx$budget_path, allow_backup_recovery = TRUE)
+    if (!isTRUE(rec$ok)) stop("Пошкоджений файл спільного HTTP-бюджету: ", ctx$budget_path, call. = FALSE)
+    rec$data
+  } else {
+    list(schema_version = "1.0.0", collections = list())
   }
-  ok <- suppressWarnings(file.rename(tmp_path, target_path))
-  if (!isTRUE(ok) || !file.exists(target_path)) {
-    if (had && file.exists(bak_path)) suppressWarnings(file.rename(bak_path, target_path))
-    unlink(tmp_path)
-    stop("Не вдалося атомарно оновити файл стану HTTP: ", target_path, call. = FALSE)
+  cols <- shared$collections %||% list()
+  cid <- ctx$collection_id %||% "default"
+
+  # Консервативне об'єднання власної колекції з останньою відомою версією у спільному бюджеті
+  prev_self <- prune_bucket_map(lapply(cols[[cid]] %||% list(), as.integer), eff_epoch)
+  cur_self <- prune_bucket_map(ctx$daily_buckets, eff_epoch)
+  all_keys <- union(names(prev_self), names(cur_self))
+  merged_self <- list()
+  for (k in all_keys) {
+    merged_self[[k]] <- max(as.integer(prev_self[[k]] %||% 0L), as.integer(cur_self[[k]] %||% 0L))
   }
-  if (file.exists(bak_path)) unlink(bak_path)
-  TRUE
+  ctx$daily_buckets <- merged_self
+
+  other_tot <- 0L
+  for (nm in setdiff(names(cols), cid)) {
+    cb <- prune_bucket_map(lapply(cols[[nm]], as.integer), eff_epoch)
+    cols[[nm]] <- cb
+    if (length(cb)) other_tot <- other_tot + as.integer(sum(unlist(cb, use.names = FALSE)))
+  }
+  ctx$other_collections_daily <- other_tot
+  cols[[cid]] <- merged_self
+
+  if (isTRUE(write)) {
+    shared$collections <- cols
+    shared$updated_utc <- utc_iso(ctx$now_time())
+    atomic_write_text(to_json(shared, pretty = TRUE), ctx$budget_path, keep_backup = TRUE)
+  }
+  prune_daily_buckets(ctx, eff_epoch)
 }
 
 save_http_state <- function(ctx, path = ctx$state_path) {
   if (is.null(path) || !nzchar(path)) return(invisible(FALSE))
   ensure_dir(dirname(path))
+  sync_shared_budget(ctx, write = TRUE)
   prune_daily_buckets(ctx, ctx$clock())
   src_names <- ls(ctx$sources)
   sources_out <- lapply(src_names, function(s) {
@@ -120,8 +197,9 @@ save_http_state <- function(ctx, path = ctx$state_path) {
   })
   names(sources_out) <- src_names
   state <- list(
-    state_schema_version = "2.0.0",
+    state_schema_version = "2.1.0",
     saved_utc = utc_iso(ctx$now_time()),
+    last_clock_epoch = ctx$last_clock_epoch,
     daily_window_start_epoch = ctx$daily_window_start,
     daily_requests_made = ctx$daily_requests_made,
     daily_buckets = ctx$daily_buckets,
@@ -134,45 +212,57 @@ save_http_state <- function(ctx, path = ctx$state_path) {
 }
 
 load_http_state <- function(ctx, path = ctx$state_path) {
-  if (is.null(path) || !file.exists(path)) return(invisible(FALSE))
-  raw <- tryCatch(jsonlite::fromJSON(path, simplifyVector = FALSE), error = function(e) NULL)
+  if (is.null(path)) return(invisible(FALSE))
+  if (!file.exists(path) && !file.exists(paste0(path, ".bak"))) return(invisible(FALSE))
+  raw <- if (file.exists(path)) {
+    tryCatch(jsonlite::fromJSON(path, simplifyVector = FALSE), error = function(e) NULL)
+  } else NULL
   if (is.null(raw) || !is.list(raw)) {
-    corrupt_bak <- paste0(path, ".corrupt.", format(Sys.time(), "%Y%m%dT%H%M%S", tz = "UTC"))
-    suppressWarnings(file.copy(path, corrupt_bak, overwrite = TRUE))
-    stop(sprintf("Файл стану HTTP '%s' пошкоджено (збережено в '%s'). Захищено від тихого обнулення 24h бюджету.",
-                 basename(path), basename(corrupt_bak)), call. = FALSE)
+    if (file.exists(path)) {
+      corrupt_bak <- paste0(path, ".corrupt.", format(Sys.time(), "%Y%m%dT%H%M%S", tz = "UTC"))
+      suppressWarnings(file.copy(path, corrupt_bak, overwrite = TRUE))
+      stop(sprintf("Файл стану HTTP '%s' пошкоджено (збережено в '%s'). Захищено від тихого обнулення 24h бюджету.",
+                   basename(path), basename(corrupt_bak)), call. = FALSE)
+    }
+    rec_bak <- read_json_recoverable(path, allow_backup_recovery = TRUE)
+    if (!isTRUE(rec_bak$ok)) stop("Резервна копія стану HTTP пошкоджена.", call. = FALSE)
+    raw <- rec_bak$data
   }
   now_epoch <- ctx$clock()
+  if (!is.null(raw$last_clock_epoch) && is.finite(suppressWarnings(as.numeric(raw$last_clock_epoch)))) {
+    ctx$last_clock_epoch <- max(now_epoch, as.numeric(raw$last_clock_epoch))
+  }
+  eff_epoch <- effective_clock_epoch(ctx, now_epoch)
   if (is.list(raw$daily_buckets)) {
     ctx$daily_buckets <- lapply(raw$daily_buckets, as.integer)
-    prune_daily_buckets(ctx, now_epoch)
+    prune_daily_buckets(ctx, eff_epoch)
   } else {
     # Контрольована міграція старого формату (1.x): переносимо наявний лічильник без обнулення.
-    ws <- suppressWarnings(as.numeric(raw$daily_window_start_epoch %||% now_epoch))
+    ws <- suppressWarnings(as.numeric(raw$daily_window_start_epoch %||% eff_epoch))
     cnt <- suppressWarnings(as.integer(raw$daily_requests_made %||% 0L))
     ctx$daily_buckets <- list()
-    if (!is.na(ws) && !is.na(cnt) && cnt > 0L && (now_epoch - ws) < 86400 && (now_epoch - ws) >= 0) {
-      # Розміщуємо мігровану кількість у бакеті завершення попереднього збереження або початку вікна
-      anchor <- min(now_epoch, ws + (now_epoch - ws) / 2)
+    if (!is.na(ws) && !is.na(cnt) && cnt > 0L && (eff_epoch - ws) < 86400 && (eff_epoch - ws) >= 0) {
+      anchor <- min(eff_epoch, ws + (eff_epoch - ws) / 2)
       bkey <- as.character(floor(anchor / 60) * 60)
       ctx$daily_buckets[[bkey]] <- cnt
       ctx$daily_window_start <- ws
       log_info("Мігровано http_state v1 -> rolling 24h buckets (", cnt, " запитів збережено).")
     }
-    prune_daily_buckets(ctx, now_epoch)
+    prune_daily_buckets(ctx, eff_epoch)
   }
+  sync_shared_budget(ctx, write = FALSE)
 
   if (is.list(raw$sources)) {
     for (s in names(raw$sources)) {
       saved <- raw$sources[[s]]
       st <- source_state(ctx, s)
       la <- suppressWarnings(as.numeric(saved$last_at_epoch %||% NA_real_))
-      if (!is.na(la) && la <= now_epoch) st$last_at <- la
+      if (!is.na(la) && la <= eff_epoch) st$last_at <- la
       sd <- suppressWarnings(as.numeric(saved$slowdown %||% 1))
       if (!is.na(sd) && sd >= 1) st$slowdown <- min(sd, ctx$cfg$http$slowdown_max %||% 8)
       st$ok_streak <- as.integer(saved$ok_streak %||% 0L)
       ra <- suppressWarnings(as.numeric(saved$retry_after_until_epoch %||% NA_real_))
-      if (!is.na(ra) && ra > now_epoch) st$retry_after_until <- ra
+      if (!is.na(ra) && ra > eff_epoch) st$retry_after_until <- ra
     }
   }
   invisible(TRUE)
@@ -300,6 +390,7 @@ make_result <- function(status, http_status = NA_integer_, json = NULL, attempts
 }
 
 check_budgets <- function(ctx) {
+  if (!is.null(ctx$budget_path) && file.exists(ctx$budget_path)) sync_shared_budget(ctx, write = FALSE)
   prune_daily_buckets(ctx, ctx$clock())
   if (ctx$requests_made >= ctx$cfg$budgets$max_requests_per_run) {
     return("run_budget")
@@ -327,10 +418,11 @@ steam_get <- function(ctx, source, url, query = list(), salt = "") {
       save_http_state(ctx)
       return(make_result("circuit_open", attempts = attempts, error = st$halt_reason))
     }
+    # Консервативне резервування і негайне збереження ДО мережевого запиту (D2)
     ctx$requests_made <- ctx$requests_made + 1L
     record_daily_request(ctx, ctx$clock())
     attempts <- attempts + 1L
-    if (ctx$requests_made %% 10L == 0L) save_http_state(ctx)
+    save_http_state(ctx)
 
     att <- perform_once(ctx, url, query)
     kind <- att$kind
@@ -364,7 +456,7 @@ steam_get <- function(ctx, source, url, query = list(), salt = "") {
     if (terminal || attempts > http$max_retries) {
       status <- if (kind == "ok") "ok" else kind
       update_breaker(ctx, source, status)
-      if (st$open || (ctx$requests_made %% 10L == 0L)) save_http_state(ctx)
+      save_http_state(ctx)
       return(make_result(status, att$http_status, json = json, attempts = attempts,
                          retry_after = att$retry_after, error = att$error, snippet = snippet))
     }
