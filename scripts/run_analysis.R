@@ -68,6 +68,8 @@ stage_statuses$replication <- if (rep_complete) "PASSED" else "FAILED"
 # 2. Регресійні моделі M1–M3, M3F, H3, таблиця втрат, контрасти і діагностика
 core <- fit_core_models(games)
 diag <- run_m3_diagnostics(core$models$M3, core$df)
+posthoc <- run_posthoc_exploratory_diagnostics(core, diag)
+f2p_brk <- compute_h1_f2p_breakdown(games)
 readr::write_csv(core$table, file.path(out_tbl, "regression_models.csv"), na = "")
 readr::write_csv(core$loss_table, file.path(out_tbl, "regression_sample_loss.csv"), na = "")
 readr::write_csv(core$price_contrasts, file.path(out_tbl, "price_contrasts.csv"), na = "")
@@ -75,6 +77,11 @@ readr::write_csv(core$h3_contrast, file.path(out_tbl, "heterogeneity_h3.csv"), n
 readr::write_csv(diag$summary, file.path(out_tbl, "diagnostics_summary.csv"), na = "")
 readr::write_csv(diag$gvif, file.path(out_tbl, "diagnostics_gvif.csv"), na = "")
 readr::write_csv(diag$residuals, file.path(out_tbl, "diagnostics_residuals.csv"), na = "")
+readr::write_csv(posthoc$spec_tests, file.path(out_tbl, "posthoc_spec_tests.csv"), na = "")
+readr::write_csv(posthoc$price_curve, file.path(out_tbl, "posthoc_price_curve.csv"), na = "")
+readr::write_csv(posthoc$cluster_summary, file.path(out_tbl, "posthoc_cluster_summary.csv"), na = "")
+readr::write_csv(posthoc$top_influential, file.path(out_tbl, "posthoc_influential_games.csv"), na = "")
+readr::write_csv(f2p_brk, file.path(out_tbl, "posthoc_f2p_breakdown.csv"), na = "")
 expected_models <- c("M1", "M2", "M3", "M3_CL", "M3F")
 models_present <- all(expected_models %in% core$table$model)
 core_p <- core$table[core$table$model %in% c("M1", "M2", "M3") & core$table$term == "P", , drop = FALSE]
