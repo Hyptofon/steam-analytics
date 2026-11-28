@@ -1,15 +1,13 @@
 # HTTP-клієнт для всіх джерел Steam. Єдине місце, де виконуються мережеві запити.
 #
-# Властивості (вимоги §9, P1-04):
+# Властивості (вимоги §9, P1-04, §8.1):
 #   * мінімальний інтервал між запитами до кожного джерела (rate limiter);
-#   * загальний бюджет запитів на запуск І добовий (24h) бюджет між перезапусками;
-#   * персистентний http_state.json (last_at, slowdown, retry_after_until, rolling 24h budget, halt_reason);
+#   * бюджет запитів на запуск І справжній ковзний 24-годинний (rolling 24h) бюджет;
+#   * персистентний http_state.json з перевіркою file.rename() та захистом від тихого скидання при пошкодженні;
+#   * контрольована міграція старого формату http_state.json без обнулення лічильника;
 #   * обмежені повторні спроби з exponential backoff і детермінованим джитером;
 #   * повага до Retry-After; адаптивне сповільнення після HTTP 429;
-#   * окрема обробка 404, 403, 429, 5xx, мережевих помилок і пошкодженого JSON;
-#   * circuit breaker: систематичні помилки зупиняють збір;
-#   * ключ ніколи не потрапляє в логи (див. logging.R).
-# Час і «сон» вбудовуються в контекст, тому тести працюють із віртуальним годинником.
+#   * circuit breaker та фільтрація секретів (STEAM_API_KEY ніколи не потрапляє в логи).
 
 new_http_context <- function(cfg, key = Sys.getenv("STEAM_API_KEY", ""),
                              clock = function() as.numeric(Sys.time()),
@@ -21,11 +19,12 @@ new_http_context <- function(cfg, key = Sys.getenv("STEAM_API_KEY", ""),
   ctx$key <- key
   ctx$clock <- clock
   ctx$sleep <- sleep
-  ctx$now_time <- now_time      # час спостереження для collected_at_utc (у тестах підміняється)
+  ctx$now_time <- now_time
   ctx$state_path <- state_path
   ctx$requests_made <- 0L
   now_epoch <- clock()
   ctx$daily_window_start <- now_epoch
+  ctx$daily_buckets <- list()   # minute_epoch_str -> integer count (rolling 24h)
   ctx$daily_requests_made <- 0L
   ctx$sources <- new.env(parent = emptyenv())
   log_register_secret(key)
@@ -33,6 +32,31 @@ new_http_context <- function(cfg, key = Sys.getenv("STEAM_API_KEY", ""),
     load_http_state(ctx, state_path)
   }
   ctx
+}
+
+prune_daily_buckets <- function(ctx, now_epoch = ctx$clock()) {
+  if (is.null(ctx$daily_buckets) || !length(ctx$daily_buckets)) {
+    ctx$daily_buckets <- list()
+    ctx$daily_requests_made <- 0L
+    return(0L)
+  }
+  keys <- names(ctx$daily_buckets)
+  ts <- suppressWarnings(as.numeric(keys))
+  # Відкидаємо бакети старші 86400 с (справжній rolling 24h); відхиляємо майбутні > +300с при зсуві годинника
+  keep <- !is.na(ts) & ts > (now_epoch - 86400) & ts <= (now_epoch + 300)
+  ctx$daily_buckets <- ctx$daily_buckets[keep]
+  total <- if (length(ctx$daily_buckets)) sum(unlist(ctx$daily_buckets, use.names = FALSE)) else 0L
+  ctx$daily_requests_made <- as.integer(total)
+  ctx$daily_requests_made
+}
+
+record_daily_request <- function(ctx, now_epoch = ctx$clock()) {
+  prune_daily_buckets(ctx, now_epoch)
+  bkey <- as.character(floor(now_epoch / 60) * 60)
+  prev <- as.integer(ctx$daily_buckets[[bkey]] %||% 0L)
+  ctx$daily_buckets[[bkey]] <- prev + 1L
+  ctx$daily_requests_made <- ctx$daily_requests_made + 1L
+  ctx$daily_requests_made
 }
 
 source_state <- function(ctx, source) {
@@ -58,9 +82,30 @@ source_state <- function(ctx, source) {
   st
 }
 
+atomic_replace_file <- function(tmp_path, target_path) {
+  bak_path <- paste0(target_path, ".bak.", Sys.getpid())
+  had <- file.exists(target_path)
+  if (had) {
+    if (!isTRUE(file.copy(target_path, bak_path, overwrite = TRUE))) {
+      unlink(tmp_path)
+      stop("Не вдалося створити резервну копію файлу стану HTTP: ", target_path, call. = FALSE)
+    }
+    unlink(target_path)
+  }
+  ok <- suppressWarnings(file.rename(tmp_path, target_path))
+  if (!isTRUE(ok) || !file.exists(target_path)) {
+    if (had && file.exists(bak_path)) suppressWarnings(file.rename(bak_path, target_path))
+    unlink(tmp_path)
+    stop("Не вдалося атомарно оновити файл стану HTTP: ", target_path, call. = FALSE)
+  }
+  if (file.exists(bak_path)) unlink(bak_path)
+  TRUE
+}
+
 save_http_state <- function(ctx, path = ctx$state_path) {
   if (is.null(path) || !nzchar(path)) return(invisible(FALSE))
   ensure_dir(dirname(path))
+  prune_daily_buckets(ctx, ctx$clock())
   src_names <- ls(ctx$sources)
   sources_out <- lapply(src_names, function(s) {
     st <- ctx$sources[[s]]
@@ -75,30 +120,48 @@ save_http_state <- function(ctx, path = ctx$state_path) {
   })
   names(sources_out) <- src_names
   state <- list(
+    state_schema_version = "2.0.0",
     saved_utc = utc_iso(ctx$now_time()),
     daily_window_start_epoch = ctx$daily_window_start,
     daily_requests_made = ctx$daily_requests_made,
+    daily_buckets = ctx$daily_buckets,
     sources = sources_out
   )
-  tmp <- paste0(path, ".tmp")
+  tmp <- paste0(path, ".tmp.", Sys.getpid())
   writeLines(to_json(state, pretty = TRUE), tmp, useBytes = TRUE)
-  file.rename(tmp, path)
+  atomic_replace_file(tmp, path)
   invisible(TRUE)
 }
 
 load_http_state <- function(ctx, path = ctx$state_path) {
   if (is.null(path) || !file.exists(path)) return(invisible(FALSE))
   raw <- tryCatch(jsonlite::fromJSON(path, simplifyVector = FALSE), error = function(e) NULL)
-  if (is.null(raw) || !is.list(raw)) return(invisible(FALSE))
-  now_epoch <- ctx$clock()
-  ws <- as.numeric(raw$daily_window_start_epoch %||% now_epoch)
-  if (!is.na(ws) && (now_epoch - ws) < 86400 && (now_epoch - ws) >= 0) {
-    ctx$daily_window_start <- ws
-    ctx$daily_requests_made <- as.integer(raw$daily_requests_made %||% 0L)
-  } else {
-    ctx$daily_window_start <- now_epoch
-    ctx$daily_requests_made <- 0L
+  if (is.null(raw) || !is.list(raw)) {
+    corrupt_bak <- paste0(path, ".corrupt.", format(Sys.time(), "%Y%m%dT%H%M%S", tz = "UTC"))
+    suppressWarnings(file.copy(path, corrupt_bak, overwrite = TRUE))
+    stop(sprintf("Файл стану HTTP '%s' пошкоджено (збережено в '%s'). Захищено від тихого обнулення 24h бюджету.",
+                 basename(path), basename(corrupt_bak)), call. = FALSE)
   }
+  now_epoch <- ctx$clock()
+  if (is.list(raw$daily_buckets)) {
+    ctx$daily_buckets <- lapply(raw$daily_buckets, as.integer)
+    prune_daily_buckets(ctx, now_epoch)
+  } else {
+    # Контрольована міграція старого формату (1.x): переносимо наявний лічильник без обнулення.
+    ws <- suppressWarnings(as.numeric(raw$daily_window_start_epoch %||% now_epoch))
+    cnt <- suppressWarnings(as.integer(raw$daily_requests_made %||% 0L))
+    ctx$daily_buckets <- list()
+    if (!is.na(ws) && !is.na(cnt) && cnt > 0L && (now_epoch - ws) < 86400 && (now_epoch - ws) >= 0) {
+      # Розміщуємо мігровану кількість у бакеті завершення попереднього збереження або початку вікна
+      anchor <- min(now_epoch, ws + (now_epoch - ws) / 2)
+      bkey <- as.character(floor(anchor / 60) * 60)
+      ctx$daily_buckets[[bkey]] <- cnt
+      ctx$daily_window_start <- ws
+      log_info("Мігровано http_state v1 -> rolling 24h buckets (", cnt, " запитів збережено).")
+    }
+    prune_daily_buckets(ctx, now_epoch)
+  }
+
   if (is.list(raw$sources)) {
     for (s in names(raw$sources)) {
       saved <- raw$sources[[s]]
@@ -160,7 +223,6 @@ parse_retry_after <- function(value) {
   max(0, as.numeric(difftime(when, Sys.time(), units = "secs")))
 }
 
-# Один HTTP-запит без винятків: повертає класифіковану спробу.
 perform_once <- function(ctx, url, query) {
   http <- ctx$cfg$http
   req <- httr2::request(url)
@@ -187,7 +249,6 @@ perform_once <- function(ctx, url, query) {
   list(kind = kind, http_status = code, text = text, retry_after = ra, error = NA_character_, elapsed = elapsed)
 }
 
-# Лічильники для звіту probe і підсумків збору.
 record_attempt <- function(st, att, kind) {
   st$counts[[kind]] <- st$counts[[kind]] + 1
   st$latencies <- c(st$latencies, att$elapsed)
@@ -203,7 +264,6 @@ open_breaker <- function(st, source, reason) {
   }
 }
 
-# Оновлення серій невдач після ФІНАЛЬНОГО результату запиту (не кожної спроби).
 update_breaker <- function(ctx, source, status) {
   st <- source_state(ctx, source)
   b <- ctx$cfg$http$breaker
@@ -240,11 +300,7 @@ make_result <- function(status, http_status = NA_integer_, json = NULL, attempts
 }
 
 check_budgets <- function(ctx) {
-  now <- ctx$clock()
-  if ((now - ctx$daily_window_start) >= 86400) {
-    ctx$daily_window_start <- now
-    ctx$daily_requests_made <- 0L
-  }
+  prune_daily_buckets(ctx, ctx$clock())
   if (ctx$requests_made >= ctx$cfg$budgets$max_requests_per_run) {
     return("run_budget")
   }
@@ -255,7 +311,6 @@ check_budgets <- function(ctx) {
   NULL
 }
 
-# Головна функція: GET із повторними спробами. `salt` робить джитер різним для різних запитів.
 steam_get <- function(ctx, source, url, query = list(), salt = "") {
   st <- source_state(ctx, source)
   http <- ctx$cfg$http
@@ -265,7 +320,7 @@ steam_get <- function(ctx, source, url, query = list(), salt = "") {
     b_hit <- check_budgets(ctx)
     if (!is.null(b_hit)) {
       save_http_state(ctx)
-      msg <- if (b_hit == "daily_budget") "Добовий бюджет запитів вичерпано" else "Бюджет запитів за запуск вичерпано"
+      msg <- if (b_hit == "daily_budget") "Добовий (rolling 24h) бюджет запитів вичерпано" else "Бюджет запитів за запуск вичерпано"
       return(make_result("budget_exhausted", attempts = attempts, error = msg))
     }
     if (!isTRUE(rate_limit_wait(ctx, source))) {
@@ -273,10 +328,11 @@ steam_get <- function(ctx, source, url, query = list(), salt = "") {
       return(make_result("circuit_open", attempts = attempts, error = st$halt_reason))
     }
     ctx$requests_made <- ctx$requests_made + 1L
-    ctx$daily_requests_made <- ctx$daily_requests_made + 1L
+    record_daily_request(ctx, ctx$clock())
     attempts <- attempts + 1L
-    att <- perform_once(ctx, url, query)
+    if (ctx$requests_made %% 10L == 0L) save_http_state(ctx)
 
+    att <- perform_once(ctx, url, query)
     kind <- att$kind
     json <- NULL
     snippet <- NA_character_
@@ -308,7 +364,7 @@ steam_get <- function(ctx, source, url, query = list(), salt = "") {
     if (terminal || attempts > http$max_retries) {
       status <- if (kind == "ok") "ok" else kind
       update_breaker(ctx, source, status)
-      if (st$open || (ctx$requests_made %% 25L == 0L)) save_http_state(ctx)
+      if (st$open || (ctx$requests_made %% 10L == 0L)) save_http_state(ctx)
       return(make_result(status, att$http_status, json = json, attempts = attempts,
                          retry_after = att$retry_after, error = att$error, snippet = snippet))
     }
@@ -326,7 +382,6 @@ steam_get <- function(ctx, source, url, query = list(), salt = "") {
   }
 }
 
-# Зведення лічильників для probe та підсумкових логів.
 http_summary <- function(ctx) {
   nm <- ls(ctx$sources)
   out <- lapply(nm, function(s) {
