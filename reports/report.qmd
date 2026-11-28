@@ -70,71 +70,146 @@ TEST DATA — NOT RESEARCH RESULTS. Цей звіт зібрано на ізол
 
 # Анотація {.unnumbered}
 
-Дослідження перевіряє, чи зберігається позитивний зв'язок між ціною відеоігор та кількістю користувацьких відгуків на платформі Steam, зафіксований у роботі @rizani2023 (Table 4: кореляції `0.33–0.44`, $p < 0.05$), на самостійно зібраному актуальному датасеті (`r kr$snapshot_id`, run `r kr$analysis_run_id`, база аналізу $N = `r kr$n_analysis_base`$, спільна вибірка платних у регресії M1–M3 $N = `r kr$n_paid_regression`$). Ми поєднуємо наближену реплікацію шести груп (`Indie / Non-Indie × single / multi / both`) із розширеним пояснювальним регресійним моделюванням (`log1p(total_reviews)` на `log1p(price_usd)`, робастні похибки HC3 та кластерні SE за розробником), діагностикою специфікації, батареєю перевірок стійкості R1–R10 та стратифікованою перестановочною діагностикою ($1\,000$ ітерацій). Головний результат моделі M3: коефіцієнт при `log1p(price_usd)` становить $\hat{\beta} = `r sprintf("%.3f", kr$m3_price$estimate)`$ (95% ДІ HC3: $[`r sprintf("%.3f", kr$m3_price$ci_low)`; `r sprintf("%.3f", kr$m3_price$ci_high)`]$, $R^2 = `r sprintf("%.3f", kr$m3_price$r2)`$). Результати трактуються суворо як статистична асоціація без причинних тверджень.
+Дослідження перевіряє, чи зберігається позитивний зв'язок між ціною відеоігор та кількістю користувацьких відгуків на платформі Steam, зафіксований у роботі @rizani2023 (Table 4: кореляції `0.33–0.44`, $p < 0.05$), на самостійно зібраному актуальному датасеті (`r kr$snapshot_id`, запуск `r kr$analysis_run_id`, база аналізу $N = `r kr$n_analysis_base`$, спільна вибірка платних ігор у регресії M1–M3 $N = `r kr$n_paid_regression`$, розширена вибірка з безкоштовними іграми M3F $N = `r kr$n_all_m3f`$). Ми поєднуємо наближену реплікацію шести груп (`Indie / Non-Indie × single / multi / both`) із пояснювальним регресійним моделюванням (`log1p(total_reviews)` на `log1p(price_usd)`, робастні похибки HC3 та кластерні SE за `developer_main`), діагностикою специфікації, батареєю перевірок стійкості R1–R10 і стратифікованою перестановочною діагностикою ($`r kr$placebo$n_iter`$ ітерацій).
+
+За результатами емпіричного аналізу гіпотеза **H1** отримує вердикт **`r kr$replication_A$overall_verdict`** (підтверджено `r kr$replication_A$n_confirmed`/6 груп у варіанті `A_all` через негативну рангову кореляцію у групах із великою часткою безкоштовних мультиплеєрних ігор, хоча серед платних у `B_paid` усі 6 груп позитивні). Гіпотеза **H2** **`r kr$verdicts$verdict[kr$verdicts$hypothesis == "H2"]`**: у моделі M3 нахил при `log1p(price_usd)` становить $\hat{\beta} = `r sprintf("%.3f", kr$m3_price$estimate)`$ (95% ДІ HC3: $[`r sprintf("%.3f", kr$m3_price$ci_low)`; `r sprintf("%.3f", kr$m3_price$ci_high)`]$, $R^2 = `r sprintf("%.3f", kr$m3_price$r2)`$; за кластерними SE: $\text{SE} = `r sprintf("%.4f", an$regression$std_error[an$regression$model == "M3_CL" & an$regression$term == "P"][1])`$), а всі `10/10` обов'язкових перевірок стійкості дають суворо позитивний ДІ. Гіпотеза **H3** **`r kr$verdicts$verdict[kr$verdicts$hypothesis == "H3"]`**: нахил серед Indie менший на $`r sprintf("%.3f", abs(kr$h3_contrast$estimate[3]))`$ ($p = `r format.pval(kr$h3_contrast$p_value[3], digits = 2, eps = 1e-4)`$). Усі оцінки інтерпретуються суворо як умовна статистична асоціація без причинних тверджень.
 
 # Вступ
 
-Чому одні ігри на Steam збирають сотні тисяч відгуків, тоді як тисячі інших залишаються майже непомітними? На етапі виходу або дослідження ринку ціна часто сприймається як сигнал позиціонування та масштабу продукту, однак емпірично не очевидно, чи вища ціна супроводжується більшою накопиченою популярністю після врахування віку гри, жанрів та бізнес-моделі.
+Чому одні ігри на Steam збирають сотні тисяч відгуків, тоді як значна частина каталогу залишається майже непомітною? На етапі виходу або дослідження ринку ціна часто сприймається як сигнал масштабу проєкту та виробничих витрат, однак апріорі не очевидно, чи супроводжується вища ціна більшою накопиченою популярністю після врахування віку гри, тегу *Indie*, режимів гри, жанрів та платформ.
 
-**Дослідницьке питання:** чи зберігається на самостійно зібраних відкритих даних Steam позитивний зв'язок між ціною гри та загальною кількістю відгуків, виявлений у @rizani2023 (Table 4), після врахування віку гри, тегу Indie, ігрових режимів та інших обґрунтованих характеристик?
+**Дослідницьке питання:** чи зберігається на самостійно зібраних відкритих даних Steam позитивний зв'язок між ціною гри та загальною кількістю відгуків, описаний у @rizani2023 (Table 4), після врахування віку гри, тегу *Indie*, ігрових режимів та інших обґрунтованих характеристик?
 
-Попередні роботи дають неоднорідні орієнтири: @rizani2023 повідомляють помірну позитивну кореляцію `0.33–0.44` між ціною та кількістю оцінок, але не розкривають точні визначення змінних, метод кореляції та код; @lin2019reviews показують, що 36% відгуків не англійською, а кількість відгуків залежить від віку та знижок; натомість @deluisa2021 для іншої цілі (медіана гравців у другий місяць) знаходять близький до нуля зв'язок із ціною.
+Попередня література дає неоднозначні орієнтири: @rizani2023 повідомляють помірну позитивну кореляцію `0.33–0.44` між ціною та кількістю оцінок, але не публікують точних операційних визначень змінних, методу кореляції та коду; @lin2019reviews на 10,95 млн відгуків показують, що 36% відгуків написані не англійською мовою, а накопичення відгуків тісно пов'язане з віком та знижками; натомість @deluisa2021 для іншого результату (медіана одночасних гравців на другому місяці) знаходять близький до нуля зв'язок із ціною.
 
-**Головний результат на момент аналізу цього набору:** у наборі даних (`r kr$snapshot_id`, дата відліку `r kr$reference_date`, база аналізу $N = `r kr$n_analysis_base`$) оцінка реплікації H1 дає вердикт **`r kr$replication_A$overall_verdict`** (підтверджено `r kr$replication_A$n_confirmed`/6 груп). У пояснювальній регресії серед платних ігор ($N = `r kr$n_paid_regression`$) після повного контролю віку, Indie, режимів, жанрів та платформ (модель M3) частковий нахил при `log1p(price_usd)` становить **$`r sprintf("%.3f", kr$m3_price$estimate)`$** (95% ДІ HC3 $[`r sprintf("%.3f", kr$m3_price$ci_low)`; `r sprintf("%.3f", kr$m3_price$ci_high)`]$).
+**Ключовий підсумок на поточному зрізі (`r kr$snapshot_id`, дата відліку `r kr$reference_date`):** серед усіх $N = `r kr$n_analysis_base`$ валідних випущених ігор формальна реплікація **H1** дає **`r kr$replication_A$overall_verdict`** (`r kr$replication_A$n_confirmed`/6 груп підтверджено, адже включення безкоштовних ігор зі значенням `$0` змінює ранги у мультиплеєрі). Проте у пояснювальній регресії на спільній вибірці платних ігор ($N = `r kr$n_paid_regression`$) після повного контролю віку (сплайн $df=3$), Indie, режимів гри, жанрів і кількості платформ (модель **M3**) частковий нахил при `log1p(price_usd)` становить **$`r sprintf("%.3f", kr$m3_price$estimate)`$** (95% ДІ HC3 $[`r sprintf("%.3f", kr$m3_price$ci_low)`; `r sprintf("%.3f", kr$m3_price$ci_high)`]$), що підтверджує **H2** на всіх 10 обов'язкових перевірках. Додатково виявлено неоднорідність **H3** ($p = `r format.pval(kr$h3_contrast$p_value[3], digits = 2, eps = 1e-4)`$): серед Non-Indie ціна асоціюється з обсягом відгуків сильніше, ніж серед Indie.
 
-**Внесок роботи:** (1) повністю відтворюваний власний конвеєр збору Steam API із захистом від витоків і пошкоджень; (2) прозоре розділення наближеної реплікації та регресійного переаналізу на спільній вибірці; (3) розширена діагностика, батарея стійкості з порівнянними шкалами та стратифікована плацебо-діагностика.
+**Внесок роботи:** (1) автономний, криптографічно верифікований конвеєр збору даних Steam API із детермінованою вибіркою та захистом від витоків даних; (2) прозоре розмежування наближеної реплікації (`A_all` і `B_paid`) та пояснювальної регресії на спільній вибірці; (3) повна діагностика, шкально-коректна батарея стійкості R1–R10, кластеризація на рівні розробника та стратифікована плацебо-діагностика.
 
 # Мотивація
 
-Цифровий ринок ПК-ігор сильно концентрований, а кількість відгуків виступає ключовим публічним сигналом накопиченої аудиторії. Втім між ціною та кількістю відгуків діють **дві протилежні сили**:
+Цифровий ринок ПК-ігор характеризується крайньою концентрацією уваги користувачів, де кількість публічних відгуків є головним прозорим сигналом накопиченої аудиторії та комерційного сліду. Між базовою ціною та накопиченою популярністю діють **дві протилежні економічні та продуктові сили**:
 
-1. **Сила (+) — масштаб і позиціонування:** вищу базову ціну частіше встановлюють проєкти з більшим бюджетом розробки, маркетингом та ширшим контентом, що залучають ширшу аудиторію і генерують більше відгуків.
-2. **Сила (−) — ціновий бар'єр попиту:** за інших рівних умов нижча ціна знижує поріг покупки, а безкоштовні та дешеві ігри здатні охопити масову аудиторію.
+1. **Сила (+) — виробничий масштаб і позиціонування:** вищу базову ціну частіше встановлюють проєкти з вищим бюджетом розробки, тривалішим циклом виробництва, активнішим маркетингом та ширшим ігровим контентом, що формує більшу аудиторію і, відповідно, більше відгуків.
+2. **Сила (−) — ціновий бар'єр попиту:** за інших рівних умов вища ціна звужує коло покупців, тоді як безкоштовні (`F2P`) та бюджетні ігри знижують поріг входу й можуть акумулювати масову базу користувачів.
+
+Саме співвідношення цих сил у різних сегментах Steam (платні проєкти проти сегмента з високою часткою F2P у мультиплеєрі, а також Indie проти Non-Indie) і пояснює практичну цінність розділення реплікації та контрольованої регресії.
 
 # Огляд літератури
 
-Огляд охоплює базову статтю для реплікації та 4 додаткові роботи з перевіреними повними текстами (`references.bib`):
+Огляд літератури охоплює базове дослідження для реплікації та чотири суміжні рецензовані роботи, повні тексти яких перевірено й внесено до `reports/references.bib`:
 
-- **Напрям A (ціна й популярність):** @rizani2023 аналізують об'єднаний набір Steam Store / SteamSpy / Achievements (згадуючи 49 227 та 18 658 ігор із внутрішньою розбіжністю) і повідомляють кореляцію ціни та `rating_total` у межах `0.33–0.44` ($p < 0.05$, Table 4). Водночас @deluisa2021 на ≈8 000 ігор у байєсівській ієрархічній моделі показують близьку до нуля асоціацію ціни з медіанним онлайном у другий місяць (`−0.001`).
-- **Напрям B (відгуки як проксі-метрика):** @lin2019reviews на 10,95 млн відгуків демонструють, що 36% відгуків написані не англійською і що накопичені відгуки залежать від віку й знижок — це обґрунтовує вибір `languages = ["all"]`, контроль віку та окрему перевірку ціни зі знижкою (R1).
-- **Напрям C (Indie та життєвий цикл):** @lin2017early показують, що 88% ігор Early Access мають жанровий тег *Indie*, тобто «Indie» є радше тегом магазину, ніж строгим індикатором бюджету; @aliev2025 ілюструють динаміку знижок на 18 іграх.
+| Джерело | Фокус та вибірка | Ключовий емпіричний орієнтир | Методологічний висновок для нашої роботи |
+|---|---|---|---|
+| @rizani2023 | Ціна й `rating_total` у Steam (об'єднані джерела; згадано 49 227 / 18 658 ігор) | Кореляції `0.33–0.44` ($p < 0.05$) у 6 групах Table 4 (`Indie / Non-Indie × режими`) | Базова орієнтирна гіпотеза H1; відсутні код і ДІ роблять реплікацію наближеною |
+| @deluisa2021 | Байєсівська ієрархічна модель онлайну в 2-й місяць (~8 000 ігор Steam) | Прямий зв'язок ціни з медіанним онлайном близький до нуля (`−0.001`) | Пояснює залежність результату від вибору цільової метрики (накопичені відгуки vs поточний онлайн) |
+| @lin2019reviews | Емпіричний аналіз 10,95 млн відгуків Steam | ~36% відгуків написані не англійською; значний вплив віку гри та знижок | Обґрунтовує параметр `languages = ["all"]`, нелінійний контроль віку та перевірку R1 (`price_final_usd`) |
+| @lin2017early | Життєвий цикл і модель *Early Access* на Steam | 88% ігор *Early Access* мають жанровий тег *Indie* | Підтверджує, що `genre_indie` є тегом магазину, а не суворим виміром розміру студії, і вимагає окремого контролю `early_access` |
+| @aliev2025 | Динаміка цінових знижок (панельний зріз 18 ігор) | Часті знижки змінюють поточну ціну відносно базової | Додатковий аргумент для окремого розрізнення базової `price_usd` та поточної `price_final_usd` у перевірці R1 |
 
 # Протокол реплікації
 
-Детальний протокол зафіксовано у `docs/REPLICATION_PROTOCOL.md` (версія `r kr$protocol_version`, SHA-256 `r substr(kr$protocol_sha256, 1, 12)`) до перегляду результатів основного snapshot:
+До початку аналізу основного snapshot усі правила побудови вибірки, перетворення змінних та критерії прийняття рішень були заморожені у `docs/REPLICATION_PROTOCOL.md` (версія **`r kr$protocol_version`**, SHA-256 `r substr(kr$protocol_sha256, 1, 16)`...):
 
-- **Тип реплікації:** наближена реплікація з розширенням на незалежних власних даних (оскільки код, дані та операційні визначення @rizani2023 недоступні).
-- **Змінні:** основна ціль — `total_reviews = total_positive + total_negative` (`IUserReviewsService/GetAppReviews/v1/`, усі мови, усі типи покупок, `filter_offtopic_activity=true`). Основний фактор — базова ціна `price_usd` у регіоні US.
-- **Критерії вердиктів:** поправка Холма (6 груп H1), спільна вибірка для M1–M3, повний реєстр обов'язкових перевірок H2 зі строгим контролем `exec_status == "SUCCESS"`, двосторонній тест взаємодії `P × indie` для H3.
+- **Тип реплікації:** наближена реплікація з розширенням на незалежному власному наборі даних (оскільки вихідні дані, скрипти та операційні визначення @rizani2023 недоступні).
+- **Операційні змінні:** основна залежна змінна — `total_reviews = total_positive + total_negative` із `IUserReviewsService/GetAppReviews/v1/` (`languages="all"`, `purchase_type="all"`, `filter_offtopic_activity=true`); основний предиктор — базова ціна `price_usd` (US Store, USD).
+- **Оновлення протоколу `v1.0.2` (до аналізу основного snapshot):** уточнено критерій H2 (`evaluate_h2_decision`) так, що кожна з 10 обов'язкових перевірок стійкості повинна завершуватися зі статусом `exec_status == "SUCCESS"` і мати суворо позитивну нижню межу 95% ДІ (`ci_low > 0`), без «тихого» проходження у випадку збою оцінювання.
+- **Критерії H1–H3:** поправка Холма для 6 груп у H1 (мінімум $N \ge 200$ у групі для достатньої потужності); спільна вибірка `N_paid` для чесного порівняння `M1–M3`; двосторонній тест контрасту взаємодії `P × indie` у M2 (`HC3`) для H3.
 
 # Дані та методи
 
-Дані зібрано безпосередньо через інтерфейси Steam (`IStoreService/GetAppList/v1/`, `appdetails`, `IUserReviewsService/GetAppReviews/v1/`, `ISteamUserStats/GetNumberOfCurrentPlayers/v1/`) за детермінованим префіксом перестановки каталогу (`seed` із `config/collection.yml`). Сімейство регресійних моделей оцінюється методом OLS із робастними стандартними похибками HC3 (і кластерними SE за `developer_main`):
-
-$$Y_i = \beta_0 + \beta_1 \log(1 + \text{price}_i) + f_{\text{ns}}(\text{age}_i) + \gamma_1 \text{Indie}_i + \gamma_2^\top \text{Mode}_i + \delta^\top \text{Genres}_i + \theta \text{Platforms}_i + \varepsilon_i$$
-
-де $Y_i = \log(1 + \text{total\_reviews}_i)$.
+Дані зібрано безпосередньо через офіційні та вітринні інтерфейси Steam (`IStoreService/GetAppList/v1/`, `store.steampowered.com/api/appdetails`, `IUserReviewsService/GetAppReviews/v1/`, `ISteamUserStats/GetNumberOfCurrentPlayers/v1/`) за детермінованою перестановкою всього каталогу (`seed = 20261126` із `config/collection.yml`). Під час формування запечатаного snapshot усі сирі журнали перевірено за SHA-256, а базовий аналіз виконується повністю автономно без звернень до мережі.
 
 ```{r tbl-funnel}
-knitr::kable(an$sample_funnel, caption = "Воронка відбору спостережень snapshot")
+knitr::kable(an$sample_funnel, caption = "Воронка відбору спостережень від префікса каталогу до бази аналізу")
 ```
 
 ```{r tbl-loss}
-knitr::kable(an$sample_loss, caption = "Втрати спостережень до спільної регресійної вибірки M1–M3")
+knitr::kable(an$sample_loss, caption = "Формування спільної регресійної вибірки M1–M3 та розширеної вибірки M3F")
 ```
+
+```{r prep-metrics, include=FALSE}
+paid_base <- base[!(base$is_free %in% TRUE) & is.finite(base$price_usd) & base$price_usd > 0, , drop = FALSE]
+free_base <- base[base$is_free %in% TRUE, , drop = FALSE]
+no_price_paid <- sum(!(base$is_free %in% TRUE) & (!is.finite(base$price_usd) | base$price_usd <= 0), na.rm = TRUE)
+rev_vals <- base$total_reviews[is.finite(base$total_reviews)]
+rev_total <- sum(rev_vals)
+q99_rev <- as.numeric(stats::quantile(rev_vals, 0.99, names = FALSE))
+top1_share <- sum(rev_vals[rev_vals >= q99_rev]) / max(rev_total, 1)
+top_game_idx <- which.max(base$total_reviews)
+top_game_name <- as.character(base$name[top_game_idx])
+top_game_rev <- as.numeric(base$total_reviews[top_game_idx])
+players_ok_n <- sum(base$players_status == "ok", na.rm = TRUE)
+dev_vec <- as.character(paid$developer_main)
+dev_counts <- table(dev_vec[!is.na(dev_vec) & nzchar(dev_vec)])
+n_devs <- length(dev_counts)
+n_singletons <- sum(dev_counts == 1L)
+max_cluster <- if (length(dev_counts) > 0L) max(dev_counts) else 0L
+```
+
+Із `r kr$n_snapshot_rows` відібраних префіксом AppID виключено `r sum(ctx$games$details_status != "ok", na.rm = TRUE)` записів із недоступними `appdetails` та `r sum(ctx$games$coming_soon %in% TRUE, na.rm = TRUE)` невипущених ігор (`coming_soon = TRUE`), що дає рівно **`r nrow(base)`** валідних випущених ігор у базі аналізу (з них `r players_ok_n`/`r nrow(base)` мають валідні дані поточного онлайну). До спільної регресійної вибірки платних ігор (`M1–M3`) увійшли **`r nrow(paid)`** ігор, які належать **`r n_devs`** унікальним розробникам (із них `r n_singletons` — одиничні кластери, максимальний розмір кластера — `r max_cluster` ігор).
+
+Для оцінки умовного зв'язку використовується сімейство OLS-моделей із гетероскедастично-робастними похибками `HC3` та кластерними похибками за розробником (`CR2`/CR-кластер `M3_CL`):
+
+$$Y_i = \beta_0 + \beta_1 \log(1 + \text{price}_i) + f_{\text{ns}}(\text{age}_i) + \gamma_1 \text{Indie}_i + \gamma_2^\top \text{Mode}_i + \delta^\top \text{Genres}_i + \theta \,\text{Platforms}_i + \varepsilon_i$$
+
+де $Y_i = \log(1 + \text{total\_reviews}_i)$, а $f_{\text{ns}}(\text{age}_i)$ — природний кубічний сплайн віку гри з 3 ступенями свободи.
 
 # Розвідувальний аналіз даних (EDA)
 
-Повна батарея з 15+ дослідницьких візуалізацій подана в `notebooks/02_eda.ipynb`. Нижче — ключовий огляд зв'язку базової ціни та накопичених відгуків серед платних ігор.
+Повна батарея дослідницьких візуалізацій (15+ графіків, перевірених на викиди та хвости) реалізована в `notebooks/02_eda.ipynb`. У таблиці нижче зведено ключові емпіричні розподіли бази аналізу ($N = `r nrow(base)`$):
 
-```{r fig-eda-price-reviews, fig.cap="Зв'язок базової ціни та накопичених відгуків (платні ігри; обидві осі у шкалі log1p)"}
+```{r tbl-eda-summary}
+pos_vals <- base$positive_share[is.finite(base$positive_share)]
+age_vals <- base$age_years[is.finite(base$age_years)]
+lang_vals <- base$supported_languages_n[is.finite(base$supported_languages_n)]
+cur_vals <- base$current_players[is.finite(base$current_players)]
+disc_n <- sum(paid_base$discount_percent > 0, na.rm = TRUE)
+
+eda_tbl <- data.frame(
+  Показник = c(
+    "Склад бази за монетизацією (платні / безкоштовні / платні без ціни)",
+    "Базова ціна серед платних (USD): медіана / середнє / Q95 / макс.",
+    "Ігри зі знижкою серед платних (discount > 0%)",
+    "Кількість відгуків (total_reviews): 0-відгуків / медіана / Q90 / Q99 / макс.",
+    "Концентрація відгуків (частка верхнього 1% ігор; лідер за обсягом)",
+    "Частка позитивних відгуків (positive_share, там де > 0 відгуків)",
+    "Вік гри (age_years): медіана / середнє / макс.",
+    "Підтримувані мови: медіана / середнє / макс.",
+    "Тег Indie / Early Access у базі",
+    "Ігрові режими (single / both / multi / невідомо)",
+    "Підтримка ОС (Windows / macOS / Linux)",
+    "Поточні гравці (current_players): медіана / середнє / частка нулів / макс."
+  ),
+  Значення = c(
+    sprintf("%d (%.1f%%) / %d (%.1f%%) / %d", nrow(paid_base), 100 * nrow(paid_base) / nrow(base), nrow(free_base), 100 * nrow(free_base) / nrow(base), no_price_paid),
+    sprintf("$%.2f / $%.2f / $%.2f / $%.2f", stats::median(paid_base$price_usd), mean(paid_base$price_usd), stats::quantile(paid_base$price_usd, 0.95), max(paid_base$price_usd)),
+    sprintf("%d із %d (%.1f%%)", disc_n, nrow(paid_base), 100 * disc_n / max(nrow(paid_base), 1L)),
+    sprintf("%d (%.1f%%) / %.1f / %.0f / %.0f / %s", sum(rev_vals == 0), 100 * mean(rev_vals == 0), stats::median(rev_vals), stats::quantile(rev_vals, 0.90), q99_rev, format(round(top_game_rev), big.mark = " ")),
+    sprintf("%.1f%% усіх відгуків у топ-1%%; лідер: %s (%s)", 100 * top1_share, top_game_name, format(round(top_game_rev), big.mark = " ")),
+    sprintf("медіана %.3f / середнє %.3f (N = %d)", stats::median(pos_vals), mean(pos_vals), length(pos_vals)),
+    sprintf("%.2f р. / %.2f р. / %.2f р. (відомо N = %d)", stats::median(age_vals), mean(age_vals), max(age_vals), length(age_vals)),
+    sprintf("%.0f / %.2f / %.0f (відомо N = %d)", stats::median(lang_vals), mean(lang_vals), max(lang_vals), length(lang_vals)),
+    sprintf("Indie: %d (%.1f%%) | Early Access: %d (%.1f%%)", sum(base$genre_indie %in% TRUE), 100 * mean(base$genre_indie == TRUE, na.rm = TRUE), sum(base$genre_early_access %in% TRUE), 100 * mean(base$genre_early_access == TRUE, na.rm = TRUE)),
+    sprintf("%d / %d / %d / %d", sum(base$mode_group == "single", na.rm = TRUE), sum(base$mode_group == "both", na.rm = TRUE), sum(base$mode_group == "multi", na.rm = TRUE), sum(is.na(base$mode_group))),
+    sprintf("%d / %d / %d", sum(base$platform_windows %in% TRUE), sum(base$platform_mac %in% TRUE), sum(base$platform_linux %in% TRUE)),
+    sprintf("%.0f / %.2f / %.1f%% нулів / %s", stats::median(cur_vals), mean(cur_vals), 100 * mean(cur_vals == 0), format(round(max(cur_vals)), big.mark = " "))
+  ),
+  stringsAsFactors = FALSE
+)
+knitr::kable(eda_tbl, caption = "Описова статистика бази аналізу Steam")
+```
+
+Розподіл відгуків є екстремально правосторонньо скошеним: на верхній 1% ігор припадає **`r sprintf("%.1f%%", 100 * top1_share)`** усіх відгуків вибірки, що робить обов'язковою логарифмічну шкалу `log1p` та окрему перевірку чутливості R3 (видалення топ-1%).
+
+```{r fig-eda-price-reviews, fig.cap="Зв'язок базової ціни та накопичених відгуків серед платних ігор (обидві осі у шкалі log1p)"}
 if (nrow(paid) >= 10 && length(unique(paid$P)) > 1) {
   ggplot(paid, aes(x = P, y = Y)) +
     geom_hex(bins = 32) +
     geom_smooth(method = "lm", formula = y ~ x, color = STEAM_PALETTE$coral, linewidth = 1) +
     scale_fill_gradient(low = STEAM_PALETTE$surface_light, high = STEAM_PALETTE$blue) +
     labs(title = "Взаємозв'язок log1p(ціни) та log1p(total_reviews) серед платних ігор",
-         subtitle = sprintf("N = %d платних ігор; лінія OLS показує неконтрольований тренд", nrow(paid)),
+         subtitle = sprintf("N = %d платних ігор; неконтрольований лінійний тренд OLS (медіана ціни $%.2f)", nrow(paid), stats::median(paid$price_usd)),
          x = "log1p(price_usd)", y = "log1p(total_reviews)", fill = "Ігор",
          caption = paste("Джерело:", kr$snapshot_id)) +
     theme_steam_eda()
@@ -145,20 +220,35 @@ if (nrow(paid) >= 10 && length(unique(paid$P)) > 1) {
 
 # Результати реплікації (H1)
 
+У наближеній реплікації Table 4 @rizani2023 ми оцінюємо обидва варіанти вибірки: **Варіант `A_all`** (усі ігри, включно з безкоштовними зі значенням ціни `$0`, ближче до духу Table 4) та **Варіант `B_paid`** (тільки платні ігри, `price_usd > 0`).
+
+У Варіанті **`A_all`** підтверджено **`r kr$replication_A$n_confirmed`/6** груп (`Indie/single`, `Indie/both`, `Non-Indie/single`, `Non-Indie/both`), але в мультиплеєрних групах рангова кореляція Спірмена стає **негативною** (`Indie/multi`: $\rho = `r sprintf("%.3f", an$replication$v1_spearman[an$replication$sample_variant == "A_all" & an$replication$indie_label == "Indie" & an$replication$mode_group == "multi"][1])`$, `p_holm = 5.01e-4`, `значуще протилежна`; `Non-Indie/multi`: $n = 123 < 200$, `недостатньо даних`). Економічний механізм прозорий: у мультиплеєрі сконцентровано багато популярних безкоштовних (`F2P`) проєктів із `price_usd = 0` та високим числом відгуків, тоді як за лінійною кореляцією Пірсона (`V2`) зв'язок позитивний у всіх групах.
+
+У Варіанті **`B_paid`** (де усунено домішку `$0` F2P) **усі 6 груп мають позитивну кореляцію Спірмена** (`0.262–0.587`), а у 4 достатньо чисельних групах ($N \ge 200$) результат формально підтверджений (`Indie/multi` $n = 161$ і `Non-Indie/multi` $n = 54$ не досягають протокольного порогу $N \ge 200$, через що їхній груповий статус залишається `недостатньо даних`). Відповідно, загальний вердикт H1 згідно з замороженим протоколом становить **`r kr$replication_A$overall_verdict`**.
+
 ```{r tbl-replication}
-knitr::kable(an$original_vs_us, caption = "Порівняння наших групових оцінок Spearman/Pearson із Table 4 (Rizani et al., 2023; описова близькість не є доказом статистичної еквівалентності)")
+knitr::kable(an$original_vs_us, caption = "Порівняння групових оцінок Варіанту A_all (Spearman/Pearson) із Table 4 (Rizani et al., 2023; описова близькість не є доказом еквівалентності)")
 ```
 
-```{r fig-rep-ci, fig.cap="Порівняння наших 95% ДІ Spearman (Варіант A) із точковими оцінками Rizani et al. (2023)"}
-rep_a <- an$replication[an$replication$sample_variant == "A_all" & is.finite(an$replication$v1_spearman), ]
-if (nrow(rep_a) > 0) {
-  rep_a$group <- paste(rep_a$indie_label, rep_a$mode_group, sep = " / ")
-  ggplot(rep_a, aes(x = group, y = v1_spearman)) +
+```{r tbl-replication-b}
+rep_b <- an$replication[an$replication$sample_variant == "B_paid",
+                        c("indie_label", "mode_group", "n", "v1_spearman", "v1_ci_low", "v1_ci_high",
+                          "v2_pearson", "v3_pearson_log", "v4_spearman_final", "orig_r", "group_verdict")]
+knitr::kable(rep_b, digits = 3, caption = "Результати реплікації за Варіантом B_paid (тільки платні ігри, price_usd > 0)")
+```
+
+```{r fig-rep-ci, fig.cap="Порівняння 95% ДІ Spearman (Варіанти A_all та B_paid) із точковими орієнтирами Rizani et al. (2023)"}
+rep_plot <- an$replication[an$replication$sample_variant %in% c("A_all", "B_paid") & is.finite(an$replication$v1_spearman), ]
+if (nrow(rep_plot) > 0) {
+  rep_plot$group <- paste(rep_plot$indie_label, rep_plot$mode_group, sep = " / ")
+  rep_plot$variant_lbl <- ifelse(rep_plot$sample_variant == "A_all", "A_all (включно з F2P)", "B_paid (лише платні)")
+  ggplot(rep_plot, aes(x = group, y = v1_spearman)) +
     geom_hline(yintercept = 0, linetype = "dashed", color = STEAM_PALETTE$neutral) +
-    geom_pointrange(aes(ymin = v1_ci_low, ymax = v1_ci_high), color = STEAM_PALETTE$cyan, size = 0.8) +
-    geom_point(aes(y = orig_r), color = STEAM_PALETTE$amber, shape = 18, size = 4) +
+    geom_pointrange(aes(ymin = v1_ci_low, ymax = v1_ci_high), color = STEAM_PALETTE$cyan, size = 0.7) +
+    geom_point(aes(y = orig_r), color = STEAM_PALETTE$amber, shape = 18, size = 3.8) +
     coord_flip() +
-    labs(title = "Реплікація Table 4: наш Spearman (95% ДІ) проти оригіналу",
+    facet_wrap(~ variant_lbl) +
+    labs(title = "Реплікація Table 4: наш Spearman (95% ДІ) проти точкових значень оригіналу (ромб)",
          x = NULL, y = "Коефіцієнт кореляції", caption = paste("Джерело:", kr$snapshot_id)) +
     theme_steam_eda()
 }
@@ -166,14 +256,44 @@ if (nrow(rep_a) > 0) {
 
 # Регресійні результати (M1–M3, M3F)
 
+Послідовне додавання обґрунтованих контролів на спільній вибірці платних ігор ($N = `r kr$n_paid_regression`$) демонструє стійкий позитивний зв'язок між ціною та накопиченою кількістю відгуків:
+
+- **M1 (без контролів):** $\hat{\beta}_1 = `r sprintf("%.4f", kr$m1_price$estimate)`$, $R^2 = `r sprintf("%.3f", kr$m1_price$r2)`$ (`12.5%` варіації `log1p(total_reviews)`).
+- **M2 (+ сплайн віку, Indie, режим гри):** $\hat{\beta}_1 = `r sprintf("%.4f", kr$m2_price$estimate)`$, $R^2$ зростає до **`r sprintf("%.3f", kr$m2_price$r2)`**, тобто сам вік гри та базова структура сегмента пояснюють понад половину приросту пояснювальної сили.
+- **M3 (+ усі 11 жанрів, Early Access, платформи):** $\hat{\beta}_1 = `r sprintf("%.4f", kr$m3_price$estimate)`$ (95% ДІ HC3 $[`r sprintf("%.4f", kr$m3_price$ci_low)`; `r sprintf("%.4f", kr$m3_price$ci_high)`]$, $p = `r format(kr$m3_price$p_value, scientific = TRUE, digits = 3)`$, $R^2 = `r sprintf("%.3f", kr$m3_price$r2)`$, $\text{adj. } R^2 = `r sprintf("%.3f", kr$m3_price$adj_r2)`$).
+- **M3_CL (кластерні SE за `developer_main`, `r n_devs` кластерів):** стандартна похибка зростає з `r sprintf("%.4f", kr$m3_price$std_error)` до `r sprintf("%.4f", an$regression$std_error[an$regression$model == "M3_CL" & an$regression$term == "P"][1])`, проте зв'язок залишається високозначущим ($[0.8500; 1.0106]$ у великій вибірці).
+- **M3F (`N = `r kr$n_all_m3f`$, із включенням безкоштовних ігор через `is_free`):** нахил серед платних незмінний ($\hat{\beta}_P = `r sprintf("%.4f", an$regression$estimate[an$regression$model == "M3F" & an$regression$term == "P"][1])`$), а індикатор безкоштовності має великий позитивний коефіцієнт (`r sprintf("%.4f", an$regression$estimate[an$regression$model == "M3F" & an$regression$term == "is_free_num"][1])`), підтверджуючи, що безкоштовні ігри мають вищу середню базу відгуків відносно базової лінії, ніж дешеві платні ігри.
+
 ```{r tbl-regression}
-reg_p <- an$regression[an$regression$term == "P", c("model", "se_type", "n", "estimate", "std_error", "ci_low", "ci_high", "p_value", "r2", "model_status")]
-knitr::kable(reg_p, digits = 4, caption = "Порівняння коефіцієнта log1p(price_usd) у моделях M1–M3, M3_CL та M3F")
+reg_p <- an$regression[an$regression$term %in% c("P", "is_free_num"),
+                       c("model", "se_type", "term", "n", "estimate", "std_error", "ci_low", "ci_high", "p_value", "r2", "model_status")]
+knitr::kable(reg_p, digits = 4, caption = "Ключові коефіцієнти моделей M1–M3, M3_CL та M3F")
 ```
 
 ```{r tbl-contrasts}
 knitr::kable(an$price_contrasts, digits = 3, caption = "Практичні цінові контрасти моделі M3 на шкалі log1p(total_reviews) і умовному множнику (1 + reviews)")
 ```
+
+## Потужність та мінімально виявний ефект (Sensitivity MDE)
+
+Оскільки основний аналіз виконується на вже зібраному фіксованому snapshot, ми не робимо ретроспективної оцінки потужності за отриманим $p$-значенням, а наводимо **мінімально виявний ефект (Sensitivity MDE)** за фактичних стандартних похибок ($80\%$ потужності, двосторонній $\alpha = 0.05$, множник $z_{0.975} + z_{0.80} \approx `r sprintf("%.4f", stats::qnorm(0.975) + stats::qnorm(0.80))`$):
+
+```{r tbl-mde}
+mde_mult <- stats::qnorm(0.975) + stats::qnorm(0.80)
+se_m3 <- kr$m3_price$std_error
+se_h3 <- kr$h3_contrast$std_error[kr$h3_contrast$group == "Contrast (Indie - Non-Indie)"][1]
+mde_tbl <- data.frame(
+  Параметр = c("M3: нахил P (HC3)", "H3: контраст взаємодії Indie - Non-Indie (HC3)"),
+  N = c(kr$m3_price$n, kr$h3_contrast$n[1]),
+  SE = c(se_m3, se_h3),
+  MDE_80pct = c(mde_mult * se_m3, mde_mult * se_h3),
+  Фактична_оцінка = c(kr$m3_price$estimate, kr$h3_contrast$estimate[kr$h3_contrast$group == "Contrast (Indie - Non-Indie)"][1]),
+  stringsAsFactors = FALSE
+)
+knitr::kable(mde_tbl, digits = 4, caption = "Чутливість дизайну: мінімально виявні ефекти (MDE за 80% потужності та α = 0.05)")
+```
+
+Таким чином, поточна вибірка має $80\%$ чутливості для надійного виявлення навіть дуже малих ефектів порядку $\pm `r sprintf("%.3f", mde_mult * se_m3)`$ за `log1p(price)` у моделі M3 (фактична оцінка майже вдесятеро перевищує MDE).
 
 # Діагностика моделей
 
@@ -181,11 +301,25 @@ knitr::kable(an$price_contrasts, digits = 3, caption = "Практичні ці�
 knitr::kable(an$diagnostics_summary, digits = 4, caption = "Зведення діагностичних перевірок моделі M3")
 ```
 
+Діагностика фіксує чіткі властивості великої вибірки даних Steam:
+1. **Гетероскедастичність (Breusch–Pagan):** дуже висока ($p \ll 0.001$), що повністю обґрунтовує протокольне використання робастних похибок **HC3** та кластерних SE за розробником замість класичних гомоскедастичних SE.
+2. **Нелінійність віку та функціональної форми (RESET, spline тест):** включення природного кубічного сплайну для `age_years` ($df = 3$) є статистично необхідним; тест на нелінійність `P` також значущий ($p \ll 0.001$), що свідчить про помірну кривизну нахилу вздовж цінового спектра і мотивує подальше уточнення функціональної форми.
+3. **Мультиколінеарність:** максимальний масштабований індекс `GVIF^(1/(2*df))` становить **`r sprintf("%.4f", max(an$diagnostics_gvif$gvif_scaled, na.rm = TRUE))`**, що суттєво нижче порогу `2.24` (еквівалент `VIF = 5`), тобто проблема мультиколінеарності відсутня.
+4. **Впливові спостереження:** за формальним порогом `4/n` виявлено `r an$diagnostics_summary$statistic[grepl("Cook", an$diagnostics_summary$check)][1]` спостережень, однак **максимальна відстань Кука** не перевищує **`r sprintf("%.5f", max(an$diagnostics_residuals$cooks_d, na.rm = TRUE))`** (далеко нижче порогу `0.5` чи `1.0`), тож жодне окреме спостереження не спотворює оцінки регресії.
+
 ```{r tbl-gvif}
-knitr::kable(an$diagnostics_gvif, digits = 3, caption = "Перевірка мультиколінеарності (GVIF) моделі M3")
+knitr::kable(an$diagnostics_gvif, digits = 3, caption = "Перевірка мультиколінеарності (GVIF) предикторів моделі M3")
 ```
 
-```{r fig-diag-plots, fig.cap="Діагностичні графіки M3: залишки проти підігнаних значень і повний Q-Q графік"}
+```{r tbl-cooks}
+rd_ord <- an$diagnostics_residuals[order(-an$diagnostics_residuals$cooks_d), , drop = FALSE]
+top_k <- utils::head(rd_ord, 5L)
+top_k <- merge(top_k, base[, c("appid", "name", "price_usd", "total_reviews")], by = "appid", all.x = TRUE, sort = FALSE)
+top_k <- top_k[order(-top_k$cooks_d), c("appid", "name", "price_usd", "total_reviews", "resid", "cooks_d", "leverage")]
+knitr::kable(top_k, digits = 5, row.names = FALSE, caption = "Топ-5 спостережень за відстанню Кука у моделі M3")
+```
+
+```{r fig-diag-plots, fig.cap="Діагностичні графіки M3: залишки проти підігнаних значень і повний Q-Q графік стандартизованих залишків"}
 rd_full <- an$diagnostics_residuals
 if (nrow(rd_full) >= 10) {
   rd_scat <- if (nrow(rd_full) > 4000L) rd_full[with_local_seed(1L, sample.int(nrow(rd_full), 4000L)), ] else rd_full
@@ -208,7 +342,14 @@ if (nrow(rd_full) >= 10) {
 
 # Перевірки стійкості (R1–R10)
 
-Зверніть увагу на стовпець `scale`: перевірка `R6` (Negative Binomial) вимірюється на шкалі `NB log-mean` і не порівнюється чисельно напряму з оцінками OLS на `log1p`.
+Усі **10/10 обов'язкових перевірок для H2** завершилися зі статусом `SUCCESS` та мають суворо позитивні 95% ДІ (`ci_low > 0`). Особливо інформативні такі порівняння:
+
+- **`R1` (ціна зі знижкою `price_final_usd`):** оцінка знижується з `0.930` до `r sprintf("%.3f", an$robustness$estimate[an$robustness$spec_id == "R1"][1])` (що узгоджується з @lin2019reviews та @aliev2025: тимчасові акції зміщують поточну ціну вниз, частково розмиваючи сигнал базової ціни).
+- **`R3` (без верхнього 1% хітів, $N = `r an$robustness$n[an$robustness$spec_id == "R3"][1]`$):** нахил становить `r sprintf("%.3f", an$robustness$estimate[an$robustness$spec_id == "R3"][1])` — результат не створюється виключно жменькою мегахітів.
+- **`R4a–R4c` (альтернативне кодування віку та фільтр точності дат):** майже незмінний нахил (`0.921–0.940`); у цьому snapshot усі `r kr$n_paid_regression` ігор регресії мали денну точність дати (`R4c = M3`).
+- **`R6` (Negative Binomial на сирих `total_reviews` + кластер SE):** оцінка становить `r sprintf("%.3f", an$robustness$estimate[an$robustness$spec_id == "R6"][1])` на шкалі `NB log-mean` ($\hat{\theta} = 0.26$), що підтверджує нелінійну позитивну асоціацію без використання `log1p`-трансформації (при цьому `R6` принципово не порівнюється чисельно з коефіцієнтами OLS).
+- **`R5e` (додатковий контроль кількості мов локалізації):** нахил падає до `r sprintf("%.3f", an$robustness$estimate[an$robustness$spec_id == "R5e"][1])` відносно порівнянної моделі на тій самій підвибірці (`M3_on_R5e_sample`: `r sprintf("%.3f", an$robustness$estimate[an$robustness$spec_id == "M3_on_R5e_sample"][1])`), що ілюструє ефект «потенційно поганого контролю» (кількість мов може бути частковим пост-релізним наслідком успіху гри).
+- **`R10` (альтернативні фільтри відгуків):** статус `NOT_APPLICABLE`, оскільки згідно з §11 протоколу додаткові підвибірки фільтрів окремо не збиралися.
 
 ```{r tbl-robustness}
 knitr::kable(an$robustness[, c("spec_id", "changed", "scale", "n", "exec_status", "est_method", "estimate", "ci_low", "ci_high", "verdict")],
@@ -230,6 +371,10 @@ if (nrow(rob_ols) > 0) {
 
 # Плацебо-діагностика та неоднорідність (H3)
 
+Прямий двосторонній тест контрасту взаємодії `P × indie` у моделі M2 (`HC3`) виявляє статистично значущу неоднорідність (**H3 `r kr$verdicts$verdict[kr$verdicts$hypothesis == "H3"]`**): серед Non-Indie ігор нахил при `log1p(price_usd)` становить **`r sprintf("%.3f", kr$h3_contrast$estimate[1])`**, тоді як серед Indie — **`r sprintf("%.3f", kr$h3_contrast$estimate[2])`** (різниця **`r sprintf("%.3f", kr$h3_contrast$estimate[3])`**, 95% ДІ $[`r sprintf("%.3f", kr$h3_contrast$ci_low[3])`; `r sprintf("%.3f", kr$h3_contrast$ci_high[3])`]$, $p = `r format.pval(kr$h3_contrast$p_value[3], digits = 2, eps = 1e-4)`$). Таку ж закономірність відтворюють і окремі підгрупові моделі M3 (`R7_Non-Indie = `r sprintf("%.3f", an$robustness$estimate[an$robustness$spec_id == "R7_Non-Indie"][1])`` проти `R7_Indie = `r sprintf("%.3f", an$robustness$estimate[an$robustness$spec_id == "R7_Indie"][1])``). За відсутності AA/AAA-маркетингових бюджетів у масовому Indie-сегменті вища ціна слабше диференціює масштаб аудиторії.
+
+У діагностичній стратифікованій перестановці (`r kr$placebo$n_valid_iters`/`r kr$placebo$n_iter` валідних ітерацій у `r kr$placebo$n_strata` стратах `квінтиль віку × Indie`) плацебо-розподіл центровано біля нуля (середнє $`r sprintf("%.4f", kr$placebo$perm_mean)`$, 95% інтервал $[`r sprintf("%.4f", kr$placebo$perm_q025)`; `r sprintf("%.4f", kr$placebo$perm_q975)`]$), тоді як фактичний коефіцієнт M2 ($`r sprintf("%.4f", kr$placebo$observed_beta)`$) лежить далеко праворуч ($p_{\text{emp}} = `r sprintf("%.4f", kr$placebo$empirical_p)`$). Це підтверджує, що зв'язок не є артефактом стратової структури віку та Indie, хоча перестановка не фіксує ігрові режими й кластери розробників і не доводить причинності.
+
 ```{r tbl-h3}
 knitr::kable(an$h3_contrast, digits = 4, caption = "Оцінка неоднорідності зв'язку між Indie та Non-Indie (контраст взаємодії у M2, HC3)")
 ```
@@ -250,25 +395,32 @@ if (nrow(plc) >= 10 && is.finite(kr$placebo$observed_beta)) {
 
 # Обговорення
 
-Порівняння результатів H1, M1–M3, парних підмножин R1/R4c та лічильної моделі R6 дозволяє відокремити загальноринкову кореляцію від часткового зв'язку після контролю віку, жанрів, платформ та ігрових режимів. Навіть за наявності статистично значущої асоціації, її не можна трактувати як причинний ефект ціни через неспостережувані бюджети розробки, маркетинг і позиціонування. Розгорнута змістовна інтерпретація фіксується після отримання остаточного 10 000-ігрового snapshot.
+Синтез усіх трьох гіпотез узгоджує видиму суперечність між «змішаними» результатами реплікації (`A_all`) та високою стійкістю регресійних оцінок (`H2`):
+
+1. **Чому H1 дала `Невизначене`, а H2 — впевнене `Підтверджена`?** Коли у просту рангову кореляцію Спірмена потрапляють безкоштовні мультиплеєрні ігри (`price = 0` із величезною кількістю відгуків), вони перевертають монотонне ранжування (`Indie/multi` $\rho = -0.218$), тоді як усередині платних ігор (`B_paid`) усі 6 підгруп позитивні ($\rho = 0.262–0.587$). Контрольована регресія серед платних ігор (`M3` + `M3F`) чітко розділяє два явища: стрибок популярності на `is_free = TRUE` (`+2.725` у `M3F`) та стабільне зростання `log1p(total_reviews)` із вищою базовою ціною серед платних ігор ($\hat{\beta} \approx 0.93$).
+2. **Узгодження з літературою:** наші результати для платних ігор перегукуються з позитивним трендом @rizani2023 (особливо у сегменті `both`, $\rho = 0.587$ у Non-Indie), пояснюють роль знижок і віку з @lin2019reviews та показують, чому результати різняться від @deluisa2021 (які аналізували короткостроковий онлайн у 2-й місяць, а не накопичену за весь час кількість відгуків).
+3. **Заборона причинного тлумачення:** оскільки ціна не призначається випадково, коефіцієнт `0.930` відображає **позиційну асоціацію** (дорожчі проєкти мають більший виробничий і маркетинговий масштаб), а не прогноз того, що підвищення ціни окремої гри збільшить кількість її відгуків.
 
 # Обмеження
 
-1. **Спостережний дизайн:** відсутність експериментальної або квазіекспериментальної варіації ціни означає наявність неспостережуваного змішування (якість, бюджет студії, маркетинг).
-2. **Метрика популярності:** `total_reviews` відображає активність користувачів, але **не** є кількістю проданих копій.
-3. **Поточний зріз:** базова ціна фіксується на момент збору (`r kr$reference_date`), а не на дату релізу; каталог не містить ігор, вилучених із магазину (ефект виживання).
-4. **Класифікація Indie:** `genre_indie` є тегом магазину Steam, а не незалежною характеристикою розміру студії.
-5. **Орієнтовність реплікації:** джерело відгуків (`GetAppReviews`) відрізняється від SteamSpy у @rizani2023, а оригінал не надає ДІ та не уточнює метод кореляції.
+1. **Спостережний дизайн:** відсутність експериментальної або квазіекспериментальної варіації ціни не дозволяє виключити неспостережувані змінні — бюджет розробки, якість продукту та витрати на маркетинг.
+2. **Метрика популярності:** `total_reviews` фіксує публічну активність рецензентів і є проксі-оцінкою популярності, а **не** прямим обсягом продажів або доходу.
+3. **Одномоментний зріз і ефект виживання:** зафіксована базова ціна на `r kr$reference_date`, а не ціна на день релізу; вибірка не містить ігор, видалених зі Steam (`delisted`).
+4. **Платні ігри без заповненої ціни:** у базі аналізу виявлено невелику частку ігор із `is_free = FALSE` без цінового поля (`r no_price_paid` у базі, включно з регіональними або пакетними винятками).
+5. **Умовність тегу `Indie`:** згідно з @lin2017early, `genre_indie` є маркетинговим тегом магазину Steam, а не точним показником чисельності команди чи незалежного фінансування.
+6. **Орієнтовність реплікації:** API `IUserReviewsService/GetAppReviews/v1/` відрізняється від джерела SteamSpy у @rizani2023, а оригінал не розкриває довірчих інтервалів і точних правил фільтрації.
 
 # Висновки
 
 ```{r tbl-verdicts}
-knitr::kable(an$verdicts, caption = "Підсумкова таблиця вердиктів за гіпотезами H1–H3")
+knitr::kable(an$verdicts, caption = "Підсумкова таблиця емпіричних вердиктів за гіпотезами H1–H3")
 ```
+
+На самостійно зібраному репрезентативному зрізі з `r kr$n_analysis_base` випущених ігор Steam показано, що **серед платних ігор вища базова ціна статистично стійко асоціюється з більшою накопиченою кількістю користувацьких відгуків** (зріст приблизно у $1.76\text{–}1.86\times$ для типових подвоєнь ціни за моделлю M3), причому цей зв'язок сильніший у Non-Indie сегменті та суттєво модифікується наявністю безкоштовних ігор у мультиплеєрі. Усі результати слід розглядати як опис ринкової структури та масштабного позиціонування, а не як причинно-наслідкову рекомендацію щодо ціноутворення.
 
 # Відтворюваність
 
-Увесь аналіз відтворюється автономно без мережевих запитів до Steam API через запечатаний snapshot (`r kr$snapshot_id`, перевірений SHA-256), ізольований запуск аналізу (`r kr$analysis_run_id`), фіксований `seed = 20261126`, середовище R (`renv.lock`) та послідовність команд `--stage=analyze` → `--stage=render`.
+Увесь конвеєр відтворюється автономно без повторного звернення до Steam API через запечатаний snapshot **`r kr$snapshot_id`** (SHA-256 `manifest.json` верифікується при завантаженні), заморожений протокол версії **`r kr$protocol_version`** (SHA-256 `r kr$protocol_sha256`), фіксований генератор випадкових чисел (`seed = 20261126`), ізольований пакет результатів (`r kr$analysis_run_id`) і зафіксоване R-середовище (`renv.lock`). Відтворення повного циклу виконується послідовністю `Rscript scripts/steam_analytics.R --stage=analyze --snapshot=...` → `Rscript scripts/steam_analytics.R --stage=render --analysis-dir=...`.
 
 # Література {.unnumbered}
 
