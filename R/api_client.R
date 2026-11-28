@@ -320,7 +320,7 @@ steam_get <- function(ctx, source, url, query = list(), salt = "") {
     b_hit <- check_budgets(ctx)
     if (!is.null(b_hit)) {
       save_http_state(ctx)
-      msg <- if (b_hit == "daily_budget") "Добовий (rolling 24h) бюджет запитів вичерпано" else "Бюджет запитів за запуск вичерпано"
+      msg <- if (b_hit == "daily_budget") "Добовий бюджет (rolling 24h) запитів вичерпано" else "Бюджет запитів за запуск вичерпано"
       return(make_result("budget_exhausted", attempts = attempts, error = msg))
     }
     if (!isTRUE(rate_limit_wait(ctx, source))) {
