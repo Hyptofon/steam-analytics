@@ -4,7 +4,7 @@
 source(file.path("..", "R", "load_all.R"), encoding = "UTF-8")
 source(file.path("..", "R", "chart_theme.R"), encoding = "UTF-8")
 
-nb_init <- function(mode = Sys.getenv("STEAM_NB_MODE", ""), snapshot_dir = NULL) {
+nb_init <- function(mode = Sys.getenv("STEAM_NB_MODE", ""), snapshot_dir = NULL, require_analysis = FALSE) {
   options(scipen = 999, repr.plot.width = 9.5, repr.plot.height = 5.4, repr.plot.res = 150)
   root <- project_root("..")
   if (!nzchar(mode)) {
@@ -17,11 +17,32 @@ nb_init <- function(mode = Sys.getenv("STEAM_NB_MODE", ""), snapshot_dir = NULL)
     require_protocol = identical(mode, "research"),
     verify = TRUE
   )
-  ctx$analysis <- tryCatch(
-    load_published_analysis(root = root, snapshot_id = ctx$snapshot_id,
-                            analysis_dir = Sys.getenv("STEAM_ANALYSIS_DIR", "")),
-    error = function(e) NULL
-  )
+  env_ad <- Sys.getenv("STEAM_ANALYSIS_DIR", "")
+  has_ptr <- !is.null(find_published_research(root))
+  an_mode <- if (ctx$is_test_mode) "test" else if (nzchar(env_ad)) "candidate" else "published"
+
+  if (isTRUE(require_analysis)) {
+    ctx$analysis <- load_published_analysis(
+      root = root,
+      snapshot_id = ctx$snapshot_id,
+      analysis_dir = if (nzchar(env_ad)) env_ad else NULL,
+      source_mode = an_mode,
+      require_notebooks = FALSE,
+      verify_snapshot_chain = TRUE
+    )
+  } else if (nzchar(env_ad) || (!ctx$is_test_mode && has_ptr)) {
+    # Якщо analysis bundle передано чи опубліковано — перевіряємо суворо (помилка не маскується під NULL)
+    ctx$analysis <- load_published_analysis(
+      root = root,
+      snapshot_id = ctx$snapshot_id,
+      analysis_dir = if (nzchar(env_ad)) env_ad else NULL,
+      source_mode = an_mode,
+      require_notebooks = FALSE,
+      verify_snapshot_chain = TRUE
+    )
+  } else {
+    ctx$analysis <- NULL
+  }
   banner <- if (ctx$is_test_mode) {
     sprintf("TEST DATA — NOT RESEARCH RESULTS | snapshot: %s | N = %d (база аналізу %d)",
             ctx$snapshot_id, nrow(ctx$games), sum(ctx$games$in_analysis_base %in% TRUE))
