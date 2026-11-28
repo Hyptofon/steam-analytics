@@ -835,6 +835,10 @@ load_published_analysis <- function(root = project_root(), snapshot_id = NULL, a
   }
 
   tbl <- function(nm) readr::read_csv(file.path(adir, "tables", nm), show_col_types = FALSE)
+  opt_tbl <- function(nm) {
+    p <- file.path(adir, "tables", nm)
+    if (file.exists(p)) readr::read_csv(p, show_col_types = FALSE) else data.frame()
+  }
   kr <- jsonlite::fromJSON(file.path(adir, "metadata", "key_results.json"), simplifyVector = TRUE)
   list(
     analysis_dir = adir,
@@ -854,6 +858,11 @@ load_published_analysis <- function(root = project_root(), snapshot_id = NULL, a
     verdicts = tbl("hypotheses_verdicts.csv"),
     original_vs_us = tbl("original_vs_us.csv"),
     sample_funnel = tbl("sample_funnel.csv"),
-    missingness = tbl("missingness.csv")
+    missingness = tbl("missingness.csv"),
+    posthoc_spec_tests = opt_tbl("posthoc_spec_tests.csv"),
+    posthoc_price_curve = opt_tbl("posthoc_price_curve.csv"),
+    posthoc_cluster_summary = opt_tbl("posthoc_cluster_summary.csv"),
+    posthoc_influential = opt_tbl("posthoc_influential_games.csv"),
+    posthoc_f2p_breakdown = opt_tbl("posthoc_f2p_breakdown.csv")
   )
 }
