@@ -34,10 +34,9 @@
 
 ## M3 — Research Protocol & Dataset — `IN_PROGRESS`
 
-- [x] `COMPLETED` (`G2`): протокол `v1.0` / `v1.0.1` (`docs/REPLICATION_PROTOCOL.md`) зафіксовано SHA-256 замком `config/protocol_lock.json` до збору основної вибірки.
-- [ ] `PENDING_OWNER`: методологічне погодження єдиної таблиці H2 та різниці `v1.0` vs `v1.0.1` (`docs/PROPOSED_PROTOCOL_V1_0_2_DIFF.md`).
-- [x] `COMPLETED` (`G3`): пілот (1 000 AppID); `scripts/recheck_collection.R` готовий для суворого read-only приймання після зупинки колектора.
-- [ ] `IN_PROGRESS` (`G4`): основний збір (`10 000` валідних ігор у базі аналізу; триває на реальному колекторі, ~9 661 / 10 000 на момент read-only огляду) та створення запечатаного `research` snapshot.
+- [x] `COMPLETED` (`G2` / `v1.0.2`): протокол `docs/REPLICATION_PROTOCOL.md` (`v1.0.2`) погоджено Owner після завершення збору та ДО фінального аналізу й зафіксовано SHA-256 замком `config/protocol_lock.json` (`c0cb6f3710...`).
+- [x] `COMPLETED` (`G3`): пілот (1 000 AppID); `scripts/recheck_collection.R` готовий для суворого read-only приймання.
+- [ ] `IN_PROGRESS` (`G4`): сирий збір завершено (`stop_reason = target_reached`, `10 000 / 10 000` ігор); очікує пост-збірну ревалідацію (`recheck_collection.R`) і створення запечатаного `research` snapshot.
 
 ## M4 — Exploratory Data Analysis — `IN_PROGRESS` (`VERIFIED` у test/stress режимі, чекає `G4`)
 
