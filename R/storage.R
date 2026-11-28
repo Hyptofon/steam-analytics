@@ -113,6 +113,10 @@ ledger_state <- function(path, max_failed_attempts = 3L, allow_retry_statuses = 
   last_status <- status[last_idx]
   has_perm <- vapply(idx_by_id, function(k) any(is_perm[k]), logical(1), USE.NAMES = FALSE)
   n_eff <- vapply(idx_by_id, function(k) sum(!is_perm[k] & !is_ignored[k]), integer(1), USE.NAMES = FALSE)
+  term <- has_perm | (n_eff >= max_failed_attempts)
+  term_reason <- ifelse(has_perm,
+                        ifelse(last_status %in% PERMANENT_TERMINAL_STATUSES, paste0("permanent_", last_status), "permanent_prior"),
+                        ifelse(term, "retry_exhausted", "pending"))
 
   data.frame(
     appid = ids,
@@ -120,8 +124,22 @@ ledger_state <- function(path, max_failed_attempts = 3L, allow_retry_statuses = 
     last_category = status_category(last_status),
     n_records = n_records,
     n_effective_failures = n_eff,
-    terminal = has_perm | (n_eff >= max_failed_attempts),
+    terminal = term,
+    terminal_reason = term_reason,
     stringsAsFactors = FALSE
+  )
+}
+
+summarize_ledger_outcomes <- function(path, max_failed_attempts = 3L) {
+  st <- ledger_state(path, max_failed_attempts = max_failed_attempts)
+  if (nrow(st) == 0L) {
+    return(data.frame(last_status = character(), last_category = character(),
+                      terminal_reason = character(), n_appids = integer(), stringsAsFactors = FALSE))
+  }
+  stats::aggregate(
+    list(n_appids = st$appid),
+    by = list(last_status = st$last_status, last_category = st$last_category, terminal_reason = st$terminal_reason),
+    FUN = length
   )
 }
 
