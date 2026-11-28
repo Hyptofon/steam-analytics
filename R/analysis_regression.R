@@ -520,27 +520,16 @@ run_m3_diagnostics <- function(m3, df) {
 run_posthoc_exploratory_diagnostics <- function(core_res, diag_res) {
   df <- core_res$df
   m3 <- core_res$models$M3
-  n <- nrow(df)
+  n <- if (!is.null(df)) nrow(df) else 0L
 
-  dev_raw <- df$developer_main
+  dev_raw <- if (!is.null(df)) df$developer_main else character()
   n_na_dev <- sum(is.na(dev_raw) | !nzchar(dev_raw))
   n_named_dev <- length(unique(dev_raw[!is.na(dev_raw) & nzchar(dev_raw)]))
-  cl_tab <- table(df$developer_cluster)
-  cluster_summary <- data.frame(
-    n_obs = as.integer(n),
-    n_clusters = as.integer(length(cl_tab)),
-    n_named_developers = as.integer(n_named_dev),
-    n_na_developer_apps = as.integer(n_na_dev),
-    n_singletons = as.integer(sum(cl_tab == 1L)),
-    n_multi_clusters = as.integer(sum(cl_tab > 1L)),
-    max_cluster_size = as.integer(if (length(cl_tab)) max(cl_tab) else 0L),
-    q99_cluster_size = as.numeric(if (length(cl_tab)) stats::quantile(as.numeric(cl_tab), 0.99, names = FALSE) else 0),
-    stringsAsFactors = FALSE
-  )
+  cl_tab <- if (!is.null(df) && n > 0L) table(df$developer_cluster) else integer()
 
   # Топ-10 впливових спостережень за відстанню Кука
-  rd <- diag_res$residuals
-  top_infl <- if (!is.null(rd) && nrow(rd) > 0L) {
+  rd <- if (!is.null(diag_res)) diag_res$residuals else NULL
+  top_infl <- if (!is.null(rd) && nrow(rd) > 0L && n > 0L) {
     ord <- rd[order(-rd$cooks_d), , drop = FALSE]
     tk <- utils::head(ord, 10L)
     meta_cols <- intersect(c("appid", "name", "price_usd", "total_reviews", "age_years", "genre_indie", "mode_group"), names(df))
@@ -550,112 +539,221 @@ run_posthoc_exploratory_diagnostics <- function(core_res, diag_res) {
     tk$ratio_to_4n <- tk$cooks_d / (4 / n)
     rownames(tk) <- NULL
     tk
-  } else data.frame()
+  } else {
+    data.frame(appid = integer(), fitted = numeric(), resid = numeric(), std_resid = numeric(),
+               cooks_d = numeric(), leverage = numeric(), cook_threshold_4n = numeric(),
+               ratio_to_4n = numeric(), stringsAsFactors = FALSE)
+  }
 
-  # Робастні Wald-тести нелінійності та RESET на exact same N = n
-  spec_rows <- list()
-  add_spec <- function(name, se_kind, stat = NA_real_, df_num = NA_integer_, df_den = NA_integer_,
-                       p_val = NA_real_, r2_lin = NA_real_, r2_alt = NA_real_, status = "NOT_APPLICABLE", note = "") {
-    spec_rows[[length(spec_rows) + 1L]] <<- data.frame(
-      check = name, se_type = se_kind, f_stat = stat, df1 = as.integer(df_num), df2 = as.integer(df_den),
-      p_value = p_val, r2_m3 = r2_lin, r2_alt = r2_alt, status = status, note = note, stringsAsFactors = FALSE
+  # Явний реєстр очікуваних post-hoc перевірок: жоден збій не губиться мовчки (J8)
+  expected_checks <- list(
+    list(id = "price_nl_hc3", check = "Price nonlinearity ns(P, df=3) vs P", se_type = "HC3"),
+    list(id = "price_nl_cl",  check = "Price nonlinearity ns(P, df=3) vs P", se_type = "Cluster(developer)"),
+    list(id = "age_nl_hc3",   check = "Age nonlinearity ns(age, df=3) vs linear", se_type = "HC3"),
+    list(id = "reset_hc3",    check = "Heteroskedastic-robust RESET (fitted^2, fitted^3)", se_type = "HC3"),
+    list(id = "reset_cl",     check = "Cluster-robust RESET (fitted^2, fitted^3)", se_type = "Cluster(developer)")
+  )
+  spec_map <- stats::setNames(lapply(expected_checks, function(e) {
+    data.frame(
+      check_id = e$id, check = e$check, se_type = e$se_type,
+      f_stat = NA_real_, df1 = NA_integer_, df2 = NA_integer_,
+      p_value = NA_real_, r2_m3 = NA_real_, r2_alt = NA_real_,
+      status = "NOT_APPLICABLE", note = "Не виконано через відсутні або недостатні дані",
+      stringsAsFactors = FALSE
     )
+  }), vapply(expected_checks, function(e) e$id, character(1)))
+
+  set_spec <- function(id, status, note, stat = NA_real_, df_num = NA_integer_, df_den = NA_integer_,
+                       p_val = NA_real_, r2_lin = NA_real_, r2_alt = NA_real_) {
+    row <- spec_map[[id]]
+    row$f_stat <- as.numeric(stat)
+    row$df1 <- as.integer(df_num)
+    row$df2 <- as.integer(df_den)
+    row$p_value <- as.numeric(p_val)
+    row$r2_m3 <- as.numeric(r2_lin)
+    row$r2_alt <- as.numeric(r2_alt)
+    row$status <- as.character(status)
+    row$note <- as.character(note)
+    spec_map[[id]] <<- row
+  }
+
+  run_wald_safe <- function(id, m_base, m_alt, vcov_fn, r2_lin, r2_alt, ok_note) {
+    err_msg <- NULL
+    wt <- tryCatch(
+      lmtest::waldtest(m_base, m_alt, vcov = vcov_fn),
+      error = function(e) { err_msg <<- conditionMessage(e); NULL }
+    )
+    if (is.null(wt) || nrow(wt) < 2L || !is.finite(wt$F[2]) || !is.finite(wt$`Pr(>F)`[2])) {
+      set_spec(id, "FAILED", paste("Помилка Wald-тесту:", err_msg %||% "нескінченний результат"),
+               r2_lin = r2_lin, r2_alt = r2_alt)
+    } else {
+      set_spec(id, "SUCCESS", ok_note,
+               stat = wt$F[2], df_num = wt$Df[2], df_den = wt$Res.Df[2],
+               p_val = wt$`Pr(>F)`[2], r2_lin = r2_lin, r2_alt = r2_alt)
+    }
   }
 
   r2_m3 <- tryCatch(summary(m3)$r.squared, error = function(e) NA_real_)
-  curve_df <- data.frame()
+  curve_df <- data.frame(
+    P = numeric(), price_usd = numeric(), y_linear = numeric(),
+    ci_linear_low = numeric(), ci_linear_high = numeric(),
+    y_spline = numeric(), ci_spline_low = numeric(), ci_spline_high = numeric(),
+    n_support_band = integer(), stringsAsFactors = FALSE
+  )
+  ref_matches_n <- NA_integer_
+  ref_desc <- NA_character_
 
-  if (!is.null(m3) && identical(stats::nobs(m3), n) && length(unique(df$P)) >= 6L) {
-    ns_p <- splines::ns(df$P, df = 3L)
-    res_p <- qr.resid(qr(cbind(1, df$P)), ns_p)
-    qr_p <- qr(res_p)
-    if (qr_p$rank >= 2L) {
-      q_p <- qr.Q(qr_p)[, 1:2, drop = FALSE]
-      df_w <- df
-      df_w$p_nl1 <- q_p[, 1]
-      df_w$p_nl2 <- q_p[, 2]
-      m3_sp <- tryCatch(stats::lm(stats::update(core_res$formulas$M3, . ~ . + p_nl1 + p_nl2), data = df_w), error = function(e) NULL)
-      if (!is.null(m3_sp) && identical(stats::nobs(m3_sp), n)) {
-        r2_sp <- summary(m3_sp)$r.squared
-        wt_p_hc3 <- tryCatch(lmtest::waldtest(m3, m3_sp, vcov = function(x) sandwich::vcovHC(x, type = "HC3")), error = function(e) NULL)
-        wt_p_cl  <- tryCatch(lmtest::waldtest(m3, m3_sp, vcov = function(x) sandwich::vcovCL(x, cluster = df_w$developer_cluster, type = "HC1")), error = function(e) NULL)
-        if (!is.null(wt_p_hc3)) add_spec("Price nonlinearity ns(P, df=3) vs P", "HC3", wt_p_hc3$F[2], wt_p_hc3$Df[2], wt_p_hc3$Res.Df[2], wt_p_hc3$`Pr(>F)`[2], r2_m3, r2_sp, "SUCCESS", "Post-hoc Wald test на тій самій вибірці")
-        if (!is.null(wt_p_cl))  add_spec("Price nonlinearity ns(P, df=3) vs P", "Cluster(developer)", wt_p_cl$F[2], wt_p_cl$Df[2], wt_p_cl$Res.Df[2], wt_p_cl$`Pr(>F)`[2], r2_m3, r2_sp, "SUCCESS", "Post-hoc Wald test на тій самій вибірці")
+  if (is.null(m3) || !identical(stats::nobs(m3), n) || n < 10L) {
+    for (id in names(spec_map)) set_spec(id, "NOT_APPLICABLE", "Модель M3 відсутня або не відповідає N")
+  } else {
+    # 1. Нелінійність ціни ns(P, df=3) + крива прогнозу
+    if (length(unique(df$P)) < 6L) {
+      set_spec("price_nl_hc3", "NOT_APPLICABLE", "Замало унікальних значень P (< 6)", r2_lin = r2_m3)
+      set_spec("price_nl_cl", "NOT_APPLICABLE", "Замало унікальних значень P (< 6)", r2_lin = r2_m3)
+    } else {
+      ns_p <- splines::ns(df$P, df = 3L)
+      res_p <- qr.resid(qr(cbind(1, df$P)), ns_p)
+      qr_p <- qr(res_p)
+      if (qr_p$rank < 2L) {
+        set_spec("price_nl_hc3", "NOT_APPLICABLE", "Ранг нелінійних компонент P < 2", r2_lin = r2_m3)
+        set_spec("price_nl_cl", "NOT_APPLICABLE", "Ранг нелінійних компонент P < 2", r2_lin = r2_m3)
+      } else {
+        q_p <- qr.Q(qr_p)[, 1:2, drop = FALSE]
+        df_w <- df; df_w$p_nl1 <- q_p[, 1]; df_w$p_nl2 <- q_p[, 2]
+        err_sp <- NULL
+        m3_sp <- tryCatch(stats::lm(stats::update(core_res$formulas$M3, . ~ . + p_nl1 + p_nl2), data = df_w),
+                          error = function(e) { err_sp <<- conditionMessage(e); NULL })
+        if (is.null(m3_sp) || !identical(stats::nobs(m3_sp), n)) {
+          set_spec("price_nl_hc3", "FAILED", paste("Помилка оцінки сплайна P:", err_sp %||% "nobs mismatch"), r2_lin = r2_m3)
+          set_spec("price_nl_cl", "FAILED", paste("Помилка оцінки сплайна P:", err_sp %||% "nobs mismatch"), r2_lin = r2_m3)
+        } else {
+          r2_sp <- summary(m3_sp)$r.squared
+          run_wald_safe("price_nl_hc3", m3, m3_sp, function(x) sandwich::vcovHC(x, type = "HC3"),
+                        r2_m3, r2_sp, "Post-hoc Wald test на тій самій вибірці")
+          if (length(unique(df_w$developer_cluster)) >= 2L) {
+            run_wald_safe("price_nl_cl", m3, m3_sp, function(x) sandwich::vcovCL(x, cluster = df_w$developer_cluster, type = "HC1"),
+                          r2_m3, r2_sp, "Post-hoc Wald test на тій самій вибірці")
+          } else {
+            set_spec("price_nl_cl", "NOT_APPLICABLE", "Менше 2 кластерів розробників", r2_lin = r2_m3, r2_alt = r2_sp)
+          }
 
-        # Крива прогнозу у межах спостережуваного діапазону (без екстраполяції):
-        # референс-профіль: медіана age_years, найбільш часті категорії контролів
-        m3_sp_nat <- stats::lm(stats::reformulate(c("splines::ns(P, df = 3)", setdiff(build_m3_terms(df), "P")), response = "Y"), data = df)
-        v_lin <- safe_vcov_hc3(m3)
-        v_spn <- safe_vcov_hc3(m3_sp_nat)
-        if (!is.null(v_lin) && !is.null(v_spn)) {
-          p_grid <- seq(min(df$P), max(df$P), length.out = 50L)
-          ref <- df[rep(1L, length(p_grid)), , drop = FALSE]
-          ref$P <- p_grid
-          ref$price_usd <- expm1(p_grid)
-          ref$age_years <- stats::median(df$age_years, na.rm = TRUE)
-          ref$indie <- as.integer(stats::median(df$indie, na.rm = TRUE) >= 0.5)
-          mode_top <- names(sort(table(df$mode_group), decreasing = TRUE))[1]
-          ref$mode_group <- factor(mode_top, levels = levels(df$mode_group))
-          for (gc in GENRE_MODEL_COLS) if (gc %in% names(ref)) ref[[gc]] <- mean(df[[gc]] %in% TRUE) >= 0.5
-          ref$n_platforms <- round(stats::median(df$n_platforms, na.rm = TRUE))
+          # Крива прогнозу у межах спостережуваного діапазону на задокументованому референс-профілі
+          m3_sp_nat <- tryCatch(stats::lm(stats::reformulate(c("splines::ns(P, df = 3)", setdiff(build_m3_terms(df), "P")), response = "Y"), data = df),
+                                error = function(e) NULL)
+          v_lin <- safe_vcov_hc3(m3)
+          v_spn <- if (!is.null(m3_sp_nat)) safe_vcov_hc3(m3_sp_nat) else NULL
+          if (!is.null(m3_sp_nat) && !is.null(v_lin) && !is.null(v_spn)) {
+            p_grid <- seq(min(df$P), max(df$P), length.out = 50L)
+            ref <- df[rep(1L, length(p_grid)), , drop = FALSE]
+            ref$P <- p_grid
+            ref$price_usd <- expm1(p_grid)
+            ref$age_years <- stats::median(df$age_years, na.rm = TRUE)
+            ref$indie <- as.integer(stats::median(df$indie, na.rm = TRUE) >= 0.5)
+            mode_top <- names(sort(table(df$mode_group), decreasing = TRUE))[1]
+            ref$mode_group <- factor(mode_top, levels = levels(df$mode_group))
+            for (gc in GENRE_MODEL_COLS) if (gc %in% names(ref)) ref[[gc]] <- mean(df[[gc]] %in% TRUE) >= 0.5
+            ref$n_platforms <- round(stats::median(df$n_platforms, na.rm = TRUE))
 
-          X_l <- stats::model.matrix(stats::delete.response(stats::terms(m3)), ref)
-          X_s <- stats::model.matrix(stats::delete.response(stats::terms(m3_sp_nat)), ref)
-          y_l <- as.numeric(X_l %*% stats::coef(m3))
-          se_l <- sqrt(pmax(0, diag(X_l %*% v_lin %*% t(X_l))))
-          y_s <- as.numeric(X_s %*% stats::coef(m3_sp_nat))
-          se_s <- sqrt(pmax(0, diag(X_s %*% v_spn %*% t(X_s))))
-          n_supp <- vapply(p_grid, function(pg) sum(abs(df$P - pg) <= 0.25), integer(1))
-          curve_df <- data.frame(
-            P = p_grid,
-            price_usd = expm1(p_grid),
-            y_linear = y_l,
-            ci_linear_low = y_l - 1.96 * se_l,
-            ci_linear_high = y_l + 1.96 * se_l,
-            y_spline = y_s,
-            ci_spline_low = y_s - 1.96 * se_s,
-            ci_spline_high = y_s + 1.96 * se_s,
-            n_support_band = n_supp,
-            stringsAsFactors = FALSE
-          )
+            match_mask <- (df$indie == ref$indie[1]) & (as.character(df$mode_group) == as.character(ref$mode_group[1])) & (df$n_platforms == ref$n_platforms[1])
+            for (gc in intersect(GENRE_MODEL_COLS, names(df))) {
+              match_mask <- match_mask & ((df[[gc]] %in% TRUE) == (ref[[gc]][1] %in% TRUE))
+            }
+            ref_matches_n <- as.integer(sum(match_mask))
+            ref_desc <- sprintf("indie=%d; mode=%s; n_platforms=%d; age=%.2f; точний збіг контролів у даних: %d/%d ігор",
+                                ref$indie[1], as.character(ref$mode_group[1]), as.integer(ref$n_platforms[1]),
+                                ref$age_years[1], ref_matches_n, n)
+
+            X_l <- stats::model.matrix(stats::delete.response(stats::terms(m3)), ref)
+            X_s <- stats::model.matrix(stats::delete.response(stats::terms(m3_sp_nat)), ref)
+            y_l <- as.numeric(stats::predict(m3, newdata = ref))
+            y_s <- as.numeric(stats::predict(m3_sp_nat, newdata = ref))
+            if (!identical(colnames(X_s), names(stats::coef(m3_sp_nat))) || !identical(colnames(X_s), colnames(v_spn))) {
+              stop("Помилка узгодження матриці дизайну та vcov для сплайн-прогнозу P.", call. = FALSE)
+            }
+            se_l <- sqrt(pmax(0, diag(X_l %*% v_lin %*% t(X_l))))
+            se_s <- sqrt(pmax(0, diag(X_s %*% v_spn %*% t(X_s))))
+            n_supp <- vapply(p_grid, function(pg) sum(abs(df$P - pg) <= 0.25), integer(1))
+            curve_df <- data.frame(
+              P = p_grid,
+              price_usd = expm1(p_grid),
+              y_linear = y_l,
+              ci_linear_low = y_l - 1.96 * se_l,
+              ci_linear_high = y_l + 1.96 * se_l,
+              y_spline = y_s,
+              ci_spline_low = y_s - 1.96 * se_s,
+              ci_spline_high = y_s + 1.96 * se_s,
+              n_support_band = n_supp,
+              stringsAsFactors = FALSE
+            )
+          }
         }
       }
     }
 
-    if (length(unique(df$age_years)) >= 6L) {
+    # 2. Нелінійність віку ns(age, df=3) vs linear
+    if (length(unique(df$age_years)) < 6L) {
+      set_spec("age_nl_hc3", "NOT_APPLICABLE", "Замало унікальних значень віку (< 6)", r2_lin = r2_m3)
+    } else {
       ns_a <- splines::ns(df$age_years, df = 3L)
       res_a <- qr.resid(qr(cbind(1, df$age_years)), ns_a)
       qr_a <- qr(res_a)
-      if (qr_a$rank >= 2L) {
+      if (qr_a$rank < 2L) {
+        set_spec("age_nl_hc3", "NOT_APPLICABLE", "Ранг нелінійних компонент віку < 2", r2_lin = r2_m3)
+      } else {
         q_a <- qr.Q(qr_a)[, 1:2, drop = FALSE]
         df_wa <- df; df_wa$a_nl1 <- q_a[, 1]; df_wa$a_nl2 <- q_a[, 2]
         rhs_lin_age <- build_m3_terms(df_wa, age_spec = "linear")
-        m3_lin_a <- tryCatch(stats::lm(stats::reformulate(rhs_lin_age, response = "Y"), data = df_wa), error = function(e) NULL)
-        m3_sp_a  <- tryCatch(stats::lm(stats::reformulate(c(rhs_lin_age, "a_nl1", "a_nl2"), response = "Y"), data = df_wa), error = function(e) NULL)
-        if (!is.null(m3_lin_a) && !is.null(m3_sp_a)) {
-          wt_a_hc3 <- tryCatch(lmtest::waldtest(m3_lin_a, m3_sp_a, vcov = function(x) sandwich::vcovHC(x, type = "HC3")), error = function(e) NULL)
-          if (!is.null(wt_a_hc3)) add_spec("Age nonlinearity ns(age, df=3) vs linear", "HC3", wt_a_hc3$F[2], wt_a_hc3$Df[2], wt_a_hc3$Res.Df[2], wt_a_hc3$`Pr(>F)`[2], summary(m3_lin_a)$r.squared, r2_m3, "SUCCESS", "Post-hoc Wald test на тій самій вибірці")
+        err_a <- NULL
+        m3_lin_a <- tryCatch(stats::lm(stats::reformulate(rhs_lin_age, response = "Y"), data = df_wa), error = function(e) { err_a <<- conditionMessage(e); NULL })
+        m3_sp_a  <- tryCatch(stats::lm(stats::reformulate(c(rhs_lin_age, "a_nl1", "a_nl2"), response = "Y"), data = df_wa), error = function(e) { err_a <<- conditionMessage(e); NULL })
+        if (is.null(m3_lin_a) || is.null(m3_sp_a)) {
+          set_spec("age_nl_hc3", "FAILED", paste("Помилка оцінки вікової нелінійності:", err_a %||% "NULL model"))
+        } else {
+          run_wald_safe("age_nl_hc3", m3_lin_a, m3_sp_a, function(x) sandwich::vcovHC(x, type = "HC3"),
+                        summary(m3_lin_a)$r.squared, r2_m3, "Post-hoc Wald test на тій самій вибірці")
         }
       }
     }
 
+    # 3. Робастні тести RESET (fitted^2, fitted^3)
     df_rst <- df
     df_rst$fit_sq <- stats::fitted(m3)^2
     df_rst$fit_cu <- stats::fitted(m3)^3
-    m3_rst <- tryCatch(stats::lm(stats::update(core_res$formulas$M3, . ~ . + fit_sq + fit_cu), data = df_rst), error = function(e) NULL)
-    if (!is.null(m3_rst)) {
+    err_rst <- NULL
+    m3_rst <- tryCatch(stats::lm(stats::update(core_res$formulas$M3, . ~ . + fit_sq + fit_cu), data = df_rst),
+                       error = function(e) { err_rst <<- conditionMessage(e); NULL })
+    if (is.null(m3_rst)) {
+      set_spec("reset_hc3", "FAILED", paste("Помилка розширеної моделі RESET:", err_rst %||% "NULL"), r2_lin = r2_m3)
+      set_spec("reset_cl", "FAILED", paste("Помилка розширеної моделі RESET:", err_rst %||% "NULL"), r2_lin = r2_m3)
+    } else {
       r2_rst <- summary(m3_rst)$r.squared
-      wt_r_hc3 <- tryCatch(lmtest::waldtest(m3, m3_rst, vcov = function(x) sandwich::vcovHC(x, type = "HC3")), error = function(e) NULL)
-      wt_r_cl  <- tryCatch(lmtest::waldtest(m3, m3_rst, vcov = function(x) sandwich::vcovCL(x, cluster = df_rst$developer_cluster, type = "HC1")), error = function(e) NULL)
-      if (!is.null(wt_r_hc3)) add_spec("Heteroskedastic-robust RESET (fitted^2, fitted^3)", "HC3", wt_r_hc3$F[2], wt_r_hc3$Df[2], wt_r_hc3$Res.Df[2], wt_r_hc3$`Pr(>F)`[2], r2_m3, r2_rst, "SUCCESS", "Post-hoc робастний RESET")
-      if (!is.null(wt_r_cl))  add_spec("Cluster-robust RESET (fitted^2, fitted^3)", "Cluster(developer)", wt_r_cl$F[2], wt_r_cl$Df[2], wt_r_cl$Res.Df[2], wt_r_cl$`Pr(>F)`[2], r2_m3, r2_rst, "SUCCESS", "Post-hoc кластерно-робастний RESET")
+      run_wald_safe("reset_hc3", m3, m3_rst, function(x) sandwich::vcovHC(x, type = "HC3"),
+                    r2_m3, r2_rst, "Post-hoc робастний RESET")
+      if (length(unique(df_rst$developer_cluster)) >= 2L) {
+        run_wald_safe("reset_cl", m3, m3_rst, function(x) sandwich::vcovCL(x, cluster = df_rst$developer_cluster, type = "HC1"),
+                      r2_m3, r2_rst, "Post-hoc кластерно-робастний RESET")
+      } else {
+        set_spec("reset_cl", "NOT_APPLICABLE", "Менше 2 кластерів розробників", r2_lin = r2_m3, r2_alt = r2_rst)
+      }
     }
   }
 
-  spec_tests <- if (length(spec_rows)) do.call(rbind, spec_rows) else data.frame(
-    check = character(), se_type = character(), f_stat = numeric(), df1 = integer(), df2 = integer(),
-    p_value = numeric(), r2_m3 = numeric(), r2_alt = numeric(), status = character(), note = character(), stringsAsFactors = FALSE
+  cluster_summary <- data.frame(
+    n_obs = as.integer(n),
+    n_clusters = as.integer(length(cl_tab)),
+    n_named_developers = as.integer(n_named_dev),
+    n_na_developer_apps = as.integer(n_na_dev),
+    n_singletons = as.integer(sum(cl_tab == 1L)),
+    n_multi_clusters = as.integer(sum(cl_tab > 1L)),
+    max_cluster_size = as.integer(if (length(cl_tab)) max(cl_tab) else 0L),
+    q99_cluster_size = as.numeric(if (length(cl_tab)) stats::quantile(as.numeric(cl_tab), 0.99, names = FALSE) else 0),
+    ref_profile_exact_matches = as.integer(ref_matches_n),
+    ref_profile_desc = as.character(ref_desc %||% ""),
+    stringsAsFactors = FALSE
   )
+
+  spec_tests <- do.call(rbind, spec_map)
+  rownames(spec_tests) <- NULL
 
   list(
     spec_tests = spec_tests,
