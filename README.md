@@ -4,12 +4,12 @@
 
 Фінальний проєкт з дисципліни «Аналіз та візуалізація даних у R». Автор: Войтюк Назарій Васильович, група КН-41. Увесь проєкт реалізовано на R.
 
-> ## Поточний стан (2026-11-27)
+> ## Поточний стан (2026-11-28, PRE-DATA QUALITY GATE)
 >
-> - **Аудит і інженерний конвеєр завершено:** виправлено всі виявлені проблеми P0–P1 (`docs/INDEPENDENT_AUDIT.md`), `74` тести (`332` перевірки) пройдено на Windows R 4.6.1, залежності зафіксовані в `renv.lock`.
-> - **Реальні безключові API перевірено:** `appdetails`, `IUserReviewsService/GetAppReviews/v1/`, `GetNumberOfCurrentPlayers`, `GetGlobalAchievementPercentagesForApp` працюють (`WORKING`, 0 помилок), а застарілий `/appreviews/` фактично `UNAVAILABLE` (повертає HTML).
-> - **Аналітичні та звітні компоненти реалізовано:** статистичні модулі (реплікація, регресія M1–M3/M3F/H3, діагностика, стійкість R1–R10, плацебо), `notebooks/00..05.ipynb` (перевірено на ізольованому тимчасовому snapshot), `reports/report.qmd`, `dashboard/app.R`, `scripts/steam_analytics.R`, `scripts/run.ps1`.
-> - **Єдиний блокер до збору реального датасету:** відсутній локальний `STEAM_API_KEY` у `.Renviron` для запиту каталогу `IStoreService/GetAppList/v1/` (`SKIPPED_NO_KEY`). Через це реальний snapshot і фінальні числа дослідження ще не зібрані.
+> - **Інженерна, статистична й тестова основа готова:** виконано аудит PRE-DATA QUALITY GATE на гілці `feature/pre-data-quality-gate` (`docs/INDEPENDENT_AUDIT.md`), пройдено `81` тест (`391` перевірку, `0` помилок), залежності (`136` пакетів) зафіксовані й перевірені через `renv.lock`.
+> - **Протокол і безпека виходу зафіксовані:** `docs/REPLICATION_PROTOCOL.md` (`v1.0.1`) заблоковано за SHA-256 у `config/protocol_lock.json`; результати дослідження публікуються атомарно в `outputs/research/<snapshot_id>/<analysis_run_id>/` з покажчиком `outputs/published_research.json` (тестові запуски ізольовані й не зачіпають бойові виходи).
+> - **Канонічні ноутбуки, звіт і дашборд:** `notebooks/00..05.ipynb` переведено на пряме виконання в `IRkernel` через `scripts/execute_notebooks.R` (без Python-генератора та передчасних емпіричних висновків); `reports/report.qmd` і `dashboard/app.R` перевірено на ізольованому тестовому прогоні й у браузері.
+> - **Очікує реальний датасет:** основний збір `G4` (`10 000` ігор) триває локально в активному середовищі колектора; фінальний статистичний аналіз, `reports/Report.html` і презентація будуть згенеровані лише після створення й верифікації реального `research` snapshot.
 
 ## Дослідницьке питання
 
@@ -36,18 +36,18 @@ Copy-Item .Renviron.example .Renviron   # вставте ваш 32-символ�
 ## Структура репозиторію
 
 ```text
-config/collection.yml      параметри збору (seed=20261126, інтервали, фільтри, добовий ліміт)
-R/                         модулі збору, очищення, snapshot, теми (chart_theme.R) і статистики (analysis_*.R)
-scripts/                   єдиний запуск (steam_analytics.R, run.ps1) та окремі CLI-утиліти
-tests/testthat/            332 перевірки на mock-сервері, регресійні тести P0/P1 і статистичні тести
-notebooks/                 00_data_collection .. 05_robustness (одна комірка — одна задача)
+config/                   collection.yml (параметри збору, seed=20261126) та protocol_lock.json (SHA-256 протоколу)
+R/                         модулі збору, очищення, snapshot, research_context, теми (chart_theme.R) і статистики (analysis_*.R)
+scripts/                   єдиний CLI (steam_analytics.R, run.ps1), execute_notebooks.R, recheck_collection.R, run_tests.R
+tests/testthat/            391 перевірка (mock API, цілісність даних, P0/P1 та Quality Gate, статистика)
+notebooks/                 канонічні 00_data_collection .. 05_robustness (.ipynb, IRkernel)
 reports/                   науковий Quarto-звіт (report.qmd) і перевірена бібліографія (references.bib)
 dashboard/                 Shiny + bslib + Plotly «Market Explorer» (Research Mode + Live Mode)
 docs/                      INDEPENDENT_AUDIT, ROADMAP, REQUIREMENTS, LITERATURE_REVIEW,
                            API_FEASIBILITY, RESEARCH_PLAN, REPLICATION_PROTOCOL, DATA_DICTIONARY,
                            DATA_PROVENANCE, DESIGN, RUNBOOK, VALIDATION
-outputs/probe/             реальний безключовий probe Steam (150 запитів)
-renv.lock                  зафіксовані версії R 4.6.1 і CRAN-пакетів
+outputs/                   probe/ та ізольований research/<snapshot_id>/<run_id>/ + published_research.json
+renv.lock                  зафіксовані версії R 4.6.1 і CRAN-пакетів (136 пакетів)
 data/, logs/               локально; у Git не потрапляють (.gitignore)
 ```
 
