@@ -19,14 +19,15 @@ usage <- function() {
     "  doctor     Перевірка R, пакетів, конфігурації, Quarto, Jupyter/IRkernel, protocol_lock та STEAM_API_KEY",
     "  probe      Перевірка реальних Steam API (опція --quick для скороченого контролю)",
     "  collect    Поетапний збір із resume: каталог -> пілот -> технічний огляд -> основний збір -> snapshot",
-    "  analyze    Повний аналіз: статистика + виконання Notebook 00-05 (опція --only-stats лише для таблиць; --test-mode для fixtures)",
-    "  render     Збирання Quarto-звіту reports/report.qmd і презентації (якщо погоджена)",
+    "  analyze    Повний аналіз: статистика -> ізольовані Notebook 00-05 (candidate run; --only-stats лише таблиці)",
+    "  render     Збирання Quarto-звіту reports/report.qmd і публікація (після завершення циклу)",
+    "  publish    Явна перевірка та публікація завершеного candidate run у outputs/published_research.json",
     "  dashboard  Запуск інтерактивного Shiny Dashboard (dashboard/app.R)",
     sep = "\n"
   ), "\n")
 }
 
-if (!stage %in% c("doctor", "probe", "collect", "analyze", "render", "dashboard")) {
+if (!stage %in% c("doctor", "probe", "collect", "analyze", "render", "publish", "dashboard")) {
   usage()
   quit(status = 1L)
 }
@@ -155,12 +156,13 @@ if (stage == "doctor") {
   if (isTRUE(opts[["no-players"]])) args_main <- c(args_main, "--no-players")
   run_rscript("scripts/collect_games.R", args_main)
 
+  req_ply <- isTRUE(opts[["require-players"]])
   sel <- select_prefix(paths, order, cfg,
                        require_reviews = TRUE,
-                       require_players = !isTRUE(opts[["no-players"]]) && file.exists(paths$players))
+                       require_players = req_ply)
   if (sel$reached) {
     snap_args <- paste0("--collection=", collection)
-    if (isTRUE(opts[["no-players"]])) snap_args <- c(snap_args, "--no-players")
+    if (req_ply) snap_args <- c(snap_args, "--require-players")
     run_rscript("scripts/create_snapshot.R", snap_args)
   } else {
     cat(sprintf("Основний збір ще не досяг цілі (%d/%d у базі аналізу). Запустіть --stage=collect ще раз для продовження.\n",
@@ -181,26 +183,36 @@ if (stage == "doctor") {
     test_output_dir = out_arg
   )
 
-  args_stat <- c(paste0("--snapshot=", shQuote(ctx$snapshot_dir)))
+  run_info_file <- tempfile(pattern = "steam_run_info_", fileext = ".json")
+  on.exit(unlink(run_info_file), add = TRUE)
+
+  args_stat <- c(paste0("--snapshot=", shQuote(ctx$snapshot_dir)),
+                 paste0("--run-info-file=", shQuote(run_info_file)))
   if (test_mode) args_stat <- c(args_stat, "--test-mode")
   if (!is.null(out_arg) && nzchar(out_arg)) args_stat <- c(args_stat, paste0("--out-dir=", shQuote(out_arg)))
   run_rscript("scripts/run_analysis.R", args_stat)
 
+  if (!file.exists(run_info_file)) stop("Не отримано точні метадані analysis_run_id від run_analysis.R.", call. = FALSE)
+  rinfo <- jsonlite::fromJSON(run_info_file, simplifyVector = TRUE)
+  exact_adir <- rinfo$analysis_dir
+
   if (!only_stats) {
-    out_base <- if (!is.null(out_arg) && nzchar(out_arg)) normalizePath(out_arg, winslash = "/", mustWork = FALSE) else ctx$output_root
-    snap_out <- file.path(out_base, ctx$snapshot_id)
-    runs <- sort(list.dirs(snap_out, recursive = FALSE, full.names = TRUE), decreasing = TRUE)
-    runs <- runs[!grepl("^\\.staging_", basename(runs))]
-    if (!length(runs)) stop("Не знайдено каталогу щойно згенерованих результатів аналізу.", call. = FALSE)
-    args_nb <- c(paste0("--snapshot=", shQuote(ctx$snapshot_dir)), paste0("--analysis-dir=", shQuote(runs[1])))
+    args_nb <- c(paste0("--snapshot=", shQuote(ctx$snapshot_dir)),
+                 paste0("--analysis-dir=", shQuote(exact_adir)))
     if (test_mode) {
+      out_base <- if (!is.null(out_arg) && nzchar(out_arg)) normalizePath(out_arg, winslash = "/", mustWork = FALSE) else ctx$output_root
       args_nb <- c(args_nb, "--test-mode", paste0("--out-dir=", shQuote(file.path(out_base, "notebooks"))))
     }
     run_rscript("scripts/execute_notebooks.R", args_nb)
   }
   cat(sprintf("Етап analyze завершено [%s%s].\n",
               if (test_mode) "TEST MODE" else "RESEARCH MODE",
-              if (only_stats) " | лише статистика, Notebook не виконувались" else " | статистика + усі Notebook 00-05"))
+              if (only_stats) " | лише статистика (STATS_COMPLETED; не опубліковано)" else " | статистика + усі Notebook 00-05 (NOTEBOOKS_COMPLETED)"))
+  cat("Точний шлях candidate run:", exact_adir, "\n")
+  if (!only_stats) {
+    cat(sprintf("Наступний крок: Rscript scripts/steam_analytics.R --stage=render --analysis-dir=%s%s\n",
+                shQuote(exact_adir), if (test_mode) " --test-mode" else ""))
+  }
 } else if (stage == "render") {
   quarto <- find_quarto()
   if (!nzchar(quarto)) stop("Quarto CLI не знайдено.", call. = FALSE)
@@ -210,13 +222,20 @@ if (stage == "doctor") {
     Sys.setenv(PATH = paste(r_bin, old_path, sep = .Platform$path.sep))
   }
   test_mode <- isTRUE(opts[["test-mode"]])
-  adir <- resolve_analysis_dir(root, analysis_dir = cli_get(opts, "analysis-dir", NULL))
-  if (is.null(adir)) stop("Не знайдено результатів аналізу. Спершу виконайте --stage=analyze або задайте --analysis-dir.", call. = FALSE)
-  vb <- verify_analysis_bundle(adir)
-  if (!isTRUE(vb$ok)) stop("Результати аналізу пошкоджено: ", vb$reason, call. = FALSE)
-  if (!test_mode && isTRUE(vb$manifest$is_test_mode)) {
-    stop("Спроба зібрати офіційний Report.html на тестових результатах без --test-mode!", call. = FALSE)
+  explicit_adir <- cli_get(opts, "analysis-dir", NULL)
+  src_mode <- if (test_mode) "test" else if (!is.null(explicit_adir) && nzchar(explicit_adir)) "candidate" else "published"
+  adir <- resolve_analysis_dir(root, analysis_dir = explicit_adir, source_mode = src_mode)
+  if (is.null(adir)) {
+    stop("Не знайдено результатів аналізу. Для нового циклу передайте точний --analysis-dir=<candidate_run_dir>.", call. = FALSE)
   }
+  vb <- verify_analysis_bundle(
+    analysis_dir = adir,
+    root = root,
+    expected_mode = if (test_mode) "test" else "research",
+    require_notebooks = !test_mode,
+    verify_snapshot_chain = TRUE
+  )
+  if (!isTRUE(vb$ok)) stop("Результати аналізу пошкоджено або незавершені: ", vb$reason, call. = FALSE)
 
   Sys.setenv(STEAM_ROOT = root, STEAM_ANALYSIS_DIR = adir, STEAM_TEST_MODE = if (test_mode) "1" else "0")
   rep_qmd <- file.path(root, "reports", "report.qmd")
@@ -233,16 +252,27 @@ if (stage == "doctor") {
     setwd(out_dir)
     st1 <- system2(quarto, c("render", shQuote("report.qmd"), "--output", shQuote("Test_Report.html")))
     if (!identical(st1, 0L)) stop("Не вдалося зібрати тестовий Quarto-звіт.", call. = FALSE)
-    cat("Тестовий звіт (TEST DATA — NOT RESEARCH RESULTS):", file.path(out_dir, "Test_Report.html"), "\n")
+    test_rep <- file.path(out_dir, "Test_Report.html")
+    record_report_completion(adir, report_path = test_rep, status = "PASSED")
+    cat("Тестовий звіт (TEST DATA — NOT RESEARCH RESULTS):", test_rep, "\n")
   } else {
     st1 <- system2(quarto, c("render", shQuote(rep_qmd)))
     if (!identical(st1, 0L)) stop("Не вдалося зібрати reports/report.qmd.", call. = FALSE)
+    rep_html <- file.path(root, "reports", "Report.html")
+    record_report_completion(adir, report_path = rep_html, status = "PASSED")
+    promote_published_research(root = root, analysis_dir = adir, require_notebooks = TRUE, require_report = TRUE)
+    cat("Опубліковано фінальне дослідження (lifecycle=PUBLISHED) у outputs/published_research.json\n")
     pres_qmd <- file.path(root, "presentation", "presentation.qmd")
     if (file.exists(pres_qmd)) {
       st2 <- system2(quarto, c("render", shQuote(pres_qmd)))
       if (!identical(st2, 0L)) stop("Не вдалося зібрати presentation/presentation.qmd.", call. = FALSE)
     }
   }
+} else if (stage == "publish") {
+  adir <- cli_get(opts, "analysis-dir", NULL)
+  if (is.null(adir) || !nzchar(adir)) stop("Для --stage=publish вкажіть --analysis-dir=<шлях>.", call. = FALSE)
+  ptr <- promote_published_research(root = root, analysis_dir = adir, require_notebooks = TRUE, require_report = FALSE)
+  cat("Опубліковано run:", ptr$analysis_run_id, "| snapshot:", ptr$snapshot_id, "\n")
 } else if (stage == "dashboard") {
   app <- file.path(root, "dashboard", "app.R")
   if (!file.exists(app)) stop("Файл dashboard/app.R ще не створено.", call. = FALSE)
