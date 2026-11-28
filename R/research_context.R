@@ -14,7 +14,7 @@ protocol_metadata <- function(root = project_root()) {
   not_draft <- !grepl("ЧЕРНЕТКА,\\s*НЕ\\s*ЗАМОРОЖЕНА", txt)
   frozen_hdr <- grepl("ЗАМОРОЖЕНА", txt)
   ver_m <- regmatches(txt, regexpr("v[0-9]+\\.[0-9]+(?:\\.[0-9]+)?", txt))
-  ver <- if (length(ver_m) == 1L && nzchar(ver_m)) ver_m else NA_character_
+  ver <- if (length(ver_m) == 1L && nzchar(ver_m)) sub("^v", "", ver_m) else NA_character_
   cur_sha <- sha256_file(proto_path)
 
   lock_ok <- FALSE
@@ -22,12 +22,13 @@ protocol_metadata <- function(root = project_root()) {
   lock_obj <- NULL
   if (file.exists(lock_path)) {
     lock_obj <- tryCatch(jsonlite::fromJSON(lock_path, simplifyVector = FALSE), error = function(e) NULL)
+    lock_ver <- if (!is.null(lock_obj) && !is.null(lock_obj$protocol_version)) sub("^v", "", as.character(lock_obj$protocol_version)) else NA_character_
     if (is.null(lock_obj) || is.null(lock_obj$protocol_sha256)) {
       lock_reason <- "Пошкоджений config/protocol_lock.json"
     } else if (!identical(lock_obj$protocol_sha256, cur_sha)) {
       lock_reason <- sprintf("Хеш docs/REPLICATION_PROTOCOL.md (%s) не збігається із замком config/protocol_lock.json (%s)",
                              substr(cur_sha, 1, 10), substr(lock_obj$protocol_sha256, 1, 10))
-    } else if (!identical(lock_obj$protocol_version, ver)) {
+    } else if (!identical(lock_ver, ver)) {
       lock_reason <- sprintf("Версія протоколу (%s) не збігається із замком (%s)", ver, lock_obj$protocol_version)
     } else {
       lock_ok <- TRUE
