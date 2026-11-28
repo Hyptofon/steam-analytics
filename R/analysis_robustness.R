@@ -1,5 +1,5 @@
 # Модуль перевірок стійкості (R1–R10), стратифікованого плацебо та фінальних вердиктів.
-# Відповідає протоколу REPLICATION_PROTOCOL.md §11 і уточненням §14 (v1.0.1).
+# Відповідає протоколу REPLICATION_PROTOCOL.md §11 і уточненням §14 (v1.0.2).
 
 H2_MANDATORY_SPECS <- c("R1", "R3", "R4a", "R4b", "R4c", "R5a", "R5b", "R5c", "R6", "R9")
 
@@ -387,14 +387,23 @@ run_placebo_permutation <- function(df, seed, n_iter = 1000L) {
   )
 }
 
-# Явна детермінована таблиця рішень H2 за протоколом v1.0.1 (Етап F):
-# розділяє M2, M3, повноту обов'язкових перевірок, стійкість знаку, стійкість ДІ та зворотний знак.
+# Явна детермінована таблиця рішень H2 за протоколом v1.0.2 (Owner-approved до фінального аналізу):
+# розрізняє M2, M3, технічний збій vs наукову недостатність даних, повноту 10 обов'язкових перевірок,
+# стійкість знаку, стійкість 95% ДІ та обернений зв'язок.
 evaluate_h2_decision <- function(m2_ok, m3_ok, m2_sig_pos, m3_sig_pos, m3_sig_neg,
-                                 all_req_executed, all_pos_sign, all_ci_pos, any_sig_pos_req) {
+                                 all_req_executed, all_pos_sign, all_ci_pos, any_sig_pos_req,
+                                 m2_failed = !m2_ok, m3_failed = !m3_ok,
+                                 any_req_failed = FALSE, m2_sig_neg = FALSE) {
   if (!m2_ok || !m3_ok) {
-    return("Не оцінено (помилка базових моделей M2/M3)")
+    if (isTRUE(m2_failed) || isTRUE(m3_failed)) {
+      return("Не оцінено (помилка базових моделей M2/M3)")
+    }
+    return("Недостатньо доказів (M2/M3 науково не оцінювані)")
   }
   if (!all_req_executed) {
+    if (isTRUE(any_req_failed)) {
+      return("Недостатньо доказів (технічний збій обов'язкових перевірок)")
+    }
     return("Недостатньо доказів (неповний набір обов'язкових перевірок)")
   }
   if (m3_sig_neg) {
@@ -403,16 +412,19 @@ evaluate_h2_decision <- function(m2_ok, m3_ok, m2_sig_pos, m3_sig_pos, m3_sig_ne
   if (m2_sig_pos && m3_sig_pos && all_pos_sign && all_ci_pos) {
     return("Підтверджена")
   }
-  if (m3_sig_pos && ( !all_pos_sign || !all_ci_pos )) {
+  if (m3_sig_pos) {
+    # Покриває: (а) M2 незначуща або значуще від'ємна при позитивно значущій M3;
+    # (б) бодай 1 обов'язкова перевірка має знак <= 0 або ДІ охоплює 0.
     return("Частково підтверджена")
   }
   if (m2_sig_pos && !m3_sig_pos) {
     return("Частково підтверджена")
   }
-  if (!m3_sig_pos && !any_sig_pos_req) {
-    return("Не підтверджена")
+  if (any_sig_pos_req) {
+    return("Частково підтверджена")
   }
-  "Частково підтверджена"
+  # M3 охоплює 0, жодна обов'язкова перевірка не має ДІ > 0 (вкл. випадок коли M2 значуще від'ємна або незначуща)
+  "Не підтверджена"
 }
 
 build_hypothesis_verdicts <- function(rep_a, rep_summary_a, core_res, rob_tab, placebo_res) {
@@ -433,8 +445,11 @@ build_hypothesis_verdicts <- function(rep_a, rep_summary_a, core_res, rob_tab, p
            all(is.finite(c(m2_p$estimate, m2_p$ci_low, m2_p$ci_high)))
   m3_ok <- nrow(m3_p) == 1L && identical(m3_p$model_status, "SUCCESS") &&
            all(is.finite(c(m3_p$estimate, m3_p$ci_low, m3_p$ci_high)))
+  m2_failed <- nrow(m2_p) != 1L || identical(m2_p$model_status, "FAILED") || (!m2_ok && !identical(m2_p$model_status, "INSUFFICIENT_DATA"))
+  m3_failed <- nrow(m3_p) != 1L || identical(m3_p$model_status, "FAILED") || (!m3_ok && !identical(m3_p$model_status, "INSUFFICIENT_DATA"))
 
   m2_sig_pos <- m2_ok && m2_p$estimate > 0 && m2_p$ci_low > 0
+  m2_sig_neg <- m2_ok && m2_p$estimate < 0 && m2_p$ci_high < 0
   m3_sig_pos <- m3_ok && m3_p$estimate > 0 && m3_p$ci_low > 0
   m3_sig_neg <- m3_ok && m3_p$estimate < 0 && m3_p$ci_high < 0
 
@@ -449,18 +464,21 @@ build_hypothesis_verdicts <- function(rep_a, rep_summary_a, core_res, rob_tab, p
 
   n_present_ok <- sum(valid_exec)
   n_req_total <- length(H2_MANDATORY_SPECS)
+  any_req_failed <- any(!is.na(req_rows$spec_id) & (req_rows$exec_status %in% "FAILED"))
   all_req_executed <- length(missing_specs) == 0L && (n_present_ok == n_req_total)
   all_pos_sign <- all_req_executed && all(req_rows$estimate > 0)
   all_ci_pos <- all_req_executed && all(req_rows$ci_low > 0)
   any_sig_pos_req <- any(valid_exec & req_rows$ci_low > 0)
   any_sign_flip <- any(valid_exec & req_rows$estimate <= 0)
 
-  # Логіка вердикту H2 за єдиною таблицею рішень протоколу v1.0.1
+  # Логіка вердикту H2 за єдиною таблицею рішень протоколу v1.0.2
   h2_verdict <- evaluate_h2_decision(
     m2_ok = m2_ok, m3_ok = m3_ok,
     m2_sig_pos = m2_sig_pos, m3_sig_pos = m3_sig_pos, m3_sig_neg = m3_sig_neg,
     all_req_executed = all_req_executed, all_pos_sign = all_pos_sign,
-    all_ci_pos = all_ci_pos, any_sig_pos_req = any_sig_pos_req
+    all_ci_pos = all_ci_pos, any_sig_pos_req = any_sig_pos_req,
+    m2_failed = m2_failed, m3_failed = m3_failed,
+    any_req_failed = any_req_failed, m2_sig_neg = m2_sig_neg
   )
 
   h2_result <- sprintf(
