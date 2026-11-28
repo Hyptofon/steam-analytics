@@ -34,11 +34,20 @@ source(file.path(root, "R", "chart_theme.R"), encoding = "UTF-8")
 library(ggplot2)
 library(dplyr)
 
-an <- load_published_analysis(root = root, analysis_dir = Sys.getenv("STEAM_ANALYSIS_DIR", ""))
+is_test <- identical(Sys.getenv("STEAM_TEST_MODE", ""), "1")
+env_ad <- Sys.getenv("STEAM_ANALYSIS_DIR", "")
+src_mode <- if (is_test) "test" else if (nzchar(env_ad)) "candidate" else "published"
+an <- load_published_analysis(
+  root = root,
+  analysis_dir = if (nzchar(env_ad)) env_ad else NULL,
+  source_mode = src_mode,
+  verify_snapshot_chain = TRUE,
+  require_notebooks = !is_test
+)
 kr <- an$key_results
-is_test <- isTRUE(an$manifest$is_test_mode) || identical(Sys.getenv("STEAM_TEST_MODE", ""), "1")
+is_test <- is_test || isTRUE(an$manifest$is_test_mode)
 
-snap_dir <- an$manifest$snapshot_dir %||% file.path(root, "data", "snapshots", kr$snapshot_id)
+snap_dir <- resolve_snapshot_for_bundle(an$manifest, root = root) %||% file.path(root, "data", "snapshots", kr$snapshot_id)
 ctx <- load_research_context(
   root = root,
   snapshot_dir = snap_dir,
@@ -176,19 +185,23 @@ knitr::kable(an$diagnostics_summary, digits = 4, caption = "Зведення д�
 knitr::kable(an$diagnostics_gvif, digits = 3, caption = "Перевірка мультиколінеарності (GVIF) моделі M3")
 ```
 
-```{r fig-diag-plots, fig.cap="Діагностичні графіки M3: залишки проти підігнаних значень і Q-Q графік"}
-rd <- an$diagnostics_residuals
-if (nrow(rd) >= 10) {
-  if (nrow(rd) > 4000) rd <- rd[with_local_seed(1L, sample.int(nrow(rd), 4000)), ]
-  p1 <- ggplot(rd, aes(x = fitted, y = resid)) +
+```{r fig-diag-plots, fig.cap="Діагностичні графіки M3: залишки проти підігнаних значень і повний Q-Q графік"}
+rd_full <- an$diagnostics_residuals
+if (nrow(rd_full) >= 10) {
+  rd_scat <- if (nrow(rd_full) > 4000L) rd_full[with_local_seed(1L, sample.int(nrow(rd_full), 4000L)), ] else rd_full
+  p1 <- ggplot(rd_scat, aes(x = fitted, y = resid)) +
     geom_point(alpha = 0.25, color = STEAM_PALETTE$neutral, size = 1) +
     geom_hline(yintercept = 0, linetype = "dashed", color = STEAM_PALETTE$coral) +
     geom_smooth(method = "loess", formula = y ~ x, se = FALSE, color = STEAM_PALETTE$cyan) +
-    labs(title = "Залишки vs підігнані", x = "Підігнане Y", y = "Залишок") + theme_steam_eda()
-  p2 <- ggplot(rd, aes(sample = std_resid)) +
+    labs(title = "Залишки vs підігнані",
+         subtitle = sprintf("Показано %d із N = %d", nrow(rd_scat), nrow(rd_full)),
+         x = "Підігнане Y", y = "Залишок") + theme_steam_eda()
+  p2 <- ggplot(rd_full, aes(sample = std_resid)) +
     stat_qq(alpha = 0.3, color = STEAM_PALETTE$blue, size = 1) +
     stat_qq_line(color = STEAM_PALETTE$coral, linewidth = 0.8) +
-    labs(title = "Q-Q стандартизованих залишків", x = "N(0,1)", y = "Емпіричні") + theme_steam_eda()
+    labs(title = "Q-Q стандартизованих залишків",
+         subtitle = sprintf("Повна вибірка N = %d", nrow(rd_full)),
+         x = "N(0,1)", y = "Емпіричні") + theme_steam_eda()
   patchwork::wrap_plots(p1, p2, ncol = 2L)
 }
 ```
