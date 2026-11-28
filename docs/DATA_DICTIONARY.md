@@ -6,12 +6,14 @@
 | Змінна | Тип | Джерело | Опис і правила (`NA ≠ 0`, `NA ≠ FALSE`) |
 |---|---|---|---|
 | `appid` | integer | `catalog` / `appdetails` | Унікальний ідентифікатор застосунку Steam |
+| `steam_appid` | integer | `appdetails.steam_appid` | AppID з відповіді `appdetails` (перевіряється збіг із запитаним `appid`) |
+| `boolean_types_valid` | logical | `steam_details.R` | `TRUE`, якщо `is_free`, `coming_soon` та платформи мають валідний boolean тип |
 | `name` | character | `appdetails.name` | Назва гри |
 | `type` | character | `appdetails.type` | Тип (`"game"`, `"dlc"`, `"demo"`, тощо) |
 | `details_status` | character | `details.jsonl` | Статус збору `appdetails` (`ok`, `no_data`, `not_found`, `forbidden`, `schema_error`, ...) |
 | `reviews_status` | character | `reviews.jsonl` | Статус збору `GetAppReviews` |
-| `players_status` | character | `players.jsonl` | Статус збору `GetNumberOfCurrentPlayers` |
-| `exclusion_reason` | character | `cleaning.R` | Причина виключення з бази аналізу (`NA` = включено; `no_details`, `not_game`, `coming_soon`, `no_review_data`) |
+| `players_status` | character | `players.jsonl` | Статус збору `GetNumberOfCurrentPlayers` (додаткове джерело) |
+| `exclusion_reason` | character | `cleaning.R` | Причина виключення з бази аналізу (`NA` = включено; `no_details`, `not_game`, `coming_soon`, `unknown_release_status`, `no_review_data`) |
 | `in_analysis_base` | logical | `cleaning.R` | `TRUE`, якщо `is.na(exclusion_reason)` |
 | `is_free` | logical | `appdetails.is_free` | Ознака безкоштовної гри (`NA`, якщо відсутня) |
 | `price_status` | character | `cleaning.R` | `free`, `paid`, `paid_no_price`, `paid_currency_mismatch`, `unknown` |
@@ -29,7 +31,8 @@
 | `n_developers` | numeric | `length(developers)` | Кількість розробників (`NA`, якщо список відсутній) |
 | `n_publishers` | numeric | `length(publishers)` | Кількість видавців (`NA`, якщо список відсутній) |
 | `platform_windows`, `platform_mac`, `platform_linux` | logical | `appdetails.platforms` | Підтримка платформ (`NA`, якщо ключ відсутній) |
-| `n_platforms` | integer | `cleaning.R` | Кількість підтримуваних ОС (1–3; `NA`, якщо `platforms` відсутній) |
+| `n_platforms` | integer | `cleaning.R` | Повна кількість підтримуваних ОС (0–3; `NA`, якщо хоча б одна з `windows`/`mac`/`linux` невідома) |
+| `n_platforms_confirmed` | integer | `cleaning.R` | Мінімальна підтверджена кількість платформ (`TRUE` серед відомих) |
 | `has_single`, `has_multi` | logical | `appdetails.categories` | Наявність категорій одиночної / мережевої гри (`NA`, якщо `categories` відсутні) |
 | `mode_group` | character | `classify_modes()` | `single`, `multi`, `both` або `NA` |
 | `genres` | character | `appdetails.genres` | Перелік жанрів через `;` (`NA`, якщо жанри не надано) |
