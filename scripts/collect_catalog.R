@@ -8,6 +8,10 @@ collection <- cli_get(opts, "collection", "main")
 paths <- collection_paths(root, collection)
 log_init(file = file.path(root, "logs", paste0("collect_", collection, "_", format(Sys.Date(), "%Y%m%d"), ".log")),
          secrets = Sys.getenv("STEAM_API_KEY", ""))
+ensure_dir(paths$dir)
+lock_h <- acquire_collection_lock(file.path(paths$dir, "collection.lock"), stage = "catalog", collection_id = collection)
+on.exit(release_collection_lock(lock_h), add = TRUE)
+
 if (file.exists(paths$catalog)) {
   cat("Каталог уже зафіксовано:", paths$catalog, "\nНічого не змінюю. Щоб почати інший збір, вкажіть інший --collection=.\n")
   quit(status = 0)
@@ -16,7 +20,6 @@ ctx <- new_http_context(cfg, state_path = paths$http_state)
 cat_res <- fetch_catalog(ctx)
 save_http_state(ctx)
 if (!cat_res$complete) stop("Каталог неповний (досягнуто ліміт сторінок). Збір не починаємо.", call. = FALSE)
-ensure_dir(paths$dir)
 utils::write.csv(cat_res$apps, paths$catalog, row.names = FALSE, fileEncoding = "UTF-8")
 order <- make_sample_order(cat_res$apps, cfg$seed)
 utils::write.csv(order, paths$order, row.names = FALSE)
