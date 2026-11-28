@@ -303,7 +303,9 @@ server <- function(input, output, session) {
       bslib::value_box("Медіана ціни (платні)", if (is.finite(med_p)) fmt_usd(med_p) else "—", theme = "info"),
       bslib::value_box("Медіана відгуків", if (is.finite(med_r)) fmt_int(med_r) else "—", theme = "secondary"),
       bslib::value_box("Фактичний час даних (UTC)",
-                       tags$span(style = "font-size: 1.05rem; white-space: nowrap;", sub("T", " ", ref_txt)),
+                       tags$div(style = "font-size: 0.95rem; line-height: 1.25;",
+                                tags$div(substr(ref_txt, 1, 10)),
+                                tags$small(class = "opacity-75", substr(ref_txt, 12, nchar(ref_txt)))),
                        theme = "dark")
     )
   })
@@ -404,7 +406,7 @@ server <- function(input, output, session) {
         "Оберіть snapshot для зіставлення з науковими результатами."
       }))
     }
-    dashboard_load_matched_research(root, row$snapshot_id)
+    dashboard_load_matched_research(root, row$snapshot_id, app_mode = input$app_mode)
   })
 
   output$research_banner <- renderUI({
