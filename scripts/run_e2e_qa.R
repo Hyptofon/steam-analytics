@@ -88,6 +88,10 @@ if (!skip_quarto) {
   stopifnot(identical(st_rd, 0L))
   rep_html <- file.path(rep_out, "Test_Report.html")
   stopifnot(file.exists(rep_html), !file.exists("reports/Report.html"))
+  vb_rep <- verify_analysis_bundle(adir, root = root, expected_mode = "test",
+                                   require_notebooks = TRUE, require_report = TRUE, verify_snapshot_chain = TRUE)
+  stopifnot(isTRUE(vb_rep$ok), identical(vb_rep$manifest$lifecycle_state, "REPORT_COMPLETED"),
+            file.exists(file.path(adir, vb_rep$manifest$report_file)))
 }
 
 cat("E2E_QA_REPRO_OK\n")
