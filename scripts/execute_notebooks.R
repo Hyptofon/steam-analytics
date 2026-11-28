@@ -23,9 +23,10 @@ ctx <- load_research_context(
 
 find_python <- function() {
   py <- Sys.which("python")
-  if (nzchar(py)) return(unname(py))
+  if (nzchar(py) && !grepl("WindowsApps", py, ignore.case = TRUE)) return(unname(py))
   cands <- c(
     file.path(Sys.getenv("LOCALAPPDATA", ""), "Programs", "Python", "Python314", "python.exe"),
+    file.path(Sys.getenv("LOCALAPPDATA", ""), "Programs", "Python", "Python313", "python.exe"),
     file.path(Sys.getenv("LOCALAPPDATA", ""), "Programs", "Python", "Python312", "python.exe"),
     file.path(Sys.getenv("LOCALAPPDATA", ""), "Programs", "Python", "Python311", "python.exe")
   )
@@ -36,15 +37,17 @@ find_python <- function() {
 py <- find_python()
 if (!nzchar(py)) stop("Не знайдено Python для виклику Jupyter nbclient (IRkernel).", call. = FALSE)
 
-# Перевіряємо наявність nbformat, nbclient та зареєстрованого IRkernel
-chk_cmd <- paste(
-  "import nbformat, nbclient, jupyter_client;",
-  "km = jupyter_client.kernelspec.KernelSpecManager();",
-  "specs = km.find_kernel_specs();",
-  "assert 'ir' in specs, 'IRkernel (ir) not found';",
+# Перевіряємо наявність nbformat, nbclient та зареєстрованого IRkernel через тимчасовий скрипт (без проблем екранування Windows)
+chk_py <- tempfile(fileext = ".py")
+writeLines(c(
+  "import nbformat, nbclient, jupyter_client",
+  "km = jupyter_client.kernelspec.KernelSpecManager()",
+  "specs = km.find_kernel_specs()",
+  "assert 'ir' in specs, 'IRkernel (ir) not found'",
   "print('OK:', nbclient.__version__, specs['ir'])"
-)
-chk_res <- suppressWarnings(system2(py, c("-c", shQuote(chk_cmd)), stdout = TRUE, stderr = TRUE))
+), chk_py, useBytes = TRUE)
+chk_res <- suppressWarnings(system2(py, shQuote(chk_py), stdout = TRUE, stderr = TRUE))
+unlink(chk_py)
 if (!identical(attr(chk_res, "status") %||% 0L, 0L)) {
   stop("Jupyter або IRkernel недоступні: ", paste(chk_res, collapse = " "), call. = FALSE)
 }
@@ -78,20 +81,22 @@ if (!is.null(analysis_dir) && nzchar(analysis_dir)) {
   Sys.setenv(STEAM_ANALYSIS_DIR = normalizePath(analysis_dir, winslash = "/", mustWork = FALSE))
 }
 
-py_runner <- paste(
-  "import sys, nbformat;",
-  "from nbclient import NotebookClient;",
-  "p, wd = sys.argv[1], sys.argv[2];",
-  "nb = nbformat.read(p, as_version=4);",
-  "client = NotebookClient(nb, timeout=600, kernel_name='ir', resources={'metadata': {'path': wd}});",
-  "client.execute();",
-  "nbformat.write(nb, p);",
+run_py <- tempfile(fileext = ".py")
+on.exit(unlink(run_py), add = TRUE)
+writeLines(c(
+  "import sys, nbformat",
+  "from nbclient import NotebookClient",
+  "p, wd = sys.argv[1], sys.argv[2]",
+  "nb = nbformat.read(p, as_version=4)",
+  "client = NotebookClient(nb, timeout=600, kernel_name='ir', resources={'metadata': {'path': wd}})",
+  "client.execute()",
+  "nbformat.write(nb, p)",
   "print('EXECUTED:', p)"
-)
+), run_py, useBytes = TRUE)
 
 for (nb_path in target_nbs) {
   cat("Виконання Notebook:", basename(nb_path), "...\n")
-  st <- system2(py, c("-c", shQuote(py_runner), shQuote(nb_path), shQuote(src_nb_dir)))
+  st <- system2(py, c(shQuote(run_py), shQuote(nb_path), shQuote(src_nb_dir)))
   if (!identical(st, 0L)) {
     stop("Помилка виконання Notebook ", basename(nb_path), " (код виходу ", st, ").", call. = FALSE)
   }
