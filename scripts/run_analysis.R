@@ -14,6 +14,7 @@ root <- project_root()
 test_mode <- isTRUE(opts[["test-mode"]])
 snap_dir <- cli_get(opts, "snapshot", NULL)
 out_override <- cli_get(opts, "out-dir", NULL)
+run_info_file <- cli_get(opts, "run-info-file", NULL)
 
 started_utc <- utc_iso()
 ctx <- load_research_context(
@@ -45,7 +46,12 @@ out_tbl <- file.path(staging_dir, "tables")
 out_meta <- file.path(staging_dir, "metadata")
 ensure_dir(out_tbl); ensure_dir(out_meta)
 
-stage_statuses <- list()
+stage_statuses <- list(
+  snapshot_verified = "PASSED",
+  stats = "PENDING",
+  notebooks = "PENDING",
+  report = "PENDING"
+)
 
 # 1. Реплікація Table 4 (Варіант A з безкоштовними; Варіант B лише платні)
 rep_a <- compute_replication_table4(games, "A_all")
@@ -53,7 +59,7 @@ rep_b <- compute_replication_table4(games, "B_paid")
 rep_sum_a <- summarize_replication_verdict(rep_a)
 rep_sum_b <- summarize_replication_verdict(rep_b)
 readr::write_csv(rbind(rep_a, rep_b), file.path(out_tbl, "replication_table4.csv"), na = "")
-stage_statuses$replication <- rep_sum_a$overall_verdict
+stage_statuses$replication <- if (nrow(rep_a) == 6L && all(!is.na(rep_a$n))) "PASSED" else "PARTIAL_FAILED"
 
 # 2. Регресійні моделі M1–M3, M3F, H3, таблиця втрат, контрасти і діагностика
 core <- fit_core_models(games)
@@ -65,8 +71,9 @@ readr::write_csv(core$h3_contrast, file.path(out_tbl, "heterogeneity_h3.csv"), n
 readr::write_csv(diag$summary, file.path(out_tbl, "diagnostics_summary.csv"), na = "")
 readr::write_csv(diag$gvif, file.path(out_tbl, "diagnostics_gvif.csv"), na = "")
 readr::write_csv(diag$residuals, file.path(out_tbl, "diagnostics_residuals.csv"), na = "")
-stage_statuses$regression <- "SUCCESS"
-stage_statuses$diagnostics <- diag$status
+core_main_ok <- all(core$table$model_status[core$table$model %in% c("M1", "M2", "M3")] == "SUCCESS")
+stage_statuses$regression <- if (core_main_ok && !any(core$table$model_status == "FAILED")) "PASSED" else if (core_main_ok) "PARTIAL_FAILED" else "FAILED"
+stage_statuses$diagnostics <- if (identical(diag$status, "SUCCESS")) "PASSED" else if (identical(diag$status, "FAILED")) "FAILED" else "PARTIAL_FAILED"
 
 # 3. Перевірки стійкості R1–R10 і плацебо-діагностика (1 000 ітерацій)
 rob <- run_robustness_suite(games, core)
@@ -74,8 +81,10 @@ placebo <- run_placebo_permutation(core$df, seed = cfg$seed, n_iter = 1000L)
 readr::write_csv(rob, file.path(out_tbl, "robustness_checks.csv"), na = "")
 readr::write_csv(data.frame(iter = seq_along(placebo$perm_betas), beta = placebo$perm_betas),
                  file.path(out_tbl, "placebo_permutations.csv"), na = "")
-stage_statuses$robustness <- sprintf("%d/%d SUCCESS", sum(rob$exec_status == "SUCCESS"), nrow(rob))
-stage_statuses$placebo <- placebo$status
+mand_ok <- all(rob$exec_status[rob$h2_mandatory %in% TRUE] == "SUCCESS")
+stage_statuses$robustness <- if (mand_ok) "PASSED" else "PARTIAL_FAILED"
+stage_statuses$placebo <- if (identical(placebo$status, "SUCCESS")) "PASSED" else "FAILED"
+stage_statuses$stats <- if (identical(stage_statuses$regression, "FAILED") || identical(stage_statuses$diagnostics, "FAILED")) "FAILED" else "PASSED"
 
 # 4. Вердикти гіпотез та таблиця «Оригінал vs ми»
 verdicts <- build_hypothesis_verdicts(rep_a, rep_sum_a, core, rob, placebo)
@@ -154,9 +163,12 @@ pkgs <- c("stats", "sandwich", "lmtest", "car", "MASS", "dplyr", "readr")
 pkg_vers <- stats::setNames(lapply(pkgs, function(p) as.character(utils::packageVersion(p))), pkgs)
 manifest_meta <- list(
   analysis_run_id = run_id,
+  mode = if (test_mode) "test" else "research",
   is_test_mode = test_mode,
+  lifecycle_state = "STATS_COMPLETED",
   snapshot_id = ctx$snapshot_id,
   snapshot_dir = ctx$snapshot_dir,
+  snapshot_rel_dir = ctx$snapshot_rel_dir,
   snapshot_manifest_sha256 = ctx$snapshot_manifest_sha256,
   schema_version = cfg$schema_version,
   protocol_version = ctx$protocol$version %||% NA_character_,
@@ -168,7 +180,13 @@ manifest_meta <- list(
   seed = cfg$seed,
   started_utc = started_utc,
   finished_utc = utc_iso(),
-  stage_statuses = stage_statuses
+  stage_status = stage_statuses,
+  scientific_verdicts = list(
+    replication_A = rep_sum_a$overall_verdict,
+    replication_B = rep_sum_b$overall_verdict,
+    h2 = verdicts$verdict[verdicts$hypothesis == "H2"][1],
+    h3 = verdicts$verdict[verdicts$hypothesis == "H3"][1]
+  )
 )
 
 published_dir <- publish_analysis_staging(
@@ -177,8 +195,17 @@ published_dir <- publish_analysis_staging(
   metadata = manifest_meta,
   required_rel_paths = required_rel,
   root = root,
-  publish_pointer = !test_mode,
+  publish_pointer = FALSE,
   test_mode = test_mode
 )
-cat(sprintf("Аналіз завершено [%s]. Результати ізольовано в: %s\n",
+if (!is.null(run_info_file) && nzchar(run_info_file)) {
+  atomic_write_text(to_json(list(
+    analysis_dir = published_dir,
+    analysis_run_id = run_id,
+    snapshot_id = ctx$snapshot_id,
+    mode = manifest_meta$mode,
+    lifecycle_state = manifest_meta$lifecycle_state
+  ), pretty = TRUE), run_info_file, keep_backup = FALSE)
+}
+cat(sprintf("Статистичний аналіз завершено [%s, lifecycle=STATS_COMPLETED]. Candidate run: %s\n",
             if (test_mode) "TEST MODE" else "RESEARCH MODE", published_dir))
