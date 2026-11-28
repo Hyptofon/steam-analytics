@@ -46,7 +46,7 @@ make_robust_row <- function(reg_row, n = NA_integer_, exec_status = "NOT_RUN",
     switch(exec_status,
            FAILED = "ПОМИЛКА ВИКОНАННЯ",
            INSUFFICIENT_DATA = "НЕДОСТАТНЬО ДАНИХ",
-           NOT_APPLICABLE = "НЕ ЗАСТОСОВУЄТЬСЯ",
+           NOT_APPLICABLE = "НЕ ВИКОНАНО",
            NOT_RUN = "НЕ ВИКОНАНО",
            exec_status)
   } else if (!all(is.finite(c(estimate, std_error, ci_low, ci_high)))) {
