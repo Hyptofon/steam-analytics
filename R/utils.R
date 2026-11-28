@@ -67,9 +67,10 @@ is_safe_rel_path <- function(rel) {
 is_pid_running <- function(pid) {
   pid <- suppressWarnings(as.integer(pid))
   if (is.na(pid) || pid <= 0L) return(FALSE)
+  if (identical(pid, as.integer(Sys.getpid()))) return(TRUE)
   if (.Platform$OS.type == "windows") {
     out <- suppressWarnings(tryCatch(
-      system2("tasklist", c("/FI", sprintf("PID eq %d", pid), "/NH"), stdout = TRUE, stderr = FALSE),
+      system2("tasklist", c("/FI", shQuote(sprintf("PID eq %d", pid)), "/NH"), stdout = TRUE, stderr = FALSE),
       error = function(e) character()
     ))
     any(grepl(sprintf("\\b%d\\b", pid), out))
