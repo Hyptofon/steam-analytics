@@ -239,6 +239,33 @@ interpret_price_contrast <- function(fit, vcov_mat, a, b, data = NULL, term = "P
   )
 }
 
+age_term_for <- function(df) {
+  n_u_age <- length(unique(df$age_years))
+  if (n_u_age >= 5L) "splines::ns(age_years, df = 3)" else if (n_u_age > 1L) "age_years" else NULL
+}
+
+build_m1_formula <- function() {
+  stats::as.formula("Y ~ P")
+}
+
+build_m2_formula <- function(df) {
+  m2_terms <- c("P", age_term_for(df),
+                if (length(unique(df$indie)) > 1L) "indie",
+                if (length(unique(df$mode_group)) > 1L) "mode_group")
+  stats::reformulate(m2_terms, response = "Y")
+}
+
+build_m3_formula <- function(df, include_free = FALSE) {
+  stats::reformulate(build_m3_terms(df, include_free = include_free), response = "Y")
+}
+
+build_h3_formula <- function(df) {
+  has_both_indie <- length(unique(df$indie)) >= 2L
+  h3_terms <- c(if (has_both_indie) "P * indie" else "P", age_term_for(df),
+                if (length(unique(df$mode_group)) > 1L) "mode_group")
+  stats::reformulate(h3_terms, response = "Y")
+}
+
 fit_core_models <- function(games) {
   loss_tbl <- build_regression_loss_table(games)
   df <- prepare_regression_sample(games, include_free = FALSE)
@@ -251,15 +278,10 @@ fit_core_models <- function(games) {
     stop("Цільова змінна Y є константою у вибірці регресії: оцінити модель неможливо.", call. = FALSE)
   }
 
-  n_u_age <- length(unique(df$age_years))
-  age_term <- if (n_u_age >= 5L) "splines::ns(age_years, df = 3)" else if (n_u_age > 1L) "age_years" else NULL
-
-  f_m1 <- stats::as.formula("Y ~ P")
-  m2_terms <- c("P", age_term, if (length(unique(df$indie)) > 1L) "indie",
-                if (length(unique(df$mode_group)) > 1L) "mode_group")
-  f_m2 <- stats::reformulate(m2_terms, response = "Y")
-  f_m3 <- stats::reformulate(build_m3_terms(df, include_free = FALSE), response = "Y")
-  f_m3f <- stats::reformulate(build_m3_terms(df_all, include_free = TRUE), response = "Y")
+  f_m1 <- build_m1_formula()
+  f_m2 <- build_m2_formula(df)
+  f_m3 <- build_m3_formula(df, include_free = FALSE)
+  f_m3f <- build_m3_formula(df_all, include_free = TRUE)
 
   m1 <- stats::lm(f_m1, data = df)
   m2 <- stats::lm(f_m2, data = df)
@@ -272,9 +294,7 @@ fit_core_models <- function(games) {
 
   # H3: M2 + indie * P (тільки якщо є обидві групи Indie / Non-Indie)
   has_both_indie <- length(unique(df$indie)) >= 2L
-  h3_terms <- c(if (has_both_indie) "P * indie" else "P", age_term,
-                if (length(unique(df$mode_group)) > 1L) "mode_group")
-  f_h3 <- stats::reformulate(h3_terms, response = "Y")
+  f_h3 <- build_h3_formula(df)
   h3 <- stats::lm(f_h3, data = df)
 
   v_m1 <- safe_vcov_hc3(m1)
