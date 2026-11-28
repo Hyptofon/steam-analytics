@@ -1,0 +1,99 @@
+# Канонічний виконавець Jupyter Notebook (00–05) через чисте R-ядро (IRkernel + nbclient).
+# Використовує наявні .ipynb у notebooks/ як вихідні матеріали (без генерації з Python-рядків).
+# При будь-якій помилці виконання або відсутності Jupyter/IRkernel завершується ненульовим кодом виходу.
+#
+# Запуск:
+#   Rscript scripts/execute_notebooks.R [--snapshot=data/snapshots/<id>] [--test-mode] [--out-dir=<path>]
+
+source(file.path("R", "load_all.R"))
+opts <- parse_cli()
+root <- project_root()
+test_mode <- isTRUE(opts[["test-mode"]])
+snap_dir <- cli_get(opts, "snapshot", NULL)
+out_dir <- cli_get(opts, "out-dir", NULL)
+analysis_dir <- cli_get(opts, "analysis-dir", NULL)
+
+ctx <- load_research_context(
+  root = root,
+  snapshot_dir = snap_dir,
+  mode = if (test_mode) "test" else "research",
+  require_protocol = !test_mode,
+  verify = TRUE
+)
+
+find_python <- function() {
+  py <- Sys.which("python")
+  if (nzchar(py)) return(unname(py))
+  cands <- c(
+    file.path(Sys.getenv("LOCALAPPDATA", ""), "Programs", "Python", "Python314", "python.exe"),
+    file.path(Sys.getenv("LOCALAPPDATA", ""), "Programs", "Python", "Python312", "python.exe"),
+    file.path(Sys.getenv("LOCALAPPDATA", ""), "Programs", "Python", "Python311", "python.exe")
+  )
+  hit <- cands[file.exists(cands)]
+  if (length(hit)) hit[1] else ""
+}
+
+py <- find_python()
+if (!nzchar(py)) stop("Не знайдено Python для виклику Jupyter nbclient (IRkernel).", call. = FALSE)
+
+# Перевіряємо наявність nbformat, nbclient та зареєстрованого IRkernel
+chk_cmd <- paste(
+  "import nbformat, nbclient, jupyter_client;",
+  "km = jupyter_client.kernelspec.KernelSpecManager();",
+  "specs = km.find_kernel_specs();",
+  "assert 'ir' in specs, 'IRkernel (ir) not found';",
+  "print('OK:', nbclient.__version__, specs['ir'])"
+)
+chk_res <- suppressWarnings(system2(py, c("-c", shQuote(chk_cmd)), stdout = TRUE, stderr = TRUE))
+if (!identical(attr(chk_res, "status") %||% 0L, 0L)) {
+  stop("Jupyter або IRkernel недоступні: ", paste(chk_res, collapse = " "), call. = FALSE)
+}
+
+src_nb_dir <- file.path(root, "notebooks")
+nbs <- sort(list.files(src_nb_dir, pattern = "^[0-9]{2}_.*\\.ipynb$", full.names = TRUE))
+if (length(nbs) == 0L) stop("У notebooks/ не знайдено канонічних .ipynb файлів.", call. = FALSE)
+
+# У test-mode або при заданому --out-dir виконуємо копії в ізольовану папку, не чіпаючи вихідні notebooks/
+work_nb_dir <- if (!is.null(out_dir) && nzchar(out_dir)) {
+  ensure_dir(out_dir)
+  for (f in nbs) file.copy(f, file.path(out_dir, basename(f)), overwrite = TRUE)
+  normalizePath(out_dir, winslash = "/", mustWork = TRUE)
+} else if (test_mode) {
+  td <- file.path(ctx$output_root, "notebooks")
+  ensure_dir(td)
+  for (f in nbs) file.copy(f, file.path(td, basename(f)), overwrite = TRUE)
+  normalizePath(td, winslash = "/", mustWork = TRUE)
+} else {
+  normalizePath(src_nb_dir, winslash = "/", mustWork = TRUE)
+}
+
+target_nbs <- sort(list.files(work_nb_dir, pattern = "^[0-9]{2}_.*\\.ipynb$", full.names = TRUE))
+
+Sys.setenv(
+  STEAM_SNAPSHOT_DIR = ctx$snapshot_dir,
+  STEAM_NB_MODE = if (test_mode) "test" else "research",
+  STEAM_TEST_MODE = if (test_mode) "1" else "0"
+)
+if (!is.null(analysis_dir) && nzchar(analysis_dir)) {
+  Sys.setenv(STEAM_ANALYSIS_DIR = normalizePath(analysis_dir, winslash = "/", mustWork = FALSE))
+}
+
+py_runner <- paste(
+  "import sys, nbformat;",
+  "from nbclient import NotebookClient;",
+  "p, wd = sys.argv[1], sys.argv[2];",
+  "nb = nbformat.read(p, as_version=4);",
+  "client = NotebookClient(nb, timeout=600, kernel_name='ir', resources={'metadata': {'path': wd}});",
+  "client.execute();",
+  "nbformat.write(nb, p);",
+  "print('EXECUTED:', p)"
+)
+
+for (nb_path in target_nbs) {
+  cat("Виконання Notebook:", basename(nb_path), "...\n")
+  st <- system2(py, c("-c", shQuote(py_runner), shQuote(nb_path), shQuote(src_nb_dir)))
+  if (!identical(st, 0L)) {
+    stop("Помилка виконання Notebook ", basename(nb_path), " (код виходу ", st, ").", call. = FALSE)
+  }
+}
+cat("Усі", length(target_nbs), "Notebook успішно виконано в чистому ядрі R ->", work_nb_dir, "\n")
