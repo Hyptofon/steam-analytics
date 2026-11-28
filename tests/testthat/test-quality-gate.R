@@ -212,23 +212,47 @@ test_that("блокування технічного snapshot, ізоляція 
   ctx_test <- load_research_context(root = project_root(), snapshot_dir = s_tech$dir, mode = "test")
   expect_true(ctx_test$is_test_mode)
 
-  # Тест staging + ізоляція + перевірка невідповідності snapshot_id
+  # Тест staging + ізоляція + перевірка повного контракту bundle та невідповідності snapshot_id
   st_dir <- file.path(cyr_root, "st")
   fin_dir <- file.path(cyr_root, "fin")
   ensure_dir(file.path(st_dir, "tables")); ensure_dir(file.path(st_dir, "metadata"))
   expect_error(publish_analysis_staging(st_dir, fin_dir, list(snapshot_id = "A", analysis_run_id = "1"),
                                         required_rel_paths = "tables/missing.csv", root = cyr_root, test_mode = TRUE),
                "бракує обов'язкових")
-  writeLines("a,b\n1,2", file.path(st_dir, "tables", "x.csv"))
-  publish_analysis_staging(st_dir, fin_dir, list(snapshot_id = "SNAP_A", analysis_run_id = "R1"),
-                           required_rel_paths = "tables/x.csv", root = cyr_root, test_mode = TRUE)
+  for (rel in ANALYSIS_REQUIRED_TABLES) {
+    p_rel <- file.path(st_dir, rel)
+    ensure_dir(dirname(p_rel))
+    if (grepl("\\.json$", rel)) {
+      writeLines(to_json(list(analysis_run_id = "R1", snapshot_id = s_tech$manifest$snapshot_id), pretty = TRUE), p_rel)
+    } else {
+      writeLines("a,b\n1,2", p_rel)
+    }
+  }
+  meta_b <- list(
+    analysis_run_id = "R1",
+    mode = "test",
+    is_test_mode = TRUE,
+    snapshot_id = s_tech$manifest$snapshot_id,
+    snapshot_dir = s_tech$dir,
+    snapshot_manifest_sha256 = sha256_file(file.path(s_tech$dir, "manifest.json")),
+    schema_version = cfg$schema_version,
+    protocol_version = "1.0.1",
+    protocol_sha256 = "test_sha",
+    code_commit = "test_commit",
+    lifecycle_state = "STATS_COMPLETED",
+    stage_status = list(snapshot_verified = "PASSED", stats = "PASSED", notebooks = "PENDING", report = "PENDING")
+  )
+  publish_analysis_staging(st_dir, fin_dir, meta_b,
+                           required_rel_paths = ANALYSIS_REQUIRED_TABLES, root = cyr_root, test_mode = TRUE)
   expect_false(file.exists(file.path(cyr_root, "outputs", "published_research.json")))
-  expect_true(verify_analysis_bundle(fin_dir, expected_snapshot_id = "SNAP_A")$ok)
-  expect_false(verify_analysis_bundle(fin_dir, expected_snapshot_id = "SNAP_B")$ok)
+  expect_true(verify_analysis_bundle(fin_dir, root = cyr_root, expected_snapshot_id = s_tech$manifest$snapshot_id,
+                                     expected_mode = "test", verify_snapshot_chain = TRUE)$ok)
+  expect_false(verify_analysis_bundle(fin_dir, root = cyr_root, expected_snapshot_id = "SNAP_OTHER",
+                                      expected_mode = "test", verify_snapshot_chain = TRUE)$ok)
 
   # Пошкодження опублікованого файлу
-  writeLines("tampered", file.path(fin_dir, "tables", "x.csv"))
-  expect_false(verify_analysis_bundle(fin_dir, expected_snapshot_id = "SNAP_A")$ok)
+  writeLines("tampered", file.path(fin_dir, "tables", "regression_models.csv"))
+  expect_false(verify_analysis_bundle(fin_dir, root = cyr_root, expected_snapshot_id = s_tech$manifest$snapshot_id)$ok)
 })
 
 # --- 4. Збір даних: блокування процесів, rolling 24h, пошкоджений http_state, retry_exhausted -----
