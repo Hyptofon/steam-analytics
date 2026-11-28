@@ -3,7 +3,7 @@
 # При будь-якій помилці виконання або відсутності Jupyter/IRkernel завершується ненульовим кодом виходу.
 #
 # Запуск:
-#   Rscript scripts/execute_notebooks.R [--snapshot=data/snapshots/<id>] [--test-mode] [--out-dir=<path>]
+#   Rscript scripts/execute_notebooks.R [--snapshot=data/snapshots/<id>] [--analysis-dir=<path>] [--test-mode] [--out-dir=<path>]
 
 source(file.path("R", "load_all.R"))
 opts <- parse_cli()
@@ -20,6 +20,21 @@ ctx <- load_research_context(
   require_protocol = !test_mode,
   verify = TRUE
 )
+
+if (!is.null(analysis_dir) && nzchar(analysis_dir)) {
+  analysis_dir <- normalizePath(analysis_dir, winslash = "/", mustWork = TRUE)
+  vb <- verify_analysis_bundle(
+    analysis_dir = analysis_dir,
+    root = root,
+    expected_snapshot_id = ctx$snapshot_id,
+    expected_mode = if (test_mode) "test" else "research",
+    require_notebooks = FALSE,
+    verify_snapshot_chain = TRUE
+  )
+  if (!isTRUE(vb$ok)) stop("Candidate analysis bundle не пройшов перевірку перед виконанням Notebook: ", vb$reason, call. = FALSE)
+} else if (!test_mode) {
+  stop("У Research Mode для execute_notebooks.R необхідно явно передати --analysis-dir=<candidate_run_dir>.", call. = FALSE)
+}
 
 find_python <- function() {
   cands <- c(
@@ -60,19 +75,19 @@ src_nb_dir <- file.path(root, "notebooks")
 nbs <- sort(list.files(src_nb_dir, pattern = "^[0-9]{2}_.*\\.ipynb$", full.names = TRUE))
 if (length(nbs) == 0L) stop("У notebooks/ не знайдено канонічних .ipynb файлів.", call. = FALSE)
 
-# У test-mode або при заданому --out-dir виконуємо копії в ізольовану папку, не чіпаючи вихідні notebooks/
+# Ізольоване виконання: ЗАВЖДИ виконуємо копії Notebook поза вихідними notebooks/, не змінюючи канонічні файли у Git (Етап I).
 work_nb_dir <- if (!is.null(out_dir) && nzchar(out_dir)) {
-  ensure_dir(out_dir)
-  for (f in nbs) file.copy(f, file.path(out_dir, basename(f)), overwrite = TRUE)
-  normalizePath(out_dir, winslash = "/", mustWork = TRUE)
+  out_dir
+} else if (!is.null(analysis_dir) && nzchar(analysis_dir)) {
+  file.path(analysis_dir, "executed_notebooks")
 } else if (test_mode) {
-  td <- file.path(ctx$output_root, "notebooks")
-  ensure_dir(td)
-  for (f in nbs) file.copy(f, file.path(td, basename(f)), overwrite = TRUE)
-  normalizePath(td, winslash = "/", mustWork = TRUE)
+  file.path(ctx$output_root, "notebooks")
 } else {
-  normalizePath(src_nb_dir, winslash = "/", mustWork = TRUE)
+  file.path(tempdir(), paste0("steam_nb_work_", Sys.getpid()))
 }
+ensure_dir(work_nb_dir)
+for (f in nbs) file.copy(f, file.path(work_nb_dir, basename(f)), overwrite = TRUE)
+work_nb_dir <- normalizePath(work_nb_dir, winslash = "/", mustWork = TRUE)
 
 target_nbs <- sort(list.files(work_nb_dir, pattern = "^[0-9]{2}_.*\\.ipynb$", full.names = TRUE))
 
@@ -82,7 +97,9 @@ Sys.setenv(
   STEAM_TEST_MODE = if (test_mode) "1" else "0"
 )
 if (!is.null(analysis_dir) && nzchar(analysis_dir)) {
-  Sys.setenv(STEAM_ANALYSIS_DIR = normalizePath(analysis_dir, winslash = "/", mustWork = FALSE))
+  Sys.setenv(STEAM_ANALYSIS_DIR = analysis_dir)
+} else {
+  Sys.unsetenv("STEAM_ANALYSIS_DIR")
 }
 
 run_py <- tempfile(fileext = ".py")
@@ -104,5 +121,8 @@ for (nb_path in target_nbs) {
   if (!identical(st, 0L)) {
     stop("Помилка виконання Notebook ", basename(nb_path), " (код виходу ", st, ").", call. = FALSE)
   }
+}
+if (!is.null(analysis_dir) && nzchar(analysis_dir)) {
+  record_notebooks_completion(analysis_dir, target_nbs, status = "PASSED")
 }
 cat("Усі", length(target_nbs), "Notebook успішно виконано в чистому ядрі R ->", work_nb_dir, "\n")
