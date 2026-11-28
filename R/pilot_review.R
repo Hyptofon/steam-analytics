@@ -5,7 +5,7 @@
 pilot_review <- function(paths, cfg, order, reference_date = Sys.Date(), max_failed_attempts = 3L) {
   ids <- order$appid[seq_len(min(cfg$sampling$pilot_size, nrow(order)))]
   df <- build_games_table(paths, ids, cfg, reference_date)
-  games <- df[df$type %in% "game" & !(df$coming_soon %in% TRUE), , drop = FALSE]
+  games <- df[df$type %in% "game" & (df$coming_soon %in% FALSE), , drop = FALSE]
   share <- function(x) if (length(x)) mean(x) else NA_real_
   status_tab <- function(col, label) {
     t <- table(factor(ifelse(is.na(df[[col]]), "не запитувався", df[[col]])))
