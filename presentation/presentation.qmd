@@ -1,0 +1,526 @@
+---
+pagetitle: "STEAM ANALYTICS — Захист дослідження"
+lang: uk
+format:
+  revealjs:
+    output-file: presentation.html
+    html-math-method: plain
+    theme: dark
+    css: theme.css
+    width: 1280
+    height: 720
+    margin: 0.05
+    embed-resources: true
+    controls: true
+    keyboard: true
+    progress: true
+    slide-number: true
+    center: false
+    transition: fade
+    transition-speed: fast
+    navigation-mode: linear
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE, dpi = 160)
+root <- if (file.exists("R/load_all.R")) normalizePath(".", winslash = "/", mustWork = TRUE) else normalizePath("..", winslash = "/", mustWork = TRUE)
+source(file.path(root, "R", "load_all.R"), encoding = "UTF-8")
+source(file.path(root, "R", "chart_theme.R"), encoding = "UTF-8")
+source(file.path(root, "presentation", "defense_script_source.R"), encoding = "UTF-8")
+library(ggplot2)
+
+an <- load_published_analysis(root = root, source_mode = "published", verify_snapshot_chain = TRUE, require_notebooks = TRUE)
+kr <- an$key_results
+snap_dir <- resolve_snapshot_for_bundle(an$manifest, root = root)
+ctx <- load_research_context(root = root, snapshot_dir = snap_dir, mode = "research", require_protocol = TRUE, verify = TRUE)
+base <- ctx$games[ctx$games$in_analysis_base %in% TRUE, , drop = FALSE]
+paid <- prepare_regression_sample(ctx$games, include_free = FALSE)
+paid_base <- base[base$price_status %in% "paid" & is.finite(base$price_usd) & base$price_usd > 0, , drop = FALSE]
+free_base <- base[base$is_free %in% TRUE, , drop = FALSE]
+
+# Єдине джерело чисел (presentation_sources.csv) та сценарію (defense_notes.md)
+pres_sources <- build_presentation_sources(root, an, base, paid)
+speech <- build_defense_speech_sections(an, base, paid)
+write_defense_notes_md(root, an, speech)
+
+rev_sorted <- sort(base$total_reviews[is.finite(base$total_reviews)])
+top1_share <- sum(rev_sorted[seq(floor(length(rev_sorted) * 0.99) + 1L, length(rev_sorted))]) / sum(rev_sorted)
+src_cap <- sprintf("Джерело: %s\nRun: %s | Протокол v%s", kr$snapshot_id, kr$analysis_run_id, kr$protocol_version)
+
+theme_pres_plot <- function(base_size = 18) {
+  theme_steam_dark(base_size = base_size) +
+    ggplot2::theme(
+      plot.title.position = "plot",
+      plot.caption.position = "plot",
+      plot.margin = ggplot2::margin(14, 26, 14, 14),
+      plot.title = ggplot2::element_text(size = 21, face = "bold", color = "#F1F5F9", lineheight = 1.15),
+      plot.subtitle = ggplot2::element_text(size = 16.5, color = "#94A3B8", lineheight = 1.15),
+      axis.title = ggplot2::element_text(size = 19, color = "#F1F5F9", face = "bold"),
+      axis.text = ggplot2::element_text(size = 17.5, color = "#CBD5E1"),
+      legend.text = ggplot2::element_text(size = 16.5, color = "#E2E8F0"),
+      legend.title = ggplot2::element_text(size = 16.5, color = "#F1F5F9"),
+      strip.text = ggplot2::element_text(size = 17.5, face = "bold", color = "#F1F5F9"),
+      plot.caption = ggplot2::element_text(size = 14.5, color = "#94A3B8", hjust = 0, lineheight = 1.15)
+    )
+}
+```
+
+## Анатомія популярності відеоігор Steam
+
+<div class="hero-wrap">
+<div>
+<div class="hero-hook">
+<div class="hero-hook-num">`r sprintf("%.1f%%", 100 * top1_share)`</div>
+<div style="font-size:24px; color:#E2E8F0; margin-top:6px;">усіх користувацьких відгуків зібрав лише верхній <strong>1%</strong> ігор вибірки (N = `r fmt_int(nrow(base))`)</div>
+</div>
+<div class="hero-title">Зв'язок ціни та характеристик відеоігор із їхньою популярністю на платформі Steam</div>
+<p style="color:#94A3B8; font-size:26px;">Реплікація з розширенням на самостійно зібраному наборі даних у R</p>
+</div>
+<div class="stat-box" style="display:flex; justify-content:space-between; align-items:center;">
+<div><strong>Войтюк Назарій Васильович</strong> · група КН-41<br><span style="color:#94A3B8; font-size:21px;">Дисципліна: «Аналіз та візуалізація даних у R»</span></div>
+<div style="text-align:right; color:#38BDF8; font-weight:700;">`r kr$reference_date`</div>
+</div>
+</div>
+
+```{r, results='asis'}
+cat("\n::: {.notes}\n", speech$S01, "\n:::\n", sep = "")
+```
+
+## Чому ціна може працювати у двох напрямах
+
+<div class="stat-box stat-accent-cyan" style="margin-bottom:22px;">
+<strong style="color:#38BDF8;">Дослідницьке питання:</strong> чи зберігається позитивний зв'язок між ціною гри та загальною кількістю відгуків на актуальних відкритих даних Steam після контролю віку, тегу <em>Indie</em>, режимів гри, жанрів та платформ?
+</div>
+
+<div class="two-col">
+<div class="stat-box stat-accent-emerald">
+<div style="font-size:28px; font-weight:700; color:#10B981; margin-bottom:10px;">Сила (+) · Позиціонування й масштаб</div>
+<p>Дорожчі ігри часто пропонують ширший контент та активніше ринкове позиціонування, що може асоціюватися з більшою кількістю накопичених відгуків.</p>
+</div>
+<div class="stat-box stat-accent-coral">
+<div style="font-size:28px; font-weight:700; color:#EF4444; margin-bottom:10px;">Сила (−) · Ціновий бар'єр попиту</div>
+<p>Вища ціна підвищує поріг покупки, тоді як безкоштовні (<code>F2P</code>, N = `r fmt_int(nrow(free_base))`) та бюджетні релізи охоплюють масову аудиторію.</p>
+</div>
+</div>
+
+<p class="src-foot">Спостережний дизайн: оцінюємо статистичну асоціацію, а не причинний ефект ціни. · `r src_cap`</p>
+
+```{r, results='asis'}
+cat("\n::: {.notes}\n", speech$S02, "\n:::\n", sep = "")
+```
+
+## Що ми перевіряємо у попередніх дослідженнях
+
+<div class="two-col">
+<div class="stat-box">
+<div style="color:#38BDF8; font-weight:700; margin-bottom:10px;">Ключові орієнтири літератури</div>
+<ul>
+<li><strong>Rizani et al. (2023):</strong> <code>r = 0.33–0.44</code> (Table 4), але немає коду, ДІ та точних визначень.</li>
+<li><strong>De Luisa et al. (2021):</strong> близький до <code>0</code> зв'язок ціни з онлайном 2-го місяця — метрика критична.</li>
+<li><strong>Lin et al. (2017, 2019):</strong> <code>36%</code> відгуків не англійською; роль віку, знижок та умовність тегу <em>Indie</em>.</li>
+</ul>
+</div>
+<div class="stat-box stat-accent-amber">
+<div style="color:#F59E0B; font-weight:700; margin-bottom:10px;">Три заморожені гіпотези &amp; внесок</div>
+<ul>
+<li><strong>H1:</strong> Наближена реплікація 6 груп <code>Indie × Режим</code>.</li>
+<li><strong>H2:</strong> Пояснювальна регресія <code>M1–M3</code> + <code>R1–R9</code> (лише платні).</li>
+<li><strong>H3:</strong> Двосторонній тест неоднорідності <code>P × Indie</code>.</li>
+<li><strong>Внесок:</strong> власний API-збір, SHA-256 аудит, повна батарея стійкості.</li>
+</ul>
+</div>
+</div>
+
+<p class="src-foot">Повна таблиця 5 перевірених джерел наведена у резервному слайді B8. · `r src_cap`</p>
+
+```{r, results='asis'}
+cat("\n::: {.notes}\n", speech$S03, "\n:::\n", sep = "")
+```
+
+## Як ми отримали власний датасет
+
+<div class="funnel-row">
+<div class="funnel-step">
+<div class="big-num">202 669</div>
+<div>Повний каталог Steam AppID</div>
+</div>
+<div class="funnel-arrow">→</div>
+<div class="funnel-step">
+<div class="big-num">`r fmt_int(kr$n_snapshot_rows)`</div>
+<div>Префікс перестановки (<code>seed</code>)</div>
+</div>
+<div class="funnel-arrow">→</div>
+<div class="funnel-step stat-accent-emerald">
+<div class="big-num" style="color:#10B981;">`r fmt_int(kr$n_analysis_base)`</div>
+<div>База аналізу (випущені ігри)</div>
+</div>
+</div>
+
+<div class="two-col">
+<div class="stat-box">
+<strong>Причини виключення у воронці:</strong>
+<ul>
+<li><span class="badge-warn">4 413</span> — ігри ще не вийшли (<code>coming_soon = true</code>).</li>
+<li><span class="badge-neg">16</span> — недоступні дані сторінки магазину (<code>no_data</code>).</li>
+</ul>
+</div>
+<div class="stat-box">
+<strong>Джерела та межі рамки відбору:</strong>
+<ul>
+<li>Офіційні інтерфейси Steam (Store, Reviews <code>languages=all</code>, Players).</li>
+<li>Випадкова вибірка без видалених ігор (ефект виживання).</li>
+</ul>
+</div>
+</div>
+
+<p class="src-foot">Збір: 2026-11-27 – 2026-11-28 UTC · Спільна вибірка регресії M1–M3: N = `r fmt_int(nrow(paid))` · `r src_cap`</p>
+
+```{r, results='asis'}
+cat("\n::: {.notes}\n", speech$S04, "\n:::\n", sep = "")
+```
+
+## Типова гра суттєво відрізняється від хітів
+
+<div class="asym-col">
+<div>
+```{r plot-s5-eda, fig.width=10.4, fig.height=6.1, dpi=140}
+ggplot(base, aes(x = log1p(total_reviews))) +
+  geom_histogram(bins = 36, fill = STEAM_PALETTE$cyan, color = "#0F172A", alpha = 0.9) +
+  geom_vline(xintercept = log1p(stats::median(base$total_reviews)), color = STEAM_PALETTE$amber, linewidth = 1.6) +
+  annotate("text", x = log1p(stats::median(base$total_reviews)) + 0.35, y = 1150,
+           label = sprintf("Медіана = %s", fmt_int(stats::median(base$total_reviews))),
+           color = STEAM_PALETTE$amber, size = 6.2, fontface = "bold", hjust = 0) +
+  labs(title = sprintf("Асиметрія відгуків (N = %s ігор бази)", fmt_int(nrow(base))),
+       subtitle = sprintf("728 ігор мають 0 відгуків; максимум = %s", fmt_int(max(base$total_reviews))),
+       x = "log1p(total_reviews)", y = "Кількість ігор", caption = src_cap) +
+  theme_pres_plot()
+```
+</div>
+<div class="stat-box">
+<div style="margin-bottom:14px;"><span class="big-num" style="font-size:44px;">`r fmt_int(stats::median(base$total_reviews))`</span><br>медіана відгуків у базі</div>
+<div style="margin-bottom:14px;"><span class="big-num" style="font-size:44px; color:#10B981;">`r fmt_usd(stats::median(paid_base$price_usd))`</span><br>медіана платної ціни</div>
+<div><strong>`r fmt_int(sum(base$total_reviews == 0))`</strong> ігор із нулем відгуків · <code>86.2%</code> платних / <code>13.6%</code> F2P.<br><span style="color:#94A3B8; font-size:21px;"><code>log1p(x)</code> коректно зберігає нулі й приборкує хвости.</span></div>
+</div>
+</div>
+
+```{r, results='asis'}
+cat("\n::: {.notes}\n", speech$S05, "\n:::\n", sep = "")
+```
+
+## Результат оригінальної статті не відтворився універсально
+
+<div class="asym-col">
+<div>
+```{r plot-s6-h1, fig.width=10.6, fig.height=6.2, dpi=140}
+rep_ab <- an$replication[an$replication$sample_variant %in% c("A_all", "B_paid") & is.finite(an$replication$v1_spearman), ]
+rep_ab$grp <- factor(paste(rep_ab$indie_label, rep_ab$mode_group, sep = " / "),
+                     levels = rev(paste(an$replication$indie_label[1:6], an$replication$mode_group[1:6], sep = " / ")))
+rep_ab$var_lbl <- ifelse(rep_ab$sample_variant == "A_all", "Варіант A_all\n(з F2P)", "Варіант B_paid\n(лише платні)")
+ggplot(rep_ab, aes(x = grp, y = v1_spearman)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "#94A3B8", linewidth = 1.1) +
+  geom_pointrange(aes(ymin = v1_ci_low, ymax = v1_ci_high, color = v1_spearman > 0), linewidth = 1.4, size = 0.8) +
+  geom_point(aes(y = orig_r), color = "#F59E0B", shape = 18, size = 4.5) +
+  scale_color_manual(values = c("TRUE" = "#38BDF8", "FALSE" = "#EF4444"), guide = "none") +
+  coord_flip() +
+  facet_wrap(~ var_lbl) +
+  labs(title = "Реплікація Table 4: наш Spearman (95% ДІ)\nпроти оцінок Rizani et al. (2023) (ромб)",
+       subtitle = "Для оригіналу наведено точкові r (ДІ відсутні у джерелі)",
+       x = NULL, y = "Коефіцієнт кореляції", caption = src_cap) +
+  theme_pres_plot()
+```
+</div>
+<div class="stat-box stat-accent-amber">
+<p><strong>Вердикт H1: <span class="badge-warn">`r kr$replication_A$overall_verdict`</span></strong></p>
+<ul>
+<li><strong><code>A_all</code>:</strong> <code>4/6</code> груп підтверджено, але <code>Indie / multi</code> дала <code>&rho; = −0.218</code> (<code>p = 0.0005</code>); <code>42.1%</code> там — F2P із вищою медіаною.</li>
+<li><strong><code>B_paid</code>:</strong> усі <code>6/6</code> оцінок позитивні (<code>0.262–0.587</code>), але мультиплеєрні групи замалі (<code>n = 161</code> і <code>54 &lt; 200</code>).</li>
+</ul>
+</div>
+</div>
+
+```{r, results='asis'}
+cat("\n::: {.notes}\n", speech$S06, "\n:::\n", sep = "")
+```
+
+## Позитивний зв'язок зберігається після врахування характеристик
+
+<div class="asym-col">
+<div>
+```{r plot-s7-reg, fig.width=10.4, fig.height=6.1, dpi=140}
+m_sub <- an$regression[an$regression$model %in% c("M1", "M2", "M3") & an$regression$term == "P", ]
+m_sub$lbl <- factor(c("M1: без контролів\n(R² = 12.5%)", "M2: + вік(ns), Indie, режим\n(R² = 27.0%)", "M3: + 10 жанрів, EA, ОС\n(R² = 30.0%)"),
+                    levels = c("M3: + 10 жанрів, EA, ОС\n(R² = 30.0%)", "M2: + вік(ns), Indie, режим\n(R² = 27.0%)", "M1: без контролів\n(R² = 12.5%)"))
+ggplot(m_sub, aes(x = lbl, y = estimate)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "#94A3B8", linewidth = 1.1) +
+  geom_pointrange(aes(ymin = ci_low, ymax = ci_high), color = "#38BDF8", linewidth = 1.6, size = 0.9) +
+  geom_text(aes(label = sprintf("%.4f", estimate)), vjust = -1.2, color = "#F1F5F9", size = 6.2, fontface = "bold") +
+  coord_flip() +
+  ylim(0.65, 1.18) +
+  labs(title = sprintf("Коефіцієнт log1p(price_usd) на спільній вибірці (N = %s)", fmt_int(kr$n_paid_regression)),
+       subtitle = "95% ДІ за робастними похибками HC3", x = NULL, y = "Оцінка β при P", caption = src_cap) +
+  theme_pres_plot()
+```
+</div>
+<div class="stat-box stat-accent-cyan">
+<div class="big-num">`r sprintf("%.4f", kr$m3_price$estimate)`</div>
+<div style="margin-bottom:14px;">основний нахил M3 (<code>95% ДІ [0.8620; 0.9985]</code>)</div>
+<ul>
+<li><strong>N = `r fmt_int(kr$n_paid_regression)`</strong> (спільна вибірка для M1–M3).</li>
+<li><strong>R² = `r sprintf("%.2f%%", 100 * kr$m3_price$r2)`</strong> (`adj. 29.88%`).</li>
+<li>Найбільший стрибок пояснення дає вік у M2.</li>
+</ul>
+</div>
+</div>
+
+```{r, results='asis'}
+cat("\n::: {.notes}\n", speech$S07, "\n:::\n", sep = "")
+```
+
+## Що означає величина зв'язку на практиці
+
+<div class="asym-col">
+<div>
+```{r plot-s8-contrasts, fig.width=10.4, fig.height=6.0, dpi=140}
+pc_df <- an$price_contrasts
+pc_df$pair <- factor(sprintf("$%.2f → $%.2f", pc_df$price_a, pc_df$price_b),
+                     levels = rev(sprintf("$%.2f → $%.2f", pc_df$price_a, pc_df$price_b)))
+ggplot(pc_df, aes(x = pair, y = ratio_1p)) +
+  geom_hline(yintercept = 1, linetype = "dashed", color = "#94A3B8", linewidth = 1.1) +
+  geom_pointrange(aes(ymin = ratio_ci_low, ymax = ratio_ci_high), color = "#10B981", linewidth = 1.6, size = 0.9) +
+  geom_text(aes(label = sprintf("%.3f×", ratio_1p)), vjust = -1.2, color = "#F1F5F9", size = 6.4, fontface = "bold") +
+  coord_flip() +
+  ylim(1.4, 2.1) +
+  labs(title = "Модельні контрасти M3 (подвоєння ціни в межах даних)",
+       subtitle = "Умовний множник геометричного середнього (1 + total_reviews),\n95% ДІ HC3",
+       x = "Порівняння базової ціни", y = "Множник exp(ΔY)", caption = src_cap) +
+  theme_pres_plot()
+```
+</div>
+<div class="stat-box">
+<p><strong>Коректне читання шкали <code>log1p</code>:</strong></p>
+<ul>
+<li>За однакових контролів гра за <code>$9.99</code> vs <code>$4.99</code> має геометричне середнє <code>(1 + reviews)</code> у <strong><code>1.759×</code></strong> вище.</li>
+<li><strong>Це НЕ</strong> приріст арифметичного середнього, <strong>НЕ</strong> прогноз продажів і <strong>НЕ</strong> ефект підняття ціни.</li>
+</ul>
+</div>
+</div>
+
+```{r, results='asis'}
+cat("\n::: {.notes}\n", speech$S08, "\n:::\n", sep = "")
+```
+
+## Модель має обмеження, які ми врахували
+
+<div class="asym-col">
+<div>
+```{r plot-s9-nl, fig.width=10.4, fig.height=6.2, dpi=140}
+crv <- an$posthoc_price_curve
+rug_df <- data.frame(P = sort(unique(paid$P)))
+ggplot(crv, aes(x = P)) +
+  geom_ribbon(aes(ymin = ci_spline_low, ymax = ci_spline_high), fill = "#38BDF8", alpha = 0.20) +
+  geom_line(aes(y = y_spline, color = "Сплайн ns(P, df=3) [post-hoc]"), linewidth = 1.6) +
+  geom_line(aes(y = y_linear, color = "Лінійна M3 (середній нахил)"), linewidth = 1.5, linetype = "dashed") +
+  geom_rug(data = rug_df, aes(x = P, y = NULL), sides = "b", alpha = 0.35, color = "#CBD5E1") +
+  scale_color_manual(values = c("Сплайн ns(P, df=3) [post-hoc]" = "#38BDF8", "Лінійна M3 (середній нахил)" = "#EF4444")) +
+  labs(title = "Post-hoc нелінійність P vs усереднена лінійна M3",
+       subtitle = sprintf("Референс-профіль, 95%% ДІ HC3\n(N = %s; розріджена підтримка > $60)", fmt_int(nrow(paid))),
+       x = "log1p(price_usd)", y = "Прогнозоване Y", color = NULL, caption = src_cap) +
+  theme_pres_plot() +
+  ggplot2::theme(legend.position = "bottom", legend.direction = "horizontal")
+```
+</div>
+<div class="stat-box">
+<ul>
+<li><strong>Гетероскедастичність (<code>HC3</code>)</strong> + <strong><code>7 600</code> кластерів</strong> (<code>M3_CL SE = 0.0410</code>).</li>
+<li><strong>GVIF ≤ 1.078:</strong> суттєвої мультиколінеарності не виявлено.</li>
+<li><strong>Post-hoc RESET / сплайн P</strong> значущі (<code>p &lt; 0.0001</code>): M3 описує усереднений нахил.</li>
+<li><strong>Cook's D:</strong> <code>492</code> &gt; <code>4/n</code> (макс. <code>0.01289</code>, валідні релізи без видалення).</li>
+</ul>
+</div>
+</div>
+
+```{r, results='asis'}
+cat("\n::: {.notes}\n", speech$S09, "\n:::\n", sep = "")
+```
+
+## Зв'язок витримав усі обов'язкові перевірки
+
+<div class="asym-col">
+<div>
+```{r plot-s10-rob, fig.width=10.4, fig.height=6.2, dpi=140}
+mand <- c("M3_base", "R1", "R3", "R4a", "R4b", "R4c", "R5a", "R5b", "R5c", "R9")
+r_sub <- an$robustness[an$robustness$spec_id %in% mand & an$robustness$scale_comparable_ols %in% TRUE, ]
+r_sub$spec_id <- factor(r_sub$spec_id, levels = rev(r_sub$spec_id))
+ggplot(r_sub, aes(x = spec_id, y = estimate)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "#94A3B8", linewidth = 1.1) +
+  geom_pointrange(aes(ymin = ci_low, ymax = ci_high), color = "#10B981", linewidth = 1.4, size = 0.75) +
+  coord_flip() +
+  labs(title = "Стійкість H2 у порівнянних OLS-специфікаціях",
+       subtitle = "Усі 10/10 обов'язкових перевірок SUCCESS і 95% ДІ > 0",
+       x = NULL, y = "Оцінка β при log1p(price)", caption = src_cap) +
+  theme_pres_plot()
+```
+</div>
+<div class="stat-box stat-accent-emerald">
+<div style="margin-bottom:10px;"><strong class="badge-ok" style="font-size:30px;">H2: Підтверджена (10/10)</strong></div>
+<ul>
+<li>Без топ-1% хітів (<code>R3</code>): <strong><code>0.8278</code></strong>.</li>
+<li>Зі знижкою (<code>R1</code>): <strong><code>0.7104</code></strong>.</li>
+<li><strong>Окрема шкала (R6, Negative Binomial):</strong> <code>β = 1.4391 [1.238; 1.640]</code> — з OLS напряму не порівнюємо.</li>
+<li>Плацебо (<code>1 000</code> перестановок): <code>p = 0.0010</code>.</li>
+</ul>
+</div>
+</div>
+
+```{r, results='asis'}
+cat("\n::: {.notes}\n", speech$S10, "\n:::\n", sep = "")
+```
+
+## Ціна неоднаково пов'язана з популярністю в різних сегментах
+
+<div class="asym-col">
+<div>
+```{r plot-s11-h3, fig.width=10.4, fig.height=6.0, dpi=140}
+h3p <- an$h3_contrast
+h3p$group_lbl <- factor(c("Нахил Non-Indie", "Нахил Indie", "Контраст\n(Indie − Non-Indie)"),
+                        levels = c("Контраст\n(Indie − Non-Indie)", "Нахил Indie", "Нахил Non-Indie"))
+ggplot(h3p, aes(x = group_lbl, y = estimate, color = grepl("Контраст", group_lbl))) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "#94A3B8", linewidth = 1.1) +
+  geom_pointrange(aes(ymin = ci_low, ymax = ci_high), linewidth = 1.6, size = 0.95) +
+  geom_text(aes(label = sprintf("%.4f", estimate)), vjust = -1.2, size = 6.2, fontface = "bold", show.legend = FALSE) +
+  scale_color_manual(values = c("FALSE" = "#38BDF8", "TRUE" = "#F59E0B"), guide = "none") +
+  coord_flip() +
+  labs(title = "Взаємодія H3 у моделі M2 (P × indie, HC3)",
+       subtitle = sprintf("N = %s | p < 0.0001", fmt_int(h3p$n[3])),
+       x = NULL, y = "Нахил / контраст на шкалі log1p", caption = src_cap) +
+  theme_pres_plot()
+```
+</div>
+<div class="stat-box stat-accent-cyan">
+<p><strong>H3: <span class="badge-ok">Підтверджена</span></strong></p>
+<ul>
+<li><code>Non-Indie</code>: <strong><code>1.2271</code></strong> vs <code>Indie</code>: <strong><code>0.9166</code></strong>.</li>
+<li>Контраст: <strong><code>−0.3106</code></strong> (<code>[−0.4599; −0.1613]</code>).</li>
+<li>Фіксується як неоднорідність за <strong>тегом магазину Steam</strong> (бюджети не вимірювалися).</li>
+</ul>
+</div>
+</div>
+
+```{r, results='asis'}
+cat("\n::: {.notes}\n", speech$S11, "\n:::\n", sep = "")
+```
+
+## Ціна пов'язана з популярністю, але не визначає її
+
+<div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:18px; margin-bottom:22px;">
+<div class="stat-box stat-accent-amber">
+<strong>H1 · Реплікація Table 4</strong><br><span class="badge-warn" style="font-size:30px;">Невизначене</span><br><span style="font-size:21px; color:#CBD5E1;"><code>4/6</code> в <code>A_all</code>, <code>N&lt;200</code> у Multi</span>
+</div>
+<div class="stat-box stat-accent-emerald">
+<strong>H2 · Контрольована регресія</strong><br><span class="badge-ok" style="font-size:30px;">Підтверджена</span><br><span style="font-size:21px; color:#CBD5E1;"><code>β = 0.9303</code>, <code>10/10</code> перевірок</span>
+</div>
+<div class="stat-box stat-accent-cyan">
+<strong>H3 · Неоднорідність сегментів</strong><br><span class="badge-ok" style="font-size:30px;">Підтверджена</span><br><span style="font-size:21px; color:#CBD5E1;">Контраст <code>−0.3106</code> (<code>p&lt;0.0001</code>)</span>
+</div>
+</div>
+
+<div class="stat-box">
+<ul>
+<li><strong>Відповідь:</strong> серед платних ігор вища ціна систематично супроводжує більшу кількість відгуків, але <strong>асоціація ≠ причинність</strong>, а <strong>відгуки ≠ продажі</strong>.</li>
+<li><strong>Власний внесок і чесність:</strong> автономний конвеєр SHA-256, <code>167/167</code> незалежної звірки, усереднена лінійна M3, перспектива стратифікованого збору (~37 тис.) у майбутньому.</li>
+</ul>
+</div>
+
+<p class="src-foot">Повна відтворюваність без API: <code>Rscript scripts/steam_analytics.R --stage=analyze</code> → <code>--stage=render</code> · `r src_cap`</p>
+
+```{r, results='asis'}
+cat("\n::: {.notes}\n", speech$S12, "\n:::\n", sep = "")
+```
+
+## B1. Повна таблиця реплікації та F2P у 6 групах {.backup-slide}
+
+```{r}
+b1 <- merge(
+  an$replication[an$replication$sample_variant == "A_all", c("indie_label", "mode_group", "n", "v1_spearman", "v2_pearson", "v1_p_holm", "group_verdict")],
+  an$replication[an$replication$sample_variant == "B_paid", c("indie_label", "mode_group", "n", "v1_spearman", "group_verdict")],
+  by = c("indie_label", "mode_group"), suffixes = c("_A", "_B")
+)
+if (nrow(an$posthoc_f2p_breakdown)) {
+  b1 <- merge(b1, an$posthoc_f2p_breakdown[, c("indie_label", "mode_group", "share_f2p")], by = c("indie_label", "mode_group"))
+}
+knitr::kable(b1, digits = 3)
+```
+
+## B2. Повна таблиця моделей M1, M2, M3, M3_CL та M3F {.backup-slide}
+
+```{r}
+b2 <- an$regression[an$regression$term %in% c("P", "is_free_num"),
+                    c("model", "se_type", "term", "n", "estimate", "std_error", "ci_low", "ci_high", "r2", "adj_r2")]
+knitr::kable(b2, digits = 4)
+```
+
+## B3. Повний реєстр перевірок стійкості R1–R10 {.backup-slide .backup-compact}
+
+```{r}
+b3 <- an$robustness[, c("spec_id", "h2_mandatory", "scale_comparable_ols", "n", "exec_status", "estimate", "ci_low", "ci_high", "verdict")]
+knitr::kable(b3, digits = 3)
+```
+
+## B4. Діагностична стратифікована перестановка (Placebo) {.backup-slide}
+
+```{r fig.width=11.4, fig.height=5.2, dpi=140}
+plc <- an$placebo[is.finite(an$placebo$beta), ]
+ggplot(plc, aes(x = beta)) +
+  geom_histogram(bins = 32, fill = "#64748B", color = "#0F172A") +
+  geom_vline(xintercept = kr$placebo$observed_beta, color = "#EF4444", linewidth = 1.6) +
+  labs(title = sprintf("1 000 перестановок P у 10 стратах вік × Indie\n(b_obs = %.4f, p_emp = %.4f)",
+                       kr$placebo$observed_beta, kr$placebo$empirical_p),
+       subtitle = "Не зберігає mode_group і кластерів developer_cluster;\nне є доказом відсутності конфаундингу",
+       x = "Перестановочний нахил P*", y = "Ітерацій", caption = src_cap) +
+  theme_pres_plot()
+```
+
+## B5. Впливові спостереження (Cook's Distance та Leverage) {.backup-slide}
+
+```{r}
+if (nrow(an$posthoc_influential)) {
+  b5 <- utils::head(an$posthoc_influential[, c("appid", "name", "price_usd", "total_reviews", "age_years", "cooks_d", "ratio_to_4n", "leverage")], 6L)
+  knitr::kable(b5, digits = 5)
+}
+```
+<p style="margin-top:12px;">Усього &gt; <code>4/n (0.000465)</code>: <strong>492</strong> ігор; &gt; <code>2p/n</code>: <strong>817</strong>. Усі записи валідні, тому не вилучалися (чутливість у <code>R3</code>).</p>
+
+## B6. Достатність підгруп і умовна чутливість (MDE) {.backup-slide}
+
+- **Основна регресія:** `N = 8 598` (`7 600` кластерів розробників: `7 590` іменованих + `10` `NA_APP_*`) дає `MDE(80%, 0.05) ≈ 0.0976` для `M3` та `0.2134` для `H3` — це умовний орієнтир за спостережених SE.
+- **Рідкісні мультиплеєрні групи H1:** `A_all Non-Indie/multi = 123`; `B_paid Indie/multi = 161`, `Non-Indie/multi = 54` (`< 200` порогу).
+- **Планування майбутнього дослідження:** за частотою `54 / 10 000` очікувані `200` платних `Non-Indie/multi` вимагали б `≈ 37 000` ігор загалом або стратифікованого відбору.
+
+## B7. Обмеження legacy-даних (`11c261b`) та попередження якості {.backup-slide}
+
+- **Legacy-проєкція:** `14 413` записів `details` зібрано до збереження сирого JSON, тому `boolean_types_valid = NA` (`boolean_types_legacy_unverified` — чесно не підтверджуємо типи заднім числом).
+- **4 попередження `validate_games()` (`0` критичних помилок):**
+  - `paid_without_price` (`4 094` — переважно `coming_soon`; у базі `10 000` лише `19` ігор).
+  - `release_date_range` і `age_nonneg` (`745` — усі поза базою аналізу).
+  - `release_date_missing_in_base`: `1` гра (`appid = 1695792`).
+
+## B8. Огляд літератури: 5 перевірених джерел {.backup-slide}
+
+| Джерело | Вибірка | Головний результат | Зв'язок із проєктом |
+|---|---|---|---|
+| Rizani et al. (2023), `10.3390/info14020110` | Steam/SteamSpy (49 227 / 18 658) | <code>r = 0.33–0.44</code> (Table 4) | Оригінал для наближеної реплікації H1 |
+| Lin et al. (2017), `10.1007/s10664-017-9531-3` | 8 025 ігор Steam | `88%` EA мають тег *Indie* | Умовність `genre_indie` + контроль EA |
+| Lin et al. (2019), `10.1007/s10664-018-9627-4` | 10,95 млн відгуків | `36%` не-англ.; роль віку/знижок | `languages=all`, сплайн віку, `R1` |
+| De Luisa et al. (2021), `arXiv:2110.02896` | ≈ 8 000 ігор | Зв'язок ціни з онлайном `−0.001` | Залежність від вибору цільової метрики |
+| Aliev et al. (2025), `10.5815/ijitcs.2025.03.03` | 18 ігор (описово) | Знижки зміщують поточну ціну | Додатковий контекст для `R1` |
+
+## B9. Архітектура відтворюваності та перевірка {.backup-slide}
+
+- **Незалежний перерахунок (`scripts/verify_empirical_results.R`):** **`167 / 167 PASS`** (`max diff = 2.22e-16`), таблиця `outputs/metadata/independent_verification.csv`.
+- **Єдине джерело презентації:** `outputs/metadata/presentation_sources.csv` (`r nrow(pres_sources)` записів із `r kr$analysis_run_id`).
+- **Середовище:** `seed = 20261126`, протокол `v1.0.2` (SHA-256 `c0cb6f3710...`), `renv.lock` (`142` пакети в `.libPaths()[1]`), `86` автотестів (`466` перевірок, `0` помилок).
+
+## B10. Схема збору даних та правові межі (Data Provenance) {.backup-slide}
+
+- **API-джерела:** `IStoreService/GetAppList/v1/`, `appdetails`, `IUserReviewsService/GetAppReviews/v1/` (лише `query_summary`), `ISteamUserStats/GetNumberOfCurrentPlayers/v1/`.
+- **Ізоляція секретів та даних:** `.Renviron` і `data/` виключені з Git (`.gitignore`, без присвоєння Steam-даним ліцензії CC BY/MIT); snapshot перевірено `verify_snapshot.R` (`10/10 ok = TRUE`).
