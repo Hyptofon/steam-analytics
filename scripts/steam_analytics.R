@@ -54,10 +54,12 @@ find_quarto <- function() {
 
 find_python <- function() {
   py <- Sys.which("python")
-  if (nzchar(py)) return(unname(py))
+  if (nzchar(py) && !grepl("WindowsApps", py, ignore.case = TRUE)) return(unname(py))
   cands <- c(
     file.path(Sys.getenv("LOCALAPPDATA", ""), "Programs", "Python", "Python314", "python.exe"),
-    file.path(Sys.getenv("LOCALAPPDATA", ""), "Programs", "Python", "Python312", "python.exe")
+    file.path(Sys.getenv("LOCALAPPDATA", ""), "Programs", "Python", "Python313", "python.exe"),
+    file.path(Sys.getenv("LOCALAPPDATA", ""), "Programs", "Python", "Python312", "python.exe"),
+    file.path(Sys.getenv("LOCALAPPDATA", ""), "Programs", "Python", "Python311", "python.exe")
   )
   hit <- cands[file.exists(cands)]
   if (length(hit)) hit[1] else ""
@@ -71,7 +73,13 @@ if (stage == "doctor") {
   py <- find_python()
   ir_ok <- FALSE
   if (nzchar(py)) {
-    chk <- suppressWarnings(system2(py, c("-c", shQuote("import nbformat, nbclient, jupyter_client; assert 'ir' in jupyter_client.kernelspec.KernelSpecManager().find_kernel_specs(); print('OK')")), stdout = TRUE, stderr = TRUE))
+    tmp_chk <- tempfile(fileext = ".py")
+    writeLines(c("import nbformat, nbclient, jupyter_client",
+                 "specs = jupyter_client.kernelspec.KernelSpecManager().find_kernel_specs()",
+                 "assert 'ir' in specs",
+                 "print('OK')"), tmp_chk, useBytes = TRUE)
+    chk <- suppressWarnings(system2(py, shQuote(tmp_chk), stdout = TRUE, stderr = TRUE))
+    unlink(tmp_chk)
     ir_ok <- identical(attr(chk, "status") %||% 0L, 0L)
   }
   cat(sprintf("%-5s %-28s %s\n", if (ir_ok) "OK" else "WARN", "Jupyter nbclient + IRkernel",
