@@ -1,7 +1,7 @@
 # Roadmap
 
 Статуси: `PENDING` · `IN_PROGRESS` · `BLOCKED` · `PENDING_ACCEPTANCE` · `COMPLETED`.
-Оновлено: **2026-11-28** (після незалежного аудиту **PRE-DATA QUALITY GATE** на гілці `feature/pre-data-quality-gate`; базовий збір даних G4 триває в `E:\steam-analytics`).
+Оновлено: **2026-11-28** (після фінального pre-data acceptance етапу на гілці `feature/pre-data-quality-gate`, PR #1; активний збір даних `G4` триває в `E:\steam-analytics`).
 
 ## Шлюзи (точки, де потрібна дія користувача або погодження)
 
@@ -25,47 +25,45 @@
 - [x] Перевірка середовища Windows (R 4.6.1, Quarto 1.11.9, CRAN, IRkernel, `nbclient`) — пройдена (`FAIL: 0`).
 - [x] Повний G1 probe із каталогом `IStoreService/GetAppList/v1/` (`202 668` застосунків) + 100 ігор виконано; проміжні обмеження `STEAM_API_KEY` знято.
 
-## M2 — Data Pipeline — `COMPLETED` (усі P0/P1 Quality Gate виправлено)
+## M2 — Data Pipeline — `PENDING_ACCEPTANCE` (код, блокування, тести й E2E `VERIFIED`; чекає на acceptance review PR #1 та фініш активного колектора)
 
-- [x] Виправлено всі підтверджені дефекти P0/P1 початкового аудиту (`docs/INDEPENDENT_AUDIT.md`) та **PRE-DATA QUALITY GATE** (`R/api_client.R` rolling 24h, `collection.lock`, `terminal_reason`, строгий `coming_soon = FALSE`, частковий NA `n_platforms`, розширення `validate_games()`, `recheck_collection.R`).
-- [x] Єдиний запуск `scripts/steam_analytics.R` і Windows PowerShell launcher `scripts/run.ps1`.
-- [x] Встановлено всі залежності та підтверджено відтворюваність `renv.lock` (`136` пакетів, `renv::hydrate()` у ізольовану бібліотеку).
-- [x] Усі `81` тест (`391` перевірка) на mock, цілісності даних і статистиці пройдено (`0` помилок, `0` попереджень).
+- [x] `IMPLEMENTED` + `VERIFIED`: усунено всі підтверджені дефекти P0/P1 початкового аудиту, Quality Gate і Final Pre-Data Acceptance (`docs/INDEPENDENT_AUDIT.md`): OS-атомарний `acquire_dir_lock()`, спільний rolling 24h `http_budget_shared.json`, pre-request резервування бюджету, опційний `players`, чесна перевірка legacy-записів (`11c261b`), повний ланцюг `validate_snapshot_provenance()` + `verify_analysis_bundle()`, розділення `candidate` / `published` / `test`.
+- [x] `VERIFIED`: відтворюваність середовища (`renv.lock` на `142` пакети, `renv::status()` без розбіжностей, ізольоване CRAN-встановлення, `requirements-notebooks.txt`, `scripts/run_e2e_qa.R`).
+- [x] `VERIFIED`: `85` тестів (`437` перевірок, `0` помилок, `0` попереджень), включно з 2-процесним міжпроцесним блокуванням і 10k offline stress-тестом.
+- [ ] `PENDING_ACCEPTANCE`: незалежний acceptance review PR #1 та злиття у `main` після безпечного завершення поточного колектора.
 
 ## M3 — Research Protocol & Dataset — `IN_PROGRESS`
 
-- [x] Протокол дослідження заморожено до збору основної вибірки: `v1.0` та `v1.0.1` (`docs/REPLICATION_PROTOCOL.md §14`) із SHA-256 блокуванням у `config/protocol_lock.json` (шлюз G2).
-- [x] Пілотний етап G3 (1 000 AppID) виконано (`scripts/recheck_collection.R` підготовлено для строгої перевірки).
-- [ ] Основний збір `G4` (10 000 валідних ігор у базі аналізу) і sealed `research` snapshot — **триває локально у робочій директорії колектора**.
+- [x] `COMPLETED` (`G2`): протокол `v1.0` / `v1.0.1` (`docs/REPLICATION_PROTOCOL.md`) зафіксовано SHA-256 замком `config/protocol_lock.json` до збору основної вибірки.
+- [ ] `PENDING_OWNER`: методологічне погодження єдиної таблиці H2 та різниці `v1.0` vs `v1.0.1` (`docs/PROPOSED_PROTOCOL_V1_0_2_DIFF.md`).
+- [x] `COMPLETED` (`G3`): пілот (1 000 AppID); `scripts/recheck_collection.R` готовий для суворого read-only приймання після зупинки колектора.
+- [ ] `IN_PROGRESS` (`G4`): основний збір (`10 000` валідних ігор у базі аналізу; триває на реальному колекторі, ~9 661 / 10 000 на момент read-only огляду) та створення запечатаного `research` snapshot.
 
-## M4 — Exploratory Data Analysis — `IN_PROGRESS` (код і тестовий E2E готові, чекає G4 snapshot)
+## M4 — Exploratory Data Analysis — `IN_PROGRESS` (`VERIFIED` у test/stress режимі, чекає `G4`)
 
-- [x] Дизайн-система (`docs/DESIGN.md`, `R/chart_theme.R`, `R/notebook_helpers.R` з HTML `nb_table()`, `fmt_pval()`, `coord_cartesian`).
-- [x] Канонічні ноутбуки `notebooks/00_data_collection.ipynb`, `01_data_quality.ipynb`, `02_eda.ipynb` (усі 7 EDA-блоків, включно з відсутніми опційними полями) перевірено через `IRkernel` + `nbclient` на ізольованому тестовому snapshot.
-- [ ] Фінальне виконання на реальному Steam snapshot (G4).
+- [x] `IMPLEMENTED` + `VERIFIED`: дизайн-система (`docs/DESIGN.md`, `R/chart_theme.R`, `R/notebook_helpers.R`), канонічні `00_data_collection.ipynb`, `01_data_quality.ipynb`, `02_eda.ipynb` (19 графіків EDA з блоками H1–H5, перевірено в `IRkernel` на E2E, деградованих all-NA полях і 10k stress-тесті).
+- [ ] `PENDING`: фінальне виконання на реальному Steam snapshot (`G4`).
 
-## M5 — Replication & Regression — `IN_PROGRESS` (код і тести готові, чекає G4 snapshot)
+## M5 — Replication & Regression — `IN_PROGRESS` (`VERIFIED` у test/stress режимі, чекає `G4`)
 
-- [x] Модулі `R/analysis_replication.R` (`n_v1..n_v4`, Bonett-Wright/Spearman/Pearson, zero-sd/ties), `R/analysis_regression.R` (`M1–M3`, `M3F`, `H3`, GVIF/HC3/CL, таблиця втрат, явні статуси), `scripts/run_analysis.R` + юніт-тести (`test-statistics.R`, `test-quality-gate.R`).
-- [x] Канонічні ноутбуки `03_replication.ipynb`, `04_regression.ipynb` (без передчасних висновків) перевірено на ізольованому тестовому snapshot.
-- [ ] Фінальні оцінки на реальному Steam snapshot (G4).
+- [x] `IMPLEMENTED` + `VERIFIED`: `R/analysis_replication.R`, спільні формули `R/analysis_regression.R`, модульний `03_replication.ipynb` та `04_regression.ipynb` (повний набір Q-Q та Cook's D без підвибірки > 4 000), перевірено на 10k stress-тесті й E2E.
+- [ ] `PENDING`: фінальні оцінки на реальному Steam snapshot (`G4`).
 
-## M6 — Robustness & Scientific Conclusions — `IN_PROGRESS` (код і тести готові, чекає G4 snapshot)
+## M6 — Robustness & Scientific Conclusions — `IN_PROGRESS` (`VERIFIED` у test/stress режимі, чекає `G4` і рішення по H2)
 
-- [x] Модуль `R/analysis_robustness.R` (`H2_MANDATORY_SPECS`, `planned_robustness_registry()`, парні `M3_on_R1/R4c/R5e_sample`, строгий `fit_nb_robustness()`, діагностичне плацебо, жорсткі вердикти H1–H3) + `05_robustness.ipynb` (перевірено на ізольованому snapshot).
-- [ ] Фінальні таблиці та вердикти на реальному Steam snapshot (G4).
+- [x] `IMPLEMENTED` + `VERIFIED`: `R/analysis_robustness.R` (`H2_MANDATORY_SPECS`, `evaluate_h2_decision()`, парні підмножини, строгий `fit_nb_robustness()`, плацебо-симуляція), модульний `05_robustness.ipynb` (перевірено на 10k stress-тесті й E2E).
+- [ ] `PENDING`: фінальні таблиці та вердикти на реальному Steam snapshot (`G4`).
 
-## M7 — Report & Presentation — `IN_PROGRESS` (шаблон звіту й test-mode перевірені, чекає G4 snapshot і G5)
+## M7 — Report & Presentation — `IN_PROGRESS` (шаблон і test-mode `VERIFIED`, чекає `G4` та `G5`)
 
-- [x] Quarto-звіт `reports/report.qmd` із 17 розділами, `references.bib` і жорстким зв'язуванням із `load_published_analysis()` (`outputs/published_research.json`) + ізольований `--stage=render --test-mode` (`Test_Report.html`).
-- [ ] Збирання `reports/Report.html` на реальних опублікованих таблицях (G4).
-- [ ] План слайдів презентації з реальними числами на погодження (шлюз G5) → `presentation/presentation.qmd` + `presentation/defense_notes.md`.
+- [x] `IMPLEMENTED` + `VERIFIED`: `reports/report.qmd` із 17 розділами (`published` / `candidate` / `test`), ізольований `--stage=render --test-mode` (`Test_Report.html`) перевірений у браузері (`1280×720`, `1920×1080`).
+- [ ] `PENDING`: генерація офіційного `reports/Report.html` на реальному `G4` snapshot та promotion у `published_research.json`.
+- [ ] `BLOCKED` (`G5`): план слайдів презентації з реальними числами на погодження → `presentation/presentation.qmd` + `presentation/defense_notes.md`.
 
-## M8 — Interactive Dashboard — `IN_PROGRESS` (код оновлено, перевіряється у браузері)
+## M8 — Interactive Dashboard — `IN_PROGRESS` (`VERIFIED` у браузері в Test Mode, чекає `G4`)
 
-- [x] `dashboard/app.R` (`Steam Analytics — Market Explorer`: Overview, Market, Popularity, Game Explorer, Research; суворе розмежування Research/Test режимів, `include_na`, кнопка Reset, блокування технічних fallback).
-- [x] Перевірка тестового режиму у headless + візуальна QA у браузері (1280×720, 1920×1080).
-- [ ] Фінальна перевірка Research Mode на реальному G4 snapshot.
+- [x] `IMPLEMENTED` + `VERIFIED`: `dashboard/app.R` (`Research Mode` жорстко читає лише `outputs/published_research.json`; виправлено KPI-обгортання, flexbox висоту, округлення DataTable), візуально перевірено в браузері (`1280×720`, `1920×1080`, 0 помилок консолі/мережі).
+- [ ] `PENDING`: фінальна перевірка `Research Mode` на реальному опублікованому дослідженні `G4`.
 
 ## M9 — Final Validation & Delivery — `PENDING`
 
