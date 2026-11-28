@@ -317,6 +317,60 @@ ANALYSIS_REQUIRED_TABLES <- c(
   "metadata/key_results.json"
 )
 
+EXPECTED_CANONICAL_NOTEBOOKS <- c(
+  "00_data_collection.ipynb",
+  "01_data_quality.ipynb",
+  "02_eda.ipynb",
+  "03_replication.ipynb",
+  "04_regression.ipynb",
+  "05_robustness.ipynb"
+)
+
+verify_sealed_manifest_files <- function(analysis_dir, mf) {
+  fail_res <- function(reason, missing = character(), corrupted = character(), verified_entries = list()) {
+    list(ok = FALSE, reason = reason, missing = missing, corrupted = corrupted, verified_entries = verified_entries)
+  }
+  rels <- vapply(mf$files, function(f) as.character(f$path %||% ""), character(1))
+  if (anyDuplicated(rels) > 0L) {
+    return(fail_res("У analysis_manifest.json виявлено дубльовані файли.", corrupted = unique(rels[duplicated(rels)])))
+  }
+  missing <- character()
+  corrupted <- character()
+  for (f in mf$files) {
+    rel <- as.character(f$path %||% "")
+    if (!is_safe_rel_path(rel)) {
+      corrupted <- c(corrupted, rel)
+      next
+    }
+    fp <- file.path(analysis_dir, rel)
+    if (!file.exists(fp)) {
+      missing <- c(missing, rel)
+    } else {
+      bytes_ok <- is.null(f$bytes) || identical(as.integer(file.size(fp)), as.integer(f$bytes))
+      if (!identical(sha256_file(fp), f$sha256) || !bytes_ok) {
+        corrupted <- c(corrupted, rel)
+      }
+    }
+  }
+  miss_core <- setdiff(ANALYSIS_REQUIRED_TABLES, rels)
+  missing <- unique(c(missing, miss_core))
+  if (length(missing) > 0L || length(corrupted) > 0L) {
+    msg <- paste(c(
+      if (length(missing)) paste("відсутні:", paste(missing, collapse = ", ")),
+      if (length(corrupted)) paste("пошкоджені/змінені:", paste(corrupted, collapse = ", "))
+    ), collapse = "; ")
+    return(fail_res(msg, missing = missing, corrupted = corrupted))
+  }
+
+  kr <- tryCatch(jsonlite::fromJSON(file.path(analysis_dir, "metadata", "key_results.json"), simplifyVector = TRUE), error = function(e) NULL)
+  if (is.null(kr) || !identical(as.character(kr$analysis_run_id), as.character(mf$analysis_run_id)) ||
+      !identical(as.character(kr$snapshot_id), as.character(mf$snapshot_id))) {
+    return(fail_res("key_results.json пошкоджено або не збігається за run_id / snapshot_id.", corrupted = "metadata/key_results.json"))
+  }
+
+  list(ok = TRUE, reason = "OK", missing = character(), corrupted = character(), rels = rels, verified_entries = mf$files)
+}
+
 # Єдиний спільний контракт перевірки analysis bundle (B2).
 verify_analysis_bundle <- function(analysis_dir,
                                    root = project_root(),
@@ -325,6 +379,7 @@ verify_analysis_bundle <- function(analysis_dir,
                                    expected_mode = NULL,
                                    require_notebooks = FALSE,
                                    require_report = FALSE,
+                                   require_stats_passed = NULL,
                                    verify_snapshot_chain = TRUE) {
   fail_res <- function(reason, missing = character(), corrupted = character(), mf = NULL) {
     list(ok = FALSE, reason = reason, missing = missing, corrupted = corrupted, manifest = mf)
@@ -369,51 +424,66 @@ verify_analysis_bundle <- function(analysis_dir,
     }
   }
 
-  # Перевірка всіх файлів маніфесту (path traversal, дублікати, sha256, bytes)
-  rels <- vapply(mf$files, function(f) as.character(f$path %||% ""), character(1))
-  if (anyDuplicated(rels) > 0L) {
-    return(fail_res("У analysis_manifest.json виявлено дубльовані файли.", corrupted = unique(rels[duplicated(rels)]), mf = mf))
+  # Перевірка цілісності всіх запечатаних файлів маніфесту
+  vf <- verify_sealed_manifest_files(analysis_dir, mf)
+  if (!isTRUE(vf$ok)) {
+    return(fail_res(vf$reason, missing = vf$missing, corrupted = vf$corrupted, mf = mf))
   }
-  missing <- character()
-  corrupted <- character()
-  for (f in mf$files) {
-    rel <- as.character(f$path %||% "")
-    if (!is_safe_rel_path(rel)) {
-      corrupted <- c(corrupted, rel)
-      next
+  rels <- vf$rels
+
+  req_stats <- if (is.null(require_stats_passed)) {
+    isTRUE(require_report) || isTRUE(require_notebooks) || identical(mf$mode, "research")
+  } else isTRUE(require_stats_passed)
+
+  if (identical(mf$stage_status$stats, "FAILED")) {
+    return(fail_res("Статистичний етап завершився технічною помилкою (stage_status$stats=FAILED).", mf = mf))
+  }
+  if (isTRUE(req_stats)) {
+    if (!identical(mf$stage_status$snapshot_verified, "PASSED") || !identical(mf$stage_status$stats, "PASSED")) {
+      return(fail_res(sprintf("Обов'язковий статистичний етап не має статусу PASSED (snapshot=%s, stats=%s).",
+                              mf$stage_status$snapshot_verified %||% "NONE", mf$stage_status$stats %||% "NONE"), mf = mf))
     }
-    fp <- file.path(analysis_dir, rel)
-    if (!file.exists(fp)) {
-      missing <- c(missing, rel)
-    } else {
-      bytes_ok <- is.null(f$bytes) || identical(as.integer(file.size(fp)), as.integer(f$bytes))
-      if (!identical(sha256_file(fp), f$sha256) || !bytes_ok) {
-        corrupted <- c(corrupted, rel)
+    sub_stages <- intersect(c("replication", "regression", "diagnostics", "robustness", "placebo"), names(mf$stage_status))
+    for (ss in sub_stages) {
+      val <- mf$stage_status[[ss]]
+      if (!identical(val, "PASSED")) {
+        return(fail_res(sprintf("Під-етап '%s' не пройшов технічну перевірку (фактично: %s).", ss, as.character(val %||% "NONE")), mf = mf))
       }
     }
   }
-  miss_core <- setdiff(ANALYSIS_REQUIRED_TABLES, rels)
-  missing <- unique(c(missing, miss_core))
-  if (length(missing) > 0L || length(corrupted) > 0L) {
-    msg <- paste(c(
-      if (length(missing)) paste("відсутні:", paste(missing, collapse = ", ")),
-      if (length(corrupted)) paste("пошкоджені/небезпечні:", paste(corrupted, collapse = ", "))
-    ), collapse = "; ")
-    return(fail_res(msg, missing = missing, corrupted = corrupted, mf = mf))
+
+  if (isTRUE(require_notebooks)) {
+    if (!identical(mf$stage_status$notebooks, "PASSED")) {
+      return(fail_res(sprintf("Етап Notebook не має статусу PASSED (фактично: %s).", mf$stage_status$notebooks %||% "NONE"), mf = mf))
+    }
+    exp_nbs <- paste0("notebooks/", EXPECTED_CANONICAL_NOTEBOOKS)
+    miss_nbs <- setdiff(exp_nbs, rels)
+    if (length(miss_nbs) > 0L) {
+      return(fail_res(paste("У bundle бракує виконаних канонічних Notebook:", paste(miss_nbs, collapse = ", ")),
+                      missing = miss_nbs, mf = mf))
+    }
   }
 
-  # Зіставлення key_results.json з маніфестом
-  kr <- tryCatch(jsonlite::fromJSON(file.path(analysis_dir, "metadata", "key_results.json"), simplifyVector = TRUE), error = function(e) NULL)
-  if (is.null(kr) || !identical(as.character(kr$analysis_run_id), as.character(mf$analysis_run_id)) ||
-      !identical(as.character(kr$snapshot_id), as.character(mf$snapshot_id))) {
-    return(fail_res("key_results.json пошкоджено або не збігається за run_id / snapshot_id.", corrupted = "metadata/key_results.json", mf = mf))
-  }
-
-  if (isTRUE(require_notebooks) && !identical(mf$stage_status$notebooks, "PASSED")) {
-    return(fail_res(sprintf("Етап Notebook не має статусу PASSED (фактично: %s).", mf$stage_status$notebooks %||% "NONE"), mf = mf))
-  }
-  if (isTRUE(require_report) && !identical(mf$stage_status$report, "PASSED")) {
-    return(fail_res(sprintf("Етап Quarto-звіту не має статусу PASSED (фактично: %s).", mf$stage_status$report %||% "NONE"), mf = mf))
+  if (isTRUE(require_report)) {
+    if (!identical(mf$stage_status$report, "PASSED")) {
+      return(fail_res(sprintf("Етап Quarto-звіту не має статусу PASSED (фактично: %s).", mf$stage_status$report %||% "NONE"), mf = mf))
+    }
+    rep_rel <- as.character(mf$report_file %||% "")
+    if (!nzchar(rep_rel) || !is_safe_rel_path(rep_rel) || !startsWith(rep_rel, "report/") || !(rep_rel %in% rels)) {
+      return(fail_res("У дослідницькому bundle відсутній запечатаний HTML-звіт (manifest$report_file).", missing = "report/Report.html", mf = mf))
+    }
+    rep_meta_rel <- "report/report_meta.json"
+    if (!(rep_meta_rel %in% rels)) {
+      return(fail_res("У bundle відсутній report/report_meta.json.", missing = rep_meta_rel, mf = mf))
+    }
+    rep_meta <- tryCatch(jsonlite::fromJSON(file.path(analysis_dir, rep_meta_rel), simplifyVector = TRUE), error = function(e) NULL)
+    rep_fp <- file.path(analysis_dir, rep_rel)
+    if (is.null(rep_meta) || !file.exists(rep_fp) ||
+        !identical(as.character(rep_meta$sha256), sha256_file(rep_fp)) ||
+        !identical(as.integer(rep_meta$bytes), as.integer(file.size(rep_fp)))) {
+      return(fail_res("Метадані report/report_meta.json не збігаються з HTML-файлом звіту в bundle.",
+                      corrupted = c(rep_rel, rep_meta_rel), mf = mf))
+    }
   }
 
   if (isTRUE(verify_snapshot_chain)) {
@@ -453,22 +523,30 @@ verify_analysis_bundle <- function(analysis_dir,
 }
 
 write_analysis_manifest <- function(adir, manifest) {
+  mf_path <- file.path(adir, "analysis_manifest.json")
+  if (file.exists(mf_path)) {
+    cur <- tryCatch(jsonlite::fromJSON(mf_path, simplifyVector = FALSE), error = function(e) NULL)
+    if (!is.null(cur) && identical(cur$lifecycle_state, "PUBLISHED")) {
+      stop("Заборонено перезаписувати manifest вже опублікованого запуску!", call. = FALSE)
+    }
+  }
   files <- sort(gsub("\\\\", "/", list.files(adir, recursive = TRUE)))
-  files <- files[files != "analysis_manifest.json"]
+  files <- files[!grepl("^analysis_manifest\\.json(\\.bak)?$|\\.tmp\\.", files)]
   fl <- lapply(files, function(rel) {
     fp <- file.path(adir, rel)
     list(path = rel, sha256 = sha256_file(fp), bytes = as.integer(file.size(fp)))
   })
   manifest$files <- fl
-  mf_path <- file.path(adir, "analysis_manifest.json")
   atomic_write_text(to_json(manifest, pretty = TRUE), mf_path, keep_backup = TRUE)
-  # analysis_manifest.json.bak не входить у manifest$files (ігнорується)
   mf_path
 }
 
 publish_analysis_staging <- function(staging_dir, final_dir, metadata, required_rel_paths = ANALYSIS_REQUIRED_TABLES,
                                      root = project_root(), publish_pointer = FALSE,
                                      test_mode = FALSE) {
+  if (isTRUE(publish_pointer)) {
+    stop("Негайна публікація без окремо виконаних Notebook та Quarto-звіту заборонена (B1).", call. = FALSE)
+  }
   if (!dir.exists(staging_dir)) stop("Staging-директорія не існує: ", staging_dir, call. = FALSE)
   missing_req <- required_rel_paths[!file.exists(file.path(staging_dir, required_rel_paths))]
   if (length(missing_req) > 0L) {
@@ -508,67 +586,133 @@ publish_analysis_staging <- function(staging_dir, final_dir, metadata, required_
   if (!isTRUE(ok_mv) || !dir.exists(final_dir)) {
     stop("Не вдалося атомарно перемістити результати аналізу у ", final_dir, call. = FALSE)
   }
-
-  if (!test_mode && isTRUE(publish_pointer)) {
-    promote_published_research(root = root, analysis_dir = final_dir)
-  }
   invisible(final_dir)
 }
 
-record_notebooks_completion <- function(analysis_dir, executed_nb_paths, status = "PASSED") {
+record_notebooks_completion <- function(analysis_dir, executed_nb_paths, status = "PASSED", root = project_root()) {
   mf_path <- file.path(analysis_dir, "analysis_manifest.json")
+  if (!file.exists(mf_path)) stop("Відсутній analysis_manifest.json: ", analysis_dir, call. = FALSE)
   mf <- jsonlite::fromJSON(mf_path, simplifyVector = FALSE)
+  if (identical(mf$lifecycle_state, "PUBLISHED") || identical(mf$stage_status$published, "PASSED")) {
+    stop("Заборонено змінювати вже опублікований run! Створіть новий analysis_run_id.", call. = FALSE)
+  }
+  if (identical(mf$stage_status$notebooks, "PASSED") || !identical(mf$lifecycle_state, "STATS_COMPLETED")) {
+    stop(sprintf("Етап Notebook не може бути перезаписаний для run у стані '%s'. Створіть новий analysis_run_id.",
+                 mf$lifecycle_state %||% "unknown"), call. = FALSE)
+  }
+
+  # B3: Спочатку перевіряємо цілісність усіх попередніх запечатаних файлів ДО додавання нових!
+  vf <- verify_sealed_manifest_files(analysis_dir, mf)
+  if (!isTRUE(vf$ok)) {
+    stop("Попередні статистичні артефакти пошкоджено або змінено між етапами (блоковано повторне запечатування): ",
+         vf$reason, call. = FALSE)
+  }
+  if (!identical(mf$stage_status$stats, "PASSED")) {
+    stop("Неможливо зафіксувати Notebook: статистичний етап не має статусу PASSED.", call. = FALSE)
+  }
+
   nb_dir <- file.path(analysis_dir, "notebooks")
   ensure_dir(nb_dir)
+  copied_rels <- character()
   for (p in executed_nb_paths) {
-    if (file.exists(p)) file.copy(p, file.path(nb_dir, basename(p)), overwrite = TRUE)
+    if (!file.exists(p) || file.size(p) <= 0) {
+      stop("Виконаний Notebook відсутній або порожній: ", p, call. = FALSE)
+    }
+    dst <- file.path(nb_dir, basename(p))
+    if (!isTRUE(file.copy(p, dst, overwrite = TRUE)) || !file.exists(dst)) {
+      stop("Не вдалося зберегти виконаний Notebook у bundle: ", basename(p), call. = FALSE)
+    }
+    copied_rels <- c(copied_rels, paste0("notebooks/", basename(p)))
   }
+  miss_exp <- setdiff(paste0("notebooks/", EXPECTED_CANONICAL_NOTEBOOKS), copied_rels)
+  if (identical(status, "PASSED") && length(miss_exp) > 0L) {
+    stop("Не передано всі 6 канонічних Notebook: ", paste(miss_exp, collapse = ", "), call. = FALSE)
+  }
+
+  new_entries <- lapply(sort(unique(copied_rels)), function(rel) {
+    fp <- file.path(analysis_dir, rel)
+    list(path = rel, sha256 = sha256_file(fp), bytes = as.integer(file.size(fp)))
+  })
   mf$stage_status$notebooks <- status
   mf$notebooks_utc <- utc_iso()
-  if (identical(status, "PASSED") && identical(mf$lifecycle_state, "STATS_COMPLETED")) {
+  if (identical(status, "PASSED")) {
     mf$lifecycle_state <- "NOTEBOOKS_COMPLETED"
   }
-  files <- sort(gsub("\\\\", "/", list.files(analysis_dir, recursive = TRUE)))
-  files <- files[!grepl("^analysis_manifest\\.json(\\.bak)?$|\\.tmp\\.", files)]
-  mf$files <- lapply(files, function(rel) {
-    fp <- file.path(analysis_dir, rel)
-    list(path = rel, sha256 = sha256_file(fp), bytes = as.integer(file.size(fp)))
-  })
+  mf$files <- c(vf$verified_entries, new_entries)
   atomic_write_text(to_json(mf, pretty = TRUE), mf_path, keep_backup = TRUE)
   invisible(mf_path)
 }
 
-record_report_completion <- function(analysis_dir, report_path = NULL, status = "PASSED") {
+record_report_completion <- function(analysis_dir, report_path = NULL, status = "PASSED", root = project_root()) {
   mf_path <- file.path(analysis_dir, "analysis_manifest.json")
+  if (!file.exists(mf_path)) stop("Відсутній analysis_manifest.json: ", analysis_dir, call. = FALSE)
   mf <- jsonlite::fromJSON(mf_path, simplifyVector = FALSE)
-  if (!is.null(report_path) && file.exists(report_path)) {
-    rep_dir <- file.path(analysis_dir, "report")
-    ensure_dir(rep_dir)
-    # Зберігаємо компактний паспорт і sha256 згенерованого HTML, не дублюючи багатомегабайтний файл усередині repo
-    rep_meta <- list(
-      file = basename(report_path),
-      sha256 = sha256_file(report_path),
-      bytes = as.integer(file.size(report_path)),
-      rendered_utc = utc_iso()
-    )
-    atomic_write_text(to_json(rep_meta, pretty = TRUE), file.path(rep_dir, "report_meta.json"), keep_backup = TRUE)
+  if (identical(mf$lifecycle_state, "PUBLISHED") || identical(mf$stage_status$published, "PASSED")) {
+    stop("Заборонено змінювати вже опублікований run! Створіть новий analysis_run_id.", call. = FALSE)
   }
-  mf$stage_status$report <- status
-  mf$report_utc <- utc_iso()
-  if (identical(status, "PASSED")) {
-    mf$lifecycle_state <- "REPORT_COMPLETED"
+  if (identical(mf$stage_status$report, "PASSED") || identical(mf$lifecycle_state, "REPORT_COMPLETED")) {
+    stop("У цьому run уже зафіксовано HTML-звіт; створіть новий analysis_run_id для повторного запуску.", call. = FALSE)
   }
-  files <- sort(gsub("\\\\", "/", list.files(analysis_dir, recursive = TRUE)))
-  files <- files[!grepl("^analysis_manifest\\.json(\\.bak)?$|\\.tmp\\.", files)]
-  mf$files <- lapply(files, function(rel) {
+
+  # B3: Спочатку перевіряємо цілісність усіх попередніх запечатаних файлів (таблиці + Notebook)!
+  vf <- verify_sealed_manifest_files(analysis_dir, mf)
+  if (!isTRUE(vf$ok)) {
+    stop("Артефакти попередніх етапів пошкоджено або змінено (блоковано запечатування звіту): ",
+         vf$reason, call. = FALSE)
+  }
+  if (!identical(mf$stage_status$stats, "PASSED")) {
+    stop("Неможливо зафіксувати звіт: статистичний етап не має статусу PASSED.", call. = FALSE)
+  }
+  if (!isTRUE(mf$is_test_mode) && !identical(mf$stage_status$notebooks, "PASSED")) {
+    stop("У Research Mode неможливо зафіксувати звіт без завершених Notebook 00–05.", call. = FALSE)
+  }
+
+  if (!identical(status, "PASSED") || is.null(report_path) || !file.exists(report_path) || file.size(report_path) <= 0) {
+    stop("Для фіксації етапу звіту потрібен валідний непустий HTML-файл report_path.", call. = FALSE)
+  }
+
+  rep_dir <- file.path(analysis_dir, "report")
+  ensure_dir(rep_dir)
+  rep_name <- basename(report_path)
+  rep_rel <- paste0("report/", rep_name)
+  rep_dst <- file.path(rep_dir, rep_name)
+  tmp_copy <- paste0(rep_dst, ".tmp.", Sys.getpid())
+  if (!isTRUE(file.copy(report_path, tmp_copy, overwrite = TRUE))) {
+    unlink(tmp_copy, force = TRUE)
+    stop("Не вдалося скопіювати HTML-звіт у директорію run: ", rep_dst, call. = FALSE)
+  }
+  if (!isTRUE(atomic_replace_file_safe(tmp_copy, rep_dst, keep_backup = FALSE)) || !file.exists(rep_dst)) {
+    unlink(tmp_copy, force = TRUE)
+    stop("Не вдалося атомарно зберегти HTML-звіт у bundle: ", rep_dst, call. = FALSE)
+  }
+
+  rep_meta <- list(
+    file = rep_name,
+    rel_path = rep_rel,
+    sha256 = sha256_file(rep_dst),
+    bytes = as.integer(file.size(rep_dst)),
+    rendered_utc = utc_iso()
+  )
+  meta_rel <- "report/report_meta.json"
+  atomic_write_text(to_json(rep_meta, pretty = TRUE), file.path(analysis_dir, meta_rel), keep_backup = FALSE)
+
+  new_entries <- lapply(c(rep_rel, meta_rel), function(rel) {
     fp <- file.path(analysis_dir, rel)
     list(path = rel, sha256 = sha256_file(fp), bytes = as.integer(file.size(fp)))
   })
+  mf$report_file <- rep_rel
+  mf$stage_status$report <- status
+  mf$report_utc <- rep_meta$rendered_utc
+  mf$lifecycle_state <- "REPORT_COMPLETED"
+  mf$files <- c(vf$verified_entries, new_entries)
   atomic_write_text(to_json(mf, pretty = TRUE), mf_path, keep_backup = TRUE)
   invisible(mf_path)
 }
 
-promote_published_research <- function(root = project_root(), analysis_dir, require_notebooks = TRUE, require_report = FALSE) {
+promote_published_research <- function(root = project_root(), analysis_dir, require_notebooks = TRUE, require_report = TRUE) {
+  if (!isTRUE(require_notebooks) || !isTRUE(require_report)) {
+    stop("Публікація дослідження без перевірки виконаних Notebook та HTML-звіту заборонена (B1).", call. = FALSE)
+  }
   lock_h <- acquire_dir_lock(file.path(root, "outputs", ".publish.lockdir"), list(stage = "publish"))
   on.exit(release_dir_lock(lock_h), add = TRUE)
 
@@ -576,12 +720,20 @@ promote_published_research <- function(root = project_root(), analysis_dir, requ
     analysis_dir = analysis_dir,
     root = root,
     expected_mode = "research",
-    require_notebooks = require_notebooks,
-    require_report = require_report,
+    require_notebooks = TRUE,
+    require_report = TRUE,
+    require_stats_passed = TRUE,
     verify_snapshot_chain = TRUE
   )
   if (!isTRUE(vb$ok)) {
     stop("Публікацію заблоковано — candidate run не пройшов перевірку цілісності: ", vb$reason, call. = FALSE)
+  }
+  if (identical(vb$manifest$lifecycle_state, "PUBLISHED")) {
+    stop("Заборонено повторно мутувати вже опублікований run! Створіть новий analysis_run_id.", call. = FALSE)
+  }
+  if (!identical(vb$manifest$lifecycle_state, "REPORT_COMPLETED")) {
+    stop(sprintf("Для публікації потрібен lifecycle_state='REPORT_COMPLETED' (фактично: '%s').",
+                 vb$manifest$lifecycle_state %||% "NONE"), call. = FALSE)
   }
 
   mf <- vb$manifest
@@ -602,6 +754,7 @@ promote_published_research <- function(root = project_root(), analysis_dir, requ
     snapshot_id = mf$snapshot_id,
     analysis_run_id = mf$analysis_run_id,
     research_dir = rel_dir,
+    report_file = mf$report_file,
     analysis_manifest_sha256 = sha256_file(mf_path),
     snapshot_manifest_sha256 = mf$snapshot_manifest_sha256,
     protocol_version = mf$protocol_version,
