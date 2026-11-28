@@ -14,7 +14,7 @@
 # 3. Поетапний збір із resume: каталог -> пілот (1 000) -> огляд пілоту -> основний збір -> snapshot
 .\scripts\run.ps1 --stage=collect --max-minutes=240
 
-# 4. Повний статистичний аналіз і виконання Notebook 00-05 (без мережі Steam)
+# 4. Повний статистичний аналіз і виконання Notebook 00-05 (без мережі Steam; --only-stats лише таблиці; --test-mode для QA)
 .\scripts\run.ps1 --stage=analyze
 
 # 5. Збирання наукового звіту Quarto (та презентації, якщо погоджена)
@@ -45,5 +45,7 @@ notepad .Renviron
 - `Rscript scripts/collect_games.R --stage=pilot|main [--retry-schema] [--retry-forbidden]` — збір із resume
 - `Rscript scripts/review_pilot.R` — технічний звіт пілоту
 - `Rscript scripts/create_snapshot.R` — запечатування snapshot
+- `Rscript scripts/recheck_collection.R` — пост-збірна перевірка суворої валідності (`coming_soon = FALSE`) і план детермінованого дозбору
 - `Rscript scripts/verify_snapshot.R data/snapshots/<id>` — перевірка SHA-256
-- `Rscript scripts/run_analysis.R` — розрахунок таблиць `outputs/tables/` і `key_results.json`
+- `Rscript scripts/run_analysis.R` — ізольований розрахунок таблиць у `outputs/research/<snapshot_id>/<run_id>/` та оновлення `outputs/published_research.json`
+- `Rscript scripts/execute_notebooks.R` — виконання канонічних `notebooks/00..05.ipynb` у чистому R-ядрі (IRkernel)
