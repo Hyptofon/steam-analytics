@@ -20,7 +20,7 @@
 # 5. Рендеринг звіту Quarto та публікація в outputs/published_research.json після перевірки повного циклу
 .\scripts\run.ps1 --stage=render --analysis-dir=outputs/research/<snapshot_id>/<analysis_run_id>
 
-# (Альтернативно: явна публікація candidate run після завершених Notebook)
+# (Альтернативно: явна публікація candidate run після завершених Notebook і згенерованого HTML-звіту)
 .\scripts\run.ps1 --stage=publish --analysis-dir=outputs/research/<snapshot_id>/<analysis_run_id>
 
 # 6. Запуск інтерактивного Shiny Dashboard (Research Mode читає виключно published_research.json)
