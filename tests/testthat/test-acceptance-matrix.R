@@ -414,8 +414,9 @@ test_that("B5-B8: fail-closed порожній lockdir, глобальне бл�
   p_ply <- make_acceptance_project(ids = 101:130, target = 10L)
   on.exit(unlink(p_ply$root, recursive = TRUE, force = TRUE), add = TRUE)
   ctx_p <- virtual_context(p_ply$cfg)
-  source_state(ctx_p, "players")$open <- TRUE
-  source_state(ctx_p, "players")$halt_reason <- "mock_players_down"
+  st_ply <- source_state(ctx_p, "players")
+  st_ply$open <- TRUE
+  st_ply$halt_reason <- "mock_players_down"
   res_p <- collect_games(ctx_p, p_ply$cfg, p_ply$paths, p_ply$order, "main", "r_ply_down", with_players = TRUE)
   expect_equal(res_p$stop_reason, "target_reached")
   expect_equal(res_p$valid_games_in_prefix, 10L)
@@ -443,7 +444,6 @@ test_that("B5-B8: fail-closed порожній lockdir, глобальне бл�
   p_sch <- make_acceptance_project(ids = 101:130, target = 10L)
   on.exit(unlink(p_sch$root, recursive = TRUE, force = TRUE), add = TRUE)
   ctx_s <- virtual_context(p_sch$cfg)
-  # Перезаписуємо endpoint players поверненням schema_error (відсутнє поле response)
   bad_players_fn <- function(ctx, appid) {
     list(appid = as.integer(appid), source = "players", http_status = 200L, attempts = 1L,
          collected_at_utc = "2026-06-01T00:00:00Z", status = "schema_error",
@@ -457,9 +457,12 @@ test_that("B5-B8: fail-closed порожній lockdir, глобальне бл�
       expect_equal(res_s$valid_games_in_prefix, 10L)
     }
   )
-  # Повторний запуск коли вже є 10 terminal записів не витрачає зайвих запитів
-  ctx_resume <- virtual_context(p_sch$cfg)
-  res_res <- collect_games(ctx_resume, p_sch$cfg, p_sch$paths, p_sch$order, "main", "r_resume", with_players = TRUE)
+  # Окремий проект з уже зібраними 10 валідними записами (разом із players) -> 0 зайвих запитів
+  p_done <- make_acceptance_project(ids = 101:130, target = 10L)
+  on.exit(unlink(p_done$root, recursive = TRUE, force = TRUE), add = TRUE)
+  res_full <- collect_games(virtual_context(p_done$cfg), p_done$cfg, p_done$paths, p_done$order, "main", "r_f1", with_players = TRUE)
+  expect_equal(res_full$stop_reason, "target_reached")
+  res_res <- collect_games(virtual_context(p_done$cfg), p_done$cfg, p_done$paths, p_done$order, "main", "r_f2", with_players = TRUE)
   expect_equal(res_res$requests_made, 0L)
 
   # B6: Значний стрибок годинника вперед логується як WARN без збою
