@@ -17,21 +17,7 @@ is_valid_game_payload <- function(payload, cfg) {
   TRUE
 }
 
-is_pid_running <- function(pid) {
-  pid <- suppressWarnings(as.integer(pid))
-  if (is.na(pid) || pid <= 0L) return(FALSE)
-  if (.Platform$OS.type == "windows") {
-    out <- suppressWarnings(tryCatch(
-      system2("tasklist", c("/FI", sprintf("PID eq %d", pid), "/NH"), stdout = TRUE, stderr = FALSE),
-      error = function(e) character()
-    ))
-    any(grepl(sprintf("\\b%d\\b", pid), out))
-  } else {
-    file.exists(sprintf("/proc/%d", pid)) ||
-      identical(suppressWarnings(system2("kill", c("-0", as.character(pid)), stdout = FALSE, stderr = FALSE)), 0L)
-  }
-}
-
+# Використовує спільну is_pid_running() з R/utils.R без дублювання.
 acquire_collection_lock <- function(lock_path, stage = "main", collection_id = "main", use_project_lock = TRUE) {
   ensure_dir(dirname(lock_path))
   col_dir <- dirname(lock_path)
