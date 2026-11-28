@@ -164,14 +164,15 @@ test_that("P1-06: parse_release_date підтримує MDY (Aug 21, 2012), DMY,
   expect_true(all(is.na(r$date[8:11])))
 })
 
-test_that("P1-07: відсутні жанри й категорії дають NA, а не Non-Indie (FALSE) чи 0", {
-  ids <- c(101L, 900009L, 900005L)   # 900009 має ok без genres/categories/release_date; 900005 -> 404
-  x <- setup_mock_collection(ids, target = 2L)
-  x$order <- data.frame(rank = 1:3, appid = ids)
+test_that("P1-07: відсутні жанри, категорії й неповні платформи дають NA, а не Non-Indie (FALSE) чи 0", {
+  ids <- c(101L, 900012L, 900014L, 900005L)   # 900012: missing genres/categories/platforms; 900014: partial platforms
+  x <- setup_mock_collection(ids, target = 3L)
+  x$order <- data.frame(rank = 1:4, appid = ids)
   utils::write.csv(x$order, x$paths$order, row.names = FALSE)
   collect_games(virtual_context(x$cfg), x$cfg, x$paths, x$order, "pilot", "r1")
   g <- build_games_table(x$paths, ids, x$cfg, as.Date("2026-06-01"))
-  r_miss <- g[g$appid == 900009L, ]
+  r_miss <- g[g$appid == 900012L, ]
+  r_part <- g[g$appid == 900014L, ]
   r_404 <- g[g$appid == 900005L, ]
 
   expect_true(is.na(r_miss$genre_indie))
@@ -179,6 +180,8 @@ test_that("P1-07: відсутні жанри й категорії дають N
   expect_true(is.na(r_miss$has_single))
   expect_true(is.na(r_miss$has_multi))
   expect_true(is.na(r_miss$n_platforms))
+  expect_true(is.na(r_part$n_platforms))
+  expect_equal(r_part$n_platforms_confirmed, 1L)
   expect_true(is.na(r_404$genre_indie))
   expect_true(is.na(r_404$n_developers))
   expect_true(is.na(r_404$n_genres))
