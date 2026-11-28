@@ -122,9 +122,9 @@ plotly_steam_dark <- function(p, title = NULL, xlab = NULL, ylab = NULL, font_si
     plot_bgcolor = STEAM_PALETTE$bg_dark,
     font = list(size = font_size, color = STEAM_PALETTE$text_dark),
     xaxis = list(title = xlab, gridcolor = STEAM_PALETTE$grid_dark, zerolinecolor = STEAM_PALETTE$grid_dark,
-                 tickfont = list(size = font_size, color = STEAM_PALETTE$muted_dark)),
+                 tickfont = list(size = font_size, color = STEAM_PALETTE$muted_dark), automargin = TRUE),
     yaxis = list(title = ylab, gridcolor = STEAM_PALETTE$grid_dark, zerolinecolor = STEAM_PALETTE$grid_dark,
-                 tickfont = list(size = font_size, color = STEAM_PALETTE$muted_dark)),
-    margin = list(l = 80, r = 40, t = if (is.null(title)) 30 else 60, b = 70)
+                 tickfont = list(size = font_size, color = STEAM_PALETTE$muted_dark), automargin = TRUE),
+    margin = list(l = 95, r = 40, t = if (is.null(title)) 30 else 60, b = 70)
   )
 }
