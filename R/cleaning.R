@@ -155,14 +155,17 @@ build_games_table <- function(paths, ids, cfg, reference_date) {
   plat_m <- strict_lgl_field(function(x) x$platforms$mac, dp)
   plat_l <- strict_lgl_field(function(x) x$platforms$linux, dp)
 
-  # Перевірка цілісності булевих типів (включаючи прапорець із project_appdetails або пряму перевірку)
+  # Для старих записів (commit 11c261b без boolean_types_valid) НЕ позначаємо вихідний тип API як підтверджений:
+  # зберігаємо NA (неперевірений legacy-запис), а FALSE ставимо лише при підтвердженому порушенні типу (Етап E).
   stored_bool_ok <- strict_lgl_field(function(x) x$boolean_types_valid, dp)
   direct_bool_ok <- strict_lgl_type_ok(function(x) x$is_free, dp) &
                     strict_lgl_type_ok(function(x) x$release_date$coming_soon, dp) &
                     strict_lgl_type_ok(function(x) x$platforms$windows, dp) &
                     strict_lgl_type_ok(function(x) x$platforms$mac, dp) &
                     strict_lgl_type_ok(function(x) x$platforms$linux, dp)
-  bool_types_valid <- ifelse(is.na(stored_bool_ok), direct_bool_ok, stored_bool_ok & direct_bool_ok)
+  bool_types_valid <- ifelse(is.na(stored_bool_ok),
+                             ifelse(direct_bool_ok, NA, FALSE),
+                             stored_bool_ok & direct_bool_ok)
 
   currency <- chr(function(x) x$price_overview$currency, dp)
   init_raw <- num(function(x) x$price_overview$initial, dp); final_raw <- num(function(x) x$price_overview$final, dp)
