@@ -1,7 +1,7 @@
 # Пропозиція методологічного уточнення протоколу для Owner Acceptance (`v1.0.2`)
 
-> **Статус:** `PENDING_OWNER` (пропозиція для узгодження Owner).  
-> Чинний заморожений протокол `docs/REPLICATION_PROTOCOL.md` (`v1.0.1`) та `config/protocol_lock.json` (`SHA-256: 132b6e996054fa8e063dc5dd0b3702cb32090901df4d528d252c3edf919ff3e1`) **не змінювалися** без погодження Owner.
+> **Статус:** `APPROVED_AND_LOCKED_V1_0_2` (погоджено Owner **після завершення збору `10 000` ігор, але ДО створення фінального research snapshot та обчислення/перегляду емпіричних результатів**).  
+> Синхронізовано з [`docs/REPLICATION_PROTOCOL.md`](REPLICATION_PROTOCOL.md) (`v1.0.2`), `config/protocol_lock.json`, `R/analysis_robustness.R` (`evaluate_h2_decision()`), `notebooks/05_robustness.ipynb` та тестами. Початкова дата заморозки (`2026-11-27`) не змінювалася.
 
 ---
 
