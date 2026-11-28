@@ -253,14 +253,34 @@ if (stage == "doctor") {
     st1 <- system2(quarto, c("render", shQuote("report.qmd"), "--output", shQuote("Test_Report.html")))
     if (!identical(st1, 0L)) stop("Не вдалося зібрати тестовий Quarto-звіт.", call. = FALSE)
     test_rep <- file.path(out_dir, "Test_Report.html")
-    record_report_completion(adir, report_path = test_rep, status = "PASSED")
+    record_report_completion(adir, report_path = test_rep, status = "PASSED", root = root)
     cat("Тестовий звіт (TEST DATA — NOT RESEARCH RESULTS):", test_rep, "\n")
   } else {
-    st1 <- system2(quarto, c("render", shQuote(rep_qmd)))
+    # Рендеримо у тимчасову робочу папку, щоб НЕ перезаписувати reports/Report.html попередньої публікації до перевірки та promote
+    stage_rep_dir <- file.path(tempdir(), paste0("steam_render_", Sys.getpid()))
+    if (dir.exists(stage_rep_dir)) unlink(stage_rep_dir, recursive = TRUE, force = TRUE)
+    ensure_dir(stage_rep_dir)
+    on.exit(unlink(stage_rep_dir, recursive = TRUE, force = TRUE), add = TRUE)
+    file.copy(rep_qmd, file.path(stage_rep_dir, "report.qmd"), overwrite = TRUE)
+    bib <- file.path(root, "reports", "references.bib")
+    if (file.exists(bib)) file.copy(bib, file.path(stage_rep_dir, "references.bib"), overwrite = TRUE)
+    old_wd <- getwd(); on.exit(setwd(old_wd), add = TRUE)
+    setwd(stage_rep_dir)
+    st1 <- system2(quarto, c("render", shQuote("report.qmd"), "--output", shQuote("Report.html")))
+    setwd(old_wd)
     if (!identical(st1, 0L)) stop("Не вдалося зібрати reports/report.qmd.", call. = FALSE)
-    rep_html <- file.path(root, "reports", "Report.html")
-    record_report_completion(adir, report_path = rep_html, status = "PASSED")
+    rendered_html <- file.path(stage_rep_dir, "Report.html")
+    if (!file.exists(rendered_html)) stop("Quarto не створив Report.html.", call. = FALSE)
+    record_report_completion(adir, report_path = rendered_html, status = "PASSED", root = root)
     promote_published_research(root = root, analysis_dir = adir, require_notebooks = TRUE, require_report = TRUE)
+    # Локальна зручна копія прийнятого звіту оновлюється ЛИШЕ після успішного запечатування та публікації
+    pub_rep <- file.path(adir, "report", "Report.html")
+    conv_tmp <- file.path(root, "reports", paste0("Report.html.tmp.", Sys.getpid()))
+    if (isTRUE(file.copy(pub_rep, conv_tmp, overwrite = TRUE))) {
+      atomic_replace_file_safe(conv_tmp, file.path(root, "reports", "Report.html"), keep_backup = FALSE)
+    } else {
+      unlink(conv_tmp, force = TRUE)
+    }
     cat("Опубліковано фінальне дослідження (lifecycle=PUBLISHED) у outputs/published_research.json\n")
     pres_qmd <- file.path(root, "presentation", "presentation.qmd")
     if (file.exists(pres_qmd)) {
@@ -271,7 +291,7 @@ if (stage == "doctor") {
 } else if (stage == "publish") {
   adir <- cli_get(opts, "analysis-dir", NULL)
   if (is.null(adir) || !nzchar(adir)) stop("Для --stage=publish вкажіть --analysis-dir=<шлях>.", call. = FALSE)
-  ptr <- promote_published_research(root = root, analysis_dir = adir, require_notebooks = TRUE, require_report = FALSE)
+  ptr <- promote_published_research(root = root, analysis_dir = adir, require_notebooks = TRUE, require_report = TRUE)
   cat("Опубліковано run:", ptr$analysis_run_id, "| snapshot:", ptr$snapshot_id, "\n")
 } else if (stage == "dashboard") {
   app <- file.path(root, "dashboard", "app.R")
