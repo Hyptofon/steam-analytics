@@ -5,9 +5,11 @@ dashboard_load_snapshot_list <- function(root) {
 }
 
 dashboard_collection_lock_info <- function(root, collection = "main") {
+  ldir <- file.path(root, "data", "raw", collection, "collection.lockdir", "owner.json")
   lp <- file.path(root, "data", "raw", collection, "collection.lock")
-  if (!file.exists(lp)) return(list(locked = FALSE))
-  info <- tryCatch(jsonlite::fromJSON(lp, simplifyVector = FALSE), error = function(e) NULL)
+  target <- if (file.exists(ldir)) ldir else lp
+  if (!file.exists(target)) return(list(locked = FALSE))
+  info <- tryCatch(jsonlite::fromJSON(target, simplifyVector = FALSE), error = function(e) NULL)
   pid <- if (!is.null(info)) info$pid else NA_integer_
   alive <- !is.na(pid) && is_pid_running(pid)
   list(locked = alive, pid = pid, stage = if (!is.null(info)) info$stage else NA_character_,
@@ -39,11 +41,20 @@ dashboard_filter_games <- function(df, genre = "all", price_range = c(0, Inf), y
   df
 }
 
-dashboard_load_matched_research <- function(root, snapshot_id) {
+dashboard_load_matched_research <- function(root, snapshot_id, app_mode = "research") {
   if (is.null(snapshot_id) || !nzchar(snapshot_id)) return(list(ok = FALSE, reason = "Snapshot не обрано."))
   tryCatch({
-    an <- load_published_analysis(root = root, snapshot_id = snapshot_id,
-                                  analysis_dir = Sys.getenv("STEAM_ANALYSIS_DIR", ""))
+    if (identical(app_mode, "research")) {
+      an <- load_published_analysis(root = root, snapshot_id = snapshot_id,
+                                    analysis_dir = NULL, source_mode = "published",
+                                    verify_snapshot_chain = TRUE, require_notebooks = TRUE)
+    } else {
+      env_ad <- Sys.getenv("STEAM_ANALYSIS_DIR", "")
+      sm <- if (identical(Sys.getenv("STEAM_TEST_MODE", ""), "1")) "test" else if (nzchar(env_ad)) "candidate" else "published"
+      an <- load_published_analysis(root = root, snapshot_id = snapshot_id,
+                                    analysis_dir = if (nzchar(env_ad)) env_ad else NULL,
+                                    source_mode = sm, verify_snapshot_chain = TRUE, require_notebooks = FALSE)
+    }
     list(ok = TRUE, analysis = an)
   }, error = function(e) {
     list(ok = FALSE, reason = conditionMessage(e))
