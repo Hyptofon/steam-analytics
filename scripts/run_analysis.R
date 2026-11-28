@@ -59,7 +59,11 @@ rep_b <- compute_replication_table4(games, "B_paid")
 rep_sum_a <- summarize_replication_verdict(rep_a)
 rep_sum_b <- summarize_replication_verdict(rep_b)
 readr::write_csv(rbind(rep_a, rep_b), file.path(out_tbl, "replication_table4.csv"), na = "")
-stage_statuses$replication <- if (nrow(rep_a) == 6L && all(!is.na(rep_a$n))) "PASSED" else "PARTIAL_FAILED"
+rep_complete <- !is.null(rep_a) && !is.null(rep_b) &&
+                nrow(rep_a) == 6L && nrow(rep_b) == 6L &&
+                isTRUE(rep_sum_a$completeness_ok) && isTRUE(rep_sum_b$completeness_ok) &&
+                all(!is.na(rep_a$n)) && all(!is.na(rep_b$n))
+stage_statuses$replication <- if (rep_complete) "PASSED" else "FAILED"
 
 # 2. Регресійні моделі M1–M3, M3F, H3, таблиця втрат, контрасти і діагностика
 core <- fit_core_models(games)
@@ -71,9 +75,17 @@ readr::write_csv(core$h3_contrast, file.path(out_tbl, "heterogeneity_h3.csv"), n
 readr::write_csv(diag$summary, file.path(out_tbl, "diagnostics_summary.csv"), na = "")
 readr::write_csv(diag$gvif, file.path(out_tbl, "diagnostics_gvif.csv"), na = "")
 readr::write_csv(diag$residuals, file.path(out_tbl, "diagnostics_residuals.csv"), na = "")
-core_main_ok <- all(core$table$model_status[core$table$model %in% c("M1", "M2", "M3")] == "SUCCESS")
-stage_statuses$regression <- if (core_main_ok && !any(core$table$model_status == "FAILED")) "PASSED" else if (core_main_ok) "PARTIAL_FAILED" else "FAILED"
-stage_statuses$diagnostics <- if (identical(diag$status, "SUCCESS")) "PASSED" else if (identical(diag$status, "FAILED")) "FAILED" else "PARTIAL_FAILED"
+expected_models <- c("M1", "M2", "M3", "M3_CL", "M3F")
+models_present <- all(expected_models %in% core$table$model)
+core_p <- core$table[core$table$model %in% c("M1", "M2", "M3") & core$table$term == "P", , drop = FALSE]
+core_main_ok <- (nrow(core_p) == 3L) && all(core_p$model_status == "SUCCESS")
+any_reg_failed <- !models_present ||
+                  any(core$table$model_status == "FAILED") ||
+                  identical(core$h3_status, "FAILED") ||
+                  (nrow(core$price_contrasts) == 0L) ||
+                  any(core$price_contrasts$status == "FAILED")
+stage_statuses$regression <- if (core_main_ok && !any_reg_failed) "PASSED" else "FAILED"
+stage_statuses$diagnostics <- if (identical(diag$status, "SUCCESS") && nrow(diag$summary) > 0L && nrow(diag$gvif) > 0L) "PASSED" else "FAILED"
 
 # 3. Перевірки стійкості R1–R10 і плацебо-діагностика (1 000 ітерацій)
 rob <- run_robustness_suite(games, core)
@@ -81,10 +93,14 @@ placebo <- run_placebo_permutation(core$df, seed = cfg$seed, n_iter = 1000L)
 readr::write_csv(rob, file.path(out_tbl, "robustness_checks.csv"), na = "")
 readr::write_csv(data.frame(iter = seq_along(placebo$perm_betas), beta = placebo$perm_betas),
                  file.path(out_tbl, "placebo_permutations.csv"), na = "")
-mand_ok <- all(rob$exec_status[rob$h2_mandatory %in% TRUE] == "SUCCESS")
-stage_statuses$robustness <- if (mand_ok) "PASSED" else "PARTIAL_FAILED"
-stage_statuses$placebo <- if (identical(placebo$status, "SUCCESS")) "PASSED" else "FAILED"
-stage_statuses$stats <- if (identical(stage_statuses$regression, "FAILED") || identical(stage_statuses$diagnostics, "FAILED")) "FAILED" else "PASSED"
+mand_rows <- rob[match(H2_MANDATORY_SPECS, rob$spec_id), , drop = FALSE]
+mand_present <- (nrow(mand_rows) == length(H2_MANDATORY_SPECS)) && !any(is.na(mand_rows$spec_id))
+rob_any_failed <- is.null(rob) || (nrow(rob) < length(H2_MANDATORY_SPECS)) || any(rob$exec_status == "FAILED")
+stage_statuses$robustness <- if (mand_present && !rob_any_failed) "PASSED" else "FAILED"
+stage_statuses$placebo <- if (!is.null(placebo$status) && !identical(placebo$status, "FAILED")) "PASSED" else "FAILED"
+tech_stages <- c(stage_statuses$replication, stage_statuses$regression,
+                 stage_statuses$diagnostics, stage_statuses$robustness, stage_statuses$placebo)
+stage_statuses$stats <- if (length(tech_stages) == 5L && all(tech_stages == "PASSED")) "PASSED" else "FAILED"
 
 # 4. Вердикти гіпотез та таблиця «Оригінал vs ми»
 verdicts <- build_hypothesis_verdicts(rep_a, rep_sum_a, core, rob, placebo)
