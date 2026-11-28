@@ -32,18 +32,32 @@ is_pid_running <- function(pid) {
   }
 }
 
-acquire_collection_lock <- function(lock_path, stage = "main", collection_id = "main") {
+acquire_collection_lock <- function(lock_path, stage = "main", collection_id = "main", use_project_lock = TRUE) {
   ensure_dir(dirname(lock_path))
+  col_dir <- dirname(lock_path)
+  raw_parent <- dirname(col_dir)
+  proj_handle <- if (isTRUE(use_project_lock) && identical(basename(raw_parent), "raw")) {
+    acquire_dir_lock(file.path(raw_parent, ".collector.lockdir"),
+                     owner_info = list(stage = stage, collection_id = collection_id, scope = "project"))
+  } else NULL
+
   lock_dir <- paste0(lock_path, ".dir")
-  handle <- acquire_dir_lock(lock_dir, owner_info = list(stage = stage, collection_id = collection_id))
+  handle <- tryCatch(
+    acquire_dir_lock(lock_dir, owner_info = list(stage = stage, collection_id = collection_id)),
+    error = function(e) {
+      if (!is.null(proj_handle)) release_dir_lock(proj_handle)
+      stop(e)
+    }
+  )
   info <- list(pid = Sys.getpid(), token = handle$token, stage = stage, collection_id = collection_id, started_utc = utc_iso())
   atomic_write_text(to_json(info, pretty = TRUE), lock_path, keep_backup = FALSE)
-  structure(lock_path, dir_lock = handle)
+  structure(lock_path, dir_lock = handle, project_lock = proj_handle)
 }
 
 release_collection_lock <- function(lock_path) {
   if (is.null(lock_path)) return(invisible(TRUE))
   dir_handle <- attr(lock_path, "dir_lock")
+  proj_handle <- attr(lock_path, "project_lock")
   if (file.exists(lock_path)) {
     cur <- tryCatch(jsonlite::fromJSON(lock_path, simplifyVector = FALSE), error = function(e) NULL)
     if (is.null(cur) || identical(as.integer(cur$pid), as.integer(Sys.getpid()))) {
@@ -55,6 +69,9 @@ release_collection_lock <- function(lock_path) {
   } else {
     lock_dir <- paste0(as.character(lock_path), ".dir")
     if (dir.exists(lock_dir)) release_dir_lock(lock_dir)
+  }
+  if (!is.null(proj_handle)) {
+    release_dir_lock(proj_handle)
   }
   invisible(TRUE)
 }
@@ -116,6 +133,7 @@ collect_games <- function(ctx, cfg, paths, order, stage = c("pilot", "main"), ru
   valid_details_count <- 0L
   analysis_base_count <- 0L
   schema_streak <- c(appdetails = 0L, reviews = 0L, players = 0L)
+  players_disabled <- FALSE
   stop_reason <- "limit_reached"
   ranks_visited <- 0L
 
@@ -123,12 +141,36 @@ collect_games <- function(ctx, cfg, paths, order, stage = c("pilot", "main"), ru
     seen <<- c(seen, paste(rec$source, rec$status, sep = ":"))
     s <- rec$source
     schema_streak[[s]] <<- if (rec$status == "schema_error") schema_streak[[s]] + 1L else 0L
-    if (schema_streak[[s]] >= 5L) stop_reason <<- paste0("schema_changed:", s)
+    if (schema_streak[[s]] >= 5L) {
+      if (identical(s, "players")) {
+        if (!players_disabled) {
+          log_warn("Необов'язкове джерело 'players' повернуло 5 schema_error поспіль; вимкнено для решти запуску, збір details/reviews триває.")
+        }
+        players_disabled <<- TRUE
+      } else {
+        stop_reason <<- paste0("schema_changed:", s)
+      }
+    }
   }
-  step <- function(ts, ledger, fetch_fn, appid) {
+  step <- function(ts, ledger, fetch_fn, appid, optional = FALSE) {
     if (is_done(ts, appid)) return(list(skipped = TRUE))
     rec <- fetch_fn(ctx, appid)
-    if (rec$status %in% HALT_STATUSES) { stop_reason <<- rec$status; return(list(halt = TRUE)) }
+    if (identical(rec$status, "budget_exhausted")) {
+      stop_reason <<- rec$status
+      return(list(halt = TRUE))
+    }
+    if (rec$status %in% HALT_STATUSES) {
+      if (isTRUE(optional)) {
+        if (!players_disabled) {
+          log_warn(sprintf("Необов'язкове джерело '%s' повернуло '%s'; вимкнено для решти запуску, збір details/reviews триває.",
+                           rec$source %||% "players", rec$status))
+        }
+        players_disabled <<- TRUE
+        return(list(rec = rec, skipped = FALSE, optional_disabled = TRUE))
+      }
+      stop_reason <<- rec$status
+      return(list(halt = TRUE))
+    }
     ledger_append(ledger, rec, run_id)
     mark_after_record(ts, rec, max_failed_attempts)
     note(rec)
@@ -147,7 +189,7 @@ collect_games <- function(ctx, cfg, paths, order, stage = c("pilot", "main"), ru
         r <- latest_det[[key]]
         if (!is.null(r) && identical(r$status, "ok")) det_payload <- r$payload
       } else {
-        s <- step(ts_det, paths$details, fetch_appdetails, appid)
+        s <- step(ts_det, paths$details, fetch_appdetails, appid, optional = FALSE)
         if (isTRUE(s$halt) || stop_reason != "limit_reached") break
         if (identical(s$rec$status, "ok")) det_payload <- s$rec$payload
       }
@@ -155,14 +197,14 @@ collect_games <- function(ctx, cfg, paths, order, stage = c("pilot", "main"), ru
       if (!is_valid_game_payload(det_payload, cfg)) next
 
       if (with_reviews) {
-        s <- step(ts_rev, paths$reviews, function(c, a) fetch_review_summary(c, a, kind = cfg$reviews$endpoint_kind), appid)
+        s <- step(ts_rev, paths$reviews, function(c, a) fetch_review_summary(c, a, kind = cfg$reviews$endpoint_kind), appid, optional = FALSE)
         if (isTRUE(s$halt) || stop_reason != "limit_reached") break
         if (!isTRUE(s$skipped) && identical(s$rec$status, "ok")) {
           assign(key, TRUE, envir = rev_ok_env)
         }
       }
-      if (with_players) {
-        s <- step(ts_ply, paths$players, fetch_current_players, appid)
+      if (with_players && !players_disabled) {
+        s <- step(ts_ply, paths$players, fetch_current_players, appid, optional = TRUE)
         if (isTRUE(s$halt) || stop_reason != "limit_reached") break
       }
 
