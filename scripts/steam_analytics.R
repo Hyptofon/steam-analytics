@@ -218,7 +218,7 @@ if (stage == "doctor") {
     stop("Спроба зібрати офіційний Report.html на тестових результатах без --test-mode!", call. = FALSE)
   }
 
-  Sys.setenv(STEAM_ANALYSIS_DIR = adir, STEAM_TEST_MODE = if (test_mode) "1" else "0")
+  Sys.setenv(STEAM_ROOT = root, STEAM_ANALYSIS_DIR = adir, STEAM_TEST_MODE = if (test_mode) "1" else "0")
   rep_qmd <- file.path(root, "reports", "report.qmd")
   if (!file.exists(rep_qmd)) stop("Файл reports/report.qmd ще не створено.", call. = FALSE)
 
@@ -231,8 +231,7 @@ if (stage == "doctor") {
     if (file.exists(bib)) file.copy(bib, file.path(out_dir, "references.bib"), overwrite = TRUE)
     old_wd <- getwd(); on.exit(setwd(old_wd), add = TRUE)
     setwd(out_dir)
-    st1 <- system2(quarto, c("render", shQuote("report.qmd"), "--output", shQuote("Test_Report.html"),
-                             "-M", sprintf("steam-root=%s", shQuote(root))))
+    st1 <- system2(quarto, c("render", shQuote("report.qmd"), "--output", shQuote("Test_Report.html")))
     if (!identical(st1, 0L)) stop("Не вдалося зібрати тестовий Quarto-звіт.", call. = FALSE)
     cat("Тестовий звіт (TEST DATA — NOT RESEARCH RESULTS):", file.path(out_dir, "Test_Report.html"), "\n")
   } else {
