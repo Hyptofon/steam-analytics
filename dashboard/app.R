@@ -424,8 +424,20 @@ server <- function(input, output, session) {
 
   output$res_verdicts_dt <- renderDT({
     mr <- matched_research(); validate(need(mr$ok, mr$reason))
-    DT::datatable(mr$analysis$verdicts, class = "compact stripe",
-                  options = list(dom = "t", scrollX = TRUE, autoWidth = FALSE), rownames = FALSE)
+    DT::datatable(
+      mr$analysis$verdicts,
+      class = "compact stripe",
+      options = list(
+        dom = "t",
+        autoWidth = FALSE,
+        columnDefs = list(
+          list(width = "60px", targets = 0),
+          list(width = "24%", targets = c(1, 2, 4)),
+          list(width = "16%", targets = 3)
+        )
+      ),
+      rownames = FALSE
+    )
   })
 
   output$res_rep_plot <- renderPlotly({
@@ -439,7 +451,11 @@ server <- function(input, output, session) {
                                 array = ~(v1_ci_high - v1_spearman), arrayminus = ~(v1_spearman - v1_ci_low)),
                  marker = list(color = STEAM_PALETTE$cyan, size = 10)) |>
       add_markers(x = ~orig_r, y = ~grp, name = "Rizani 2023", marker = list(color = STEAM_PALETTE$amber, symbol = "diamond", size = 11))
-    plotly_steam_dark(p, xlab = "Коефіцієнт кореляції", ylab = "", font_size = 14)
+    plotly_steam_dark(p, xlab = "Коефіцієнт кореляції", ylab = "", font_size = 13) |>
+      plotly::layout(
+        margin = list(l = 140, r = 20, t = 40, b = 60),
+        legend = list(orientation = "h", x = 0, y = -0.22)
+      )
   })
 
   output$res_rob_plot <- renderPlotly({
