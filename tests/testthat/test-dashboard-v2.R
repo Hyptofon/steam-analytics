@@ -463,11 +463,76 @@ test_that("Dashboard V2: Research Context ізольований від живи
   expect_false(is.null(res_dlc_honest$api$coverage_note))
 
   # FIX-08: HTTP transport відмовляє без мережевого виклику при вичерпаному бюджеті квоти
+  # та відновлюється після завершення exhausted_until (скидає remaining == 0)
   rt_lim <- new_intel_runtime(root, cache_dir = tempfile("lim_cache_"))
   on.exit(unlink(rt_lim$cache_dir, recursive = TRUE, force = TRUE), add = TRUE)
   rt_lim$rate$steamidx$remaining <- 0L
   rt_lim$rate$steamidx$exhausted_until <- Sys.time() + 120
+  rt_lim$rate$steamidx$exhausted_kind <- "daily"
   r_lim <- intel_http_get_json(rt_lim, "steamidx", "https://public-api.steamidx.com/v1/usage")
   expect_false(r_lim$ok)
   expect_equal(r_lim$status, "rate_limit_budget_exhausted")
+
+  rt_lim$rate$steamidx$exhausted_until <- Sys.time() - 5
+  b_reset <- steamidx_check_and_reserve_budget(rt_lim)
+  expect_true(b_reset$allowed)
+  expect_true(is.na(rt_lim$rate$steamidx$remaining))
+  expect_null(rt_lim$rate$steamidx$exhausted_until)
+
+  # FIX-02 (SMALL): пошукова сесія НЕ стає initialized=TRUE після помилки й відновлюється при успіху
+  old_k3 <- Sys.getenv("STEAM_INDEX_API_KEY", unset = NA_character_)
+  on.exit({
+    if (is.na(old_k3)) Sys.unsetenv("STEAM_INDEX_API_KEY") else Sys.setenv(STEAM_INDEX_API_KEY = old_k3)
+  }, add = TRUE)
+  Sys.unsetenv("STEAM_INDEX_API_KEY")
+  rt_rec <- new_intel_runtime(root, cache_dir = tempfile("rec_search_"))
+  on.exit(unlink(rt_rec$cache_dir, recursive = TRUE, force = TRUE), add = TRUE)
+  s_fail <- fetch_remote_search_pages(rt_rec, "Portal", currency = "USD")
+  expect_false(s_fail$initialized)
+  # Підкладаємо кеш-відповідь (імітація відновлення мережі/ключа) і повторюємо без перезапуску runtime
+  sk_cache <- intel_cache_key("steamidx", "/v1/search", list(q = "Portal", currency = "USD", limit = 50L))
+  intel_cache_set(sk_cache, list(
+    data = list(list(appId = 400L, name = "Portal", type = "game", developer = "Valve", releaseYear = 2007L)),
+    meta = list(nextCursor = NULL)
+  ), provider = "steamidx", endpoint = "/v1/search", cache_dir = rt_rec$cache_dir)
+  s_ok <- fetch_remote_search_pages(rt_rec, "Portal", currency = "USD")
+  expect_true(s_ok$initialized)
+  expect_equal(nrow(s_ok$items), 1L)
+  expect_equal(s_ok$items$appid[1], 400L)
+
+  # FIX-03 (SMALL): list_cached_outside_by_type знаходить кешовані поза-вибіркові DLC незалежно від позиції у каталозі (>500)
+  dlc_cache_k <- intel_cache_key("steamidx", "/v1/apps/999001", list())
+  intel_cache_set(dlc_cache_k, list(data = list(appId = 999001L, name = "Far Out DLC", type = "dlc", isFree = FALSE)),
+                  provider = "steamidx", endpoint = "/v1/apps/999001", cache_dir = rt_rec$cache_dir)
+  far_cat <- data.frame(
+    appid = c(seq_len(600L) + 1000L, 999001L),
+    name = c(paste("App", seq_len(600L)), "Far Out DLC"),
+    in_research_sample = rep(FALSE, 601L),
+    stringsAsFactors = FALSE
+  )
+  res_far <- search_steam_catalog(rt_rec, "", snapshot_games = snap_mini, catalog_df = far_cat, type_filter = "dlc", scope_filter = "outside_only")
+  expect_equal(res_far$total_matches, 1L)
+  expect_equal(res_far$items$appid[1], 999001L)
+
+  # FIX-04 (SMALL): невалідна дата релізу і 0 відгуків не ламають Benchmark; ціна не переноситься на майбутнє без даних; 1 гра не дає база=100 для >1 вибраних
+  prof_edge <- list(appid = 777L, name = "Coming App", type = "game", is_free = TRUE,
+                    release_date = "Coming Soon", total_reviews = 0, positive_percent = 0)
+  vals_edge <- derive_game_benchmark_values(prof_edge)
+  expect_true(is.na(vals_edge$age_years))
+  expect_true(is.na(vals_edge$positive_share))
+  expect_error(benchmark_game_against_sample(prof_edge, data.frame(), snap_mini), NA)
+
+  al_one_of_two <- align_comparison_series(
+    list("10" = data.frame(at_utc = as.POSIXct(c("2026-11-20", "2026-11-21"), tz = "UTC"), players = c(100, 120)),
+         "20" = data.frame()),
+    value_col = "players", normalize_base100 = TRUE, metric_type = "players"
+  )
+  expect_false(al_one_of_two$can_normalize)
+
+  # Перевірка, що застаріла ціна (10 днів тому) не отримує штучну точку на сьогодні (ref_end_date)
+  p_pre_only <- data.frame(at_utc = as.POSIXct("2026-11-01 00:00:00", tz = "UTC"), final_price = 40)
+  al_pre <- align_comparison_series(list("10" = p_pre_only), "final_price", range_days = 7L,
+                                    metric_type = "price", carry_forward_price = TRUE,
+                                    ref_end_date = as.Date("2026-11-29"))
+  expect_false(as.Date("2026-11-29") %in% al_pre$df$day)
 })
