@@ -1,11 +1,11 @@
 {
   "schema_version": "delivery_manifest_v1",
-  "generated_utc": "2026-11-29T19:41:37Z",
+  "generated_utc": "2026-11-29T19:55:12Z",
   "project": "STEAM ANALYTICS",
   "author": "Войтюк Назарій Васильович",
   "group": "КН-41",
   "git_branch": "feat/final-academic-release",
-  "render_commit": "6f24b5b7d747364e7e90e6c97da9c0430efe76e2",
+  "render_commit": "8a865e5cd92afb7f4f8ad16267d5aac705f8fa0c",
   "r_version": "4.6.1",
   "quarto_version": "1.11.9",
   "sealed_research": {
@@ -40,13 +40,13 @@
     },
     {
       "path": "presentation/presentation.html",
-      "bytes": 8598038,
-      "sha256": "27f548f20990797c1e394cfc2c706bff0d91fad3b5debd9cf4c243ae894c28ee"
+      "bytes": 8599593,
+      "sha256": "cf72f3ecdfe91e145faa82fada3a5678bcea3d7fa30eae635691058f3e281319"
     },
     {
       "path": "presentation/defense_notes.md",
-      "bytes": 32298,
-      "sha256": "a1aef7453a499d3e7a8e7fd897b6ed6ea2c01ec4f41ce520903da874fe8108f0"
+      "bytes": 33848,
+      "sha256": "f0d01292342eb59680cc8b978efd5b6b21a3ef9f0b6c0be08816df52fb0b8772"
     },
     {
       "path": "presentation/defense_qa.md",
@@ -61,7 +61,7 @@
     {
       "path": "outputs/metadata/presentation_manifest.json",
       "bytes": 869,
-      "sha256": "fb22f7cced9fc01d0322ff29cca1a9332fa85a03068c92a4f3c22829321a6b49"
+      "sha256": "f7c3b83e14eaaf341940fb761a466523d8d0ae7047f3ea7723ce4b5400646d0a"
     },
     {
       "path": "outputs/metadata/independent_verification.csv",
@@ -119,7 +119,7 @@
       "sha256": "182ec5ecfccba8ed3a1ef1afc9df1c97752eb70645a0bda79472a74dd7b5fc52"
     }
   ],
-  "source_commit": "6f24b5b7d747364e7e90e6c97da9c0430efe76e2",
+  "source_commit": "8a865e5cd92afb7f4f8ad16267d5aac705f8fa0c",
   "git_dirty_at_render": false,
   "executed_notebooks_provenance": {
     "mode": "read-only-bundle (pre-generated against sealed research bundle; unchanged in PR #5 acceptance cycle)",
