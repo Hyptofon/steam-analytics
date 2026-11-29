@@ -113,7 +113,16 @@ game_intelligence_ui <- function(id) {
 
 game_intelligence_server <- function(id, runtime, ctx_rv, selected_appid_rv, on_add_compare) {
   moduleServer(id, function(input, output, session) {
-    force_refresh_rv <- reactiveVal(0L)
+    refresh_epoch_rv <- reactiveVal(0L)
+    seen_refresh <- list(core = 0L, players = 0L, prices = 0L, reviews = 0L, changes = 0L)
+
+    consume_bypass <- function(section_key) {
+      cur_ep <- refresh_epoch_rv()
+      if (cur_ep > (seen_refresh[[section_key]] %||% 0L)) {
+        seen_refresh[[section_key]] <<- cur_ep
+        TRUE
+      } else FALSE
+    }
 
     observeEvent(selected_appid_rv(), {
       aid <- selected_appid_rv()
@@ -132,7 +141,7 @@ game_intelligence_server <- function(id, runtime, ctx_rv, selected_appid_rv, on_
     })
 
     observeEvent(input$refresh_btn, {
-      force_refresh_rv(force_refresh_rv() + 1L)
+      refresh_epoch_rv(refresh_epoch_rv() + 1L)
     })
 
     observeEvent(input$add_cmp_btn, {
@@ -149,41 +158,87 @@ game_intelligence_server <- function(id, runtime, ctx_rv, selected_appid_rv, on_
       }
     })
 
-    bundle <- reactive({
+    # Progressive/lazy loading: базовий профіль + поточні ціни завантажуються для Overview/Benchmark;
+    # історія гравців, цін, відгуків і PICS завантажується лише при переході на відповідну вкладку!
+    core_rv <- reactive({
       aid <- selected_appid_rv()
       req(!is.null(aid), is.finite(aid), aid > 0L)
+      refresh_epoch_rv()
       ctx <- ctx_rv()
       games <- if (isTRUE(ctx$ok)) ctx$games else NULL
-      bypass <- force_refresh_rv() > 0L
-      res <- fetch_game_intelligence_bundle(
+      bypass <- consume_bypass("core")
+      fetch_game_core(
         runtime = runtime,
         app_id = aid,
         snapshot_games = games,
-        player_range = input$player_range %||% "30d",
-        price_currency = input$currency %||% "USD",
-        currencies = c("USD", "UAH", "EUR"),
+        currencies = unique(c(input$currency %||% "USD", "USD", "UAH", "EUR")),
         bypass_cache = bypass
       )
-      if (bypass) isolate(force_refresh_rv(0L))
-      res
+    })
+
+    players_hist_rv <- reactive({
+      b <- core_rv(); req(isTRUE(b$ok))
+      tab <- input$subtabs %||% "Overview"
+      req(tab %in% c("Players", "Events"))
+      refresh_epoch_rv()
+      bypass <- consume_bypass("players")
+      steamidx_players_history(runtime, b$appid, range = input$player_range %||% "30d", bypass_cache = bypass)
+    })
+
+    price_hist_rv <- reactive({
+      b <- core_rv(); req(isTRUE(b$ok))
+      tab <- input$subtabs %||% "Overview"
+      req(tab %in% c("Prices", "Events"))
+      refresh_epoch_rv()
+      bypass <- consume_bypass("prices")
+      steamidx_price_history(runtime, b$appid, currency = input$currency %||% "USD", limit = 100L, bypass_cache = bypass)
+    })
+
+    reviews_hist_rv <- reactive({
+      b <- core_rv(); req(isTRUE(b$ok))
+      tab <- input$subtabs %||% "Overview"
+      req(tab %in% c("Reviews", "Events"))
+      refresh_epoch_rv()
+      bypass <- consume_bypass("reviews")
+      steamidx_reviews_history(runtime, b$appid, bypass_cache = bypass)
+    })
+
+    changes_hist_rv <- reactive({
+      b <- core_rv(); req(isTRUE(b$ok))
+      tab <- input$subtabs %||% "Overview"
+      req(identical(tab, "Events"))
+      refresh_epoch_rv()
+      bypass <- consume_bypass("changes")
+      steamidx_changes(runtime, b$appid, limit = 50L, bypass_cache = bypass)
     })
 
     output$hero_ui <- renderUI({
-      b <- bundle()
+      b <- core_rv()
       if (!isTRUE(b$ok)) {
         return(div(class = "si-scope-banner warn", b$message %||% "Гру не знайдено."))
       }
       p <- b$profile
+      pr <- b$profile_res
       plats <- paste(c(
         if (isTRUE(p$platforms$windows)) "Windows",
         if (isTRUE(p$platforms$mac)) "macOS",
         if (isTRUE(p$platforms$linux)) "Linux"
       ), collapse = " · ")
+      req_cur <- toupper(input$currency %||% "USD")
       cur_p <- if (isTRUE(b$current_prices$ok) && nrow(b$current_prices$df) > 0L) {
-        sub_p <- b$current_prices$df[b$current_prices$df$currency == (input$currency %||% "USD"), , drop = FALSE]
-        if (nrow(sub_p) == 0L) b$current_prices$df[1, , drop = FALSE] else sub_p[1, , drop = FALSE]
+        sub_p <- b$current_prices$df[!is.na(b$current_prices$df$currency) & toupper(b$current_prices$df$currency) == req_cur, , drop = FALSE]
+        if (nrow(sub_p) > 0L) sub_p[1, , drop = FALSE] else NULL
       } else NULL
-      disc <- if (!is.null(cur_p)) cur_p$discount_percent %||% 0L else 0L
+      disc <- if (!is.null(cur_p)) cur_p$discount_percent %||% NA_integer_ else NA_integer_
+      src_badge <- if (identical(pr$source, "research_snapshot")) {
+        "Офлайн snapshot (не живий запит)"
+      } else if (isTRUE(pr$is_stale)) {
+        paste("Джерело:", pr$source, "· stale кеш")
+      } else if (isTRUE(pr$from_cache)) {
+        paste("Джерело:", pr$source, "· кеш")
+      } else {
+        paste("Джерело:", pr$source, "· живий")
+      }
 
       div(
         class = "si-game-hero",
@@ -195,7 +250,7 @@ game_intelligence_server <- function(id, runtime, ctx_rv, selected_appid_rv, on_
             span(class = "si-badge", toupper(p$type %||% "game")),
             if (is.finite(disc) && disc > 0L) span(class = "si-badge sale", sprintf("Знижка -%d%%", disc)),
             if (!is.na(p$steam_deck) && nzchar(p$steam_deck)) span(class = "si-badge", paste("Deck:", p$steam_deck)),
-            span(class = "si-badge", paste("Джерело:", b$profile_res$source))
+            span(class = paste("si-badge", if (isTRUE(pr$is_stale) || identical(pr$source, "research_snapshot")) "sale" else ""), src_badge)
           ),
           h2(style = "margin:6px 0 4px 0; font-weight:800;", p$name),
           div(style = "color:#A1A1AA; font-size:0.9rem; margin-bottom:10px;",
@@ -215,39 +270,60 @@ game_intelligence_server <- function(id, runtime, ctx_rv, selected_appid_rv, on_
     })
 
     output$intel_cache_meta <- renderText({
-      b <- bundle()
+      b <- core_rv()
       if (!isTRUE(b$ok)) return("")
       pr <- b$profile_res
-      st_lbl <- if (isTRUE(pr$is_stale)) "кеш (stale fallback)" else if (isTRUE(pr$from_cache)) "кеш (свіжий)" else "живий запит"
-      sprintf("Стан: %s · Завантажено: %s · Спостереження: %s",
-              st_lbl, pr$fetched_utc %||% "—", pr$observed_utc %||% "—")
+      st_lbl <- if (identical(pr$source, "research_snapshot")) {
+        "офлайн snapshot (не живий)"
+      } else if (isTRUE(pr$is_stale)) {
+        "кеш (stale fallback)"
+      } else if (isTRUE(pr$from_cache)) {
+        "кеш (свіжий)"
+      } else {
+        "живий запит"
+      }
+      sprintf("Профіль: %s (%s) · Завантажено: %s · Спостереження: %s",
+              pr$source %||% "—", st_lbl, pr$fetched_utc %||% "—", pr$observed_utc %||% "—")
     })
 
     output$overview_kpi <- renderUI({
-      b <- bundle(); req(isTRUE(b$ok)); p <- b$profile
+      b <- core_rv(); req(isTRUE(b$ok)); p <- b$profile
+      req_cur <- toupper(input$currency %||% "USD")
       cur_df <- if (isTRUE(b$current_prices$ok)) b$current_prices$df else data.frame()
       c_row <- if (nrow(cur_df)) {
-        r <- cur_df[cur_df$currency == (input$currency %||% "USD"), , drop = FALSE]
-        if (nrow(r)) r[1, , drop = FALSE] else cur_df[1, , drop = FALSE]
+        r <- cur_df[!is.na(cur_df$currency) & toupper(cur_df$currency) == req_cur, , drop = FALSE]
+        if (nrow(r) > 0L) r[1, , drop = FALSE] else NULL
       } else NULL
-      p_txt <- if (!is.null(c_row)) fmt_currency_val(c_row$final_price, c_row$currency, c_row$price_state) else if (isTRUE(p$is_free)) "Безкоштовна (F2P)" else "—"
-      p_sub <- if (!is.null(c_row) && is.finite(c_row$discount_percent) && c_row$discount_percent > 0) {
+
+      p_txt <- if (!is.null(c_row)) {
+        fmt_currency_val(c_row$final_price, c_row$currency, c_row$price_state)
+      } else if (isTRUE(p$is_free)) {
+        "Безкоштовна (F2P)"
+      } else {
+        sprintf("Недоступно (%s)", req_cur)
+      }
+      p_sub <- if (!is.null(c_row) && is.finite(c_row$discount_percent %||% NA_real_) && c_row$discount_percent > 0L) {
         sprintf("Базова: %s (-%d%%)", fmt_currency_val(c_row$initial_price, c_row$currency, "paid"), c_row$discount_percent)
-      } else "Без активної знижки"
+      } else if (!is.null(c_row)) {
+        sprintf("Валюта: %s · %s", c_row$currency, if (isTRUE(b$current_prices$is_stale)) "stale кеш" else b$current_prices$fetched_utc %||% "ok")
+      } else {
+        "Немає даних для цієї валюти (без підміни регіону)"
+      }
 
       div(
         class = "si-kpi-grid",
         si_kpi_tile("Актуальна ціна", p_txt, p_sub, "lime"),
         si_kpi_tile("Поточний онлайн", fmt_int(p$current_players),
-                    if (is.finite(p$all_time_peak_players %||% NA_real_)) paste("Історичний пік (Steam Index):", fmt_int(p$all_time_peak_players)) else "Моментальне значення", "cyan"),
-        si_kpi_tile("Усього відгуків", fmt_int(p$total_reviews), p$review_summary %||% "Агреговано Steam", "uv"),
+                    if (is.finite(p$all_time_peak_players %||% NA_real_)) paste("Історичний пік (Steam Index):", fmt_int(p$all_time_peak_players))
+                    else paste("Станом на:", b$profile_res$observed_utc %||% "—"), "cyan"),
+        si_kpi_tile("Усього відгуків", fmt_int(p$total_reviews), p$review_summary %||% paste("Джерело:", b$profile_res$source), "uv"),
         si_kpi_tile("Позитивних оцінок", if (is.finite(p$positive_percent %||% NA_real_)) sprintf("%.1f%%", p$positive_percent) else "—",
                     if (is.finite(p$metacritic_score %||% NA_integer_)) paste("Metacritic:", p$metacritic_score) else "Користувацький рейтинг", "amber")
       )
     })
 
     output$overview_details <- renderUI({
-      b <- bundle(); req(isTRUE(b$ok)); p <- b$profile
+      b <- core_rv(); req(isTRUE(b$ok)); p <- b$profile
       tagList(
         p(style = "line-height:1.55; color:#E4E4E7;", if (nzchar(p$short_description)) p$short_description else "Опис недоступний."),
         tags$hr(style = "border-color:#2E2E38;"),
@@ -258,7 +334,7 @@ game_intelligence_server <- function(id, runtime, ctx_rv, selected_appid_rv, on_
     })
 
     output$reg_prices_dt <- renderDT({
-      b <- bundle(); req(isTRUE(b$ok))
+      b <- core_rv(); req(isTRUE(b$ok))
       df <- if (isTRUE(b$current_prices$ok)) b$current_prices$df else data.frame()
       validate(need(nrow(df) > 0, "Ціни для вибраних регіонів відсутні або гра недоступна"))
       tbl <- data.frame(
@@ -266,23 +342,23 @@ game_intelligence_server <- function(id, runtime, ctx_rv, selected_appid_rv, on_
         Стан = df$price_state,
         Базова = vapply(seq_len(nrow(df)), function(i) fmt_currency_val(df$initial_price[i], df$currency[i], df$price_state[i]), character(1)),
         Поточна = vapply(seq_len(nrow(df)), function(i) fmt_currency_val(df$final_price[i], df$currency[i], df$price_state[i]), character(1)),
-        Знижка = paste0(ifelse(is.na(df$discount_percent), 0L, df$discount_percent), "%"),
+        Знижка = ifelse(is.na(df$discount_percent), "—", paste0(df$discount_percent, "%")),
+        Оновлено = ifelse(!is.na(df$fetched_utc) & nzchar(df$fetched_utc), substr(df$fetched_utc, 1L, 16L), "—"),
         stringsAsFactors = FALSE
       )
       DT::datatable(tbl, class = "compact stripe", options = list(dom = "t", paging = FALSE), rownames = FALSE)
     })
 
-    # --- Players ---
+    # --- Players (lazy) ---
     pl_sum <- reactive({
-      b <- bundle(); req(isTRUE(b$ok))
-      summarize_player_analytics(b$players_history)
+      summarize_player_analytics(players_hist_rv())
     })
 
     output$players_kpi <- renderUI({
       s <- pl_sum()
       div(
         class = "si-kpi-grid",
-        si_kpi_tile("Поточний онлайн", fmt_int(s$current), "Моментальне значення", "cyan"),
+        si_kpi_tile("Поточний онлайн", fmt_int(s$current), if (isTRUE(s$is_stale)) "stale кеш" else "Моментальне значення", "cyan"),
         si_kpi_tile("Пік за період", fmt_int(s$peak), if (is.finite(s$all_time_peak %||% NA_real_)) paste("Абс. пік:", fmt_int(s$all_time_peak)) else "У межах періоду", "lime"),
         si_kpi_tile("Мінімум за період", fmt_int(s$min_val), paste("Точок:", s$n_points), "uv"),
         si_kpi_tile("Середнє за інтервалами", fmt_int(s$mean_sampled), if (is.finite(s$pct_change %||% NA_real_)) sprintf("Зміна за період: %+.1f%%", s$pct_change) else "—", "amber")
@@ -292,41 +368,46 @@ game_intelligence_server <- function(id, runtime, ctx_rv, selected_appid_rv, on_
     output$players_note <- renderText({ pl_sum()$note })
 
     output$players_plot <- renderPlotly({
-      b <- bundle(); req(isTRUE(b$ok))
-      pl <- b$players_history
+      pl <- players_hist_rv()
       validate(need(isTRUE(pl$ok) && nrow(pl$df) > 0, pl$message %||% "Історія онлайну для цього періоду недоступна."))
       d <- pl$df
       p <- plot_ly(d, x = ~at_utc, y = ~players, type = "scatter", mode = "lines",
-                   fill = "tozeroy", fillcolor = "rgba(56,189,248,0.14)",
+                   connectgaps = FALSE, fill = "tozeroy", fillcolor = "rgba(56,189,248,0.14)",
                    line = list(color = "#38BDF8", width = 2.2),
                    text = ~paste0(at_iso, "<br>Гравців: ", fmt_int(players)), hoverinfo = "text")
       plotly_intel_dark(p, xlab = "Час (UTC)", ylab = "Одночасні гравці")
     })
 
-    # --- Prices ---
+    # --- Prices (lazy) ---
     pr_sum <- reactive({
-      b <- bundle(); req(isTRUE(b$ok))
+      b <- core_rv(); req(isTRUE(b$ok))
       cur_df <- if (isTRUE(b$current_prices$ok)) b$current_prices$df else data.frame()
-      summarize_price_analytics(b$price_history, cur_df, input$currency %||% "USD")
+      summarize_price_analytics(price_hist_rv(), cur_df, input$currency %||% "USD")
     })
 
     output$prices_kpi <- renderUI({
       s <- pr_sum()
+      cur_txt <- if (isTRUE(s$current_available)) {
+        fmt_currency_val(s$current_final, s$currency, s$price_state)
+      } else if (is.finite(s$last_hist_final %||% NA_real_)) {
+        sprintf("%s (ост. істор.)", fmt_currency_val(s$last_hist_final, s$currency, "paid"))
+      } else {
+        sprintf("Недоступно (%s)", s$currency)
+      }
       div(
         class = "si-kpi-grid",
-        si_kpi_tile("Поточна ціна", fmt_currency_val(s$current_final, s$currency, s$price_state), paste("Валюта:", s$currency), "lime"),
+        si_kpi_tile("Актуальна ціна", cur_txt, paste("Валюта:", s$currency), "lime"),
         si_kpi_tile("Історичний мінімум", fmt_currency_val(s$hist_min, s$currency, "paid"), substr(s$hist_min_at %||% "", 1L, 10L), "cyan"),
         si_kpi_tile("Базовий максимум", fmt_currency_val(s$hist_max, s$currency, "paid"), "Серед зафіксованих змін", "uv"),
-        si_kpi_tile("Акції та знижки", sprintf("%d із %d змін", s$n_sales, s$n_changes),
-                    if (is.finite(s$sale_share_events %||% NA_real_)) sprintf("Частка знижок: %.0f%%", 100 * s$sale_share_events) else "—", "coral")
+        si_kpi_tile("Знижки серед змін", sprintf("%d із %d змін", s$discounted_events, s$n_changes),
+                    if (is.finite(s$discounted_share_events %||% NA_real_)) sprintf("Частка зі знижкою: %.0f%%", 100 * s$discounted_share_events) else "—", "coral")
       )
     })
 
     output$prices_note <- renderText({ pr_sum()$note })
 
     output$prices_plot <- renderPlotly({
-      b <- bundle(); req(isTRUE(b$ok))
-      ph <- b$price_history
+      ph <- price_hist_rv()
       validate(need(isTRUE(ph$ok) && nrow(ph$df) > 0, ph$message %||% "Історія цін недоступна або порожня."))
       d <- ph$df
       p <- plot_ly(d, x = ~at_utc, y = ~final_price, type = "scatter", mode = "lines+markers",
@@ -337,10 +418,10 @@ game_intelligence_server <- function(id, runtime, ctx_rv, selected_appid_rv, on_
       plotly_intel_dark(p, xlab = "Дата зміни (UTC)", ylab = paste("Ціна,", ph$currency))
     })
 
-    # --- Reviews ---
+    # --- Reviews (lazy) ---
     rv_sum <- reactive({
-      b <- bundle(); req(isTRUE(b$ok))
-      summarize_review_analytics(b$reviews_history, b$profile)
+      b <- core_rv(); req(isTRUE(b$ok))
+      summarize_review_analytics(reviews_hist_rv(), b$profile)
     })
 
     output$reviews_kpi <- renderUI({
@@ -358,34 +439,31 @@ game_intelligence_server <- function(id, runtime, ctx_rv, selected_appid_rv, on_
     output$reviews_note <- renderText({ rv_sum()$note })
 
     output$reviews_plot <- renderPlotly({
-      b <- bundle(); req(isTRUE(b$ok))
-      rh <- b$reviews_history
+      rh <- reviews_hist_rv()
       validate(need(isTRUE(rh$ok) && nrow(rh$df) > 0, rh$message %||% "Історія відгуків недоступна."))
       d <- rh$df
       p <- plot_ly(d, x = ~at_utc, y = ~total_reviews, type = "scatter", mode = "lines",
-                   name = "Усього відгуків", line = list(color = "#7955E8", width = 2.4)) |>
+                   connectgaps = FALSE, name = "Усього відгуків", line = list(color = "#7955E8", width = 2.4)) |>
         add_trace(x = ~at_utc, y = ~(100 * positive_share), yaxis = "y2", type = "scatter", mode = "lines",
-                  name = "Позитивних (%)", line = list(color = "#C9F54A", width = 2.0))
+                  connectgaps = FALSE, name = "Позитивних (%)", line = list(color = "#C9F54A", width = 2.0))
       plotly_intel_dark(p, xlab = "Дата (UTC)", ylab = "Накопичені відгуки") |>
         plotly::layout(yaxis2 = list(overlaying = "y", side = "right", title = "Позитивні (%)",
                                      tickfont = list(color = "#C9F54A"), gridcolor = "transparent"))
     })
 
-    # --- Events ---
+    # --- Events (lazy) ---
     ev_df <- reactive({
-      b <- bundle(); req(isTRUE(b$ok))
-      build_game_timeline_events(b$price_history, b$changes_history, b$players_history, b$reviews_history)
+      build_game_timeline_events(price_hist_rv(), changes_hist_rv(), players_hist_rv(), reviews_hist_rv())
     })
 
     output$events_plot <- renderPlotly({
-      b <- bundle(); req(isTRUE(b$ok))
-      pl <- b$players_history
+      pl <- players_hist_rv()
       ev <- ev_df()
       validate(need((isTRUE(pl$ok) && nrow(pl$df) > 0) || nrow(ev) > 0, "Немає історичних точок або подій для шкали."))
       p <- plot_ly()
       if (isTRUE(pl$ok) && nrow(pl$df) > 0) {
         p <- p |> add_trace(data = pl$df, x = ~at_utc, y = ~players, type = "scatter", mode = "lines",
-                            name = "Гравці онлайн", line = list(color = "#38BDF8", width = 2))
+                            connectgaps = FALSE, name = "Гравці онлайн", line = list(color = "#38BDF8", width = 2))
         if (nrow(ev) > 0) {
           t_min <- min(pl$df$at_utc); t_max <- max(pl$df$at_utc)
           ev_vis <- ev[ev$at_utc >= t_min & ev$at_utc <= t_max, , drop = FALSE]
@@ -410,14 +488,16 @@ game_intelligence_server <- function(id, runtime, ctx_rv, selected_appid_rv, on_
 
     # --- Market Benchmark ---
     bm_res <- reactive({
-      b <- bundle(); req(isTRUE(b$ok))
+      b <- core_rv(); req(isTRUE(b$ok))
       ctx <- ctx_rv(); req(isTRUE(ctx$ok))
       cur_df <- if (isTRUE(b$current_prices$ok)) b$current_prices$df else data.frame()
+      s_dt <- ctx$analysis$key_results$reference_date %||% substr(ctx$analysis$manifest$created_utc %||% "", 1L, 10L)
       benchmark_game_against_sample(
         profile = b$profile,
         prices_df = cur_df,
         snapshot_games = ctx$games,
         snapshot_row = b$snapshot_row,
+        snapshot_date = s_dt,
         peer_filters = list(
           genre = input$bm_genre %||% "all",
           age_band = input$bm_age %||% "all",
@@ -438,20 +518,24 @@ game_intelligence_server <- function(id, runtime, ctx_rv, selected_appid_rv, on_
 
     output$bm_snapshot_cmp <- renderUI({
       bm <- bm_res()
+      warn_ui <- if (!isTRUE(bm$type_compatible) && !is.null(bm$type_warning)) {
+        div(class = "si-scope-banner warn mt-2", bm$type_warning)
+      } else NULL
       if (is.null(bm$snapshot_comparison)) {
-        return(div(class = "small text-muted mt-2", bm$disclaimer))
+        return(tagList(warn_ui, div(class = "small text-muted mt-2", bm$disclaimer)))
       }
       sc <- bm$snapshot_comparison
       rows <- lapply(seq_len(nrow(sc)), function(i) {
         tags$tr(
           tags$td(sc$indicator[[i]]),
-          tags$td(sc$snapshot_2026_11_28[[i]]),
+          tags$td(sc$snapshot_value[[i]]),
           tags$td(sc$current_observed[[i]])
         )
       })
       tagList(
+        warn_ui,
         tags$hr(style = "border-color:#2E2E38;"),
-        h6("Зіставлення: зафіксований snapshot (2026-11-28) vs актуальні показники гри"),
+        h6(sprintf("Зіставлення: зафіксований snapshot (%s) vs актуальні показники гри", bm$snapshot_date)),
         tags$div(
           class = "table-responsive",
           tags$table(
@@ -459,7 +543,7 @@ game_intelligence_server <- function(id, runtime, ctx_rv, selected_appid_rv, on_
             tags$thead(
               tags$tr(
                 tags$th("Показник"),
-                tags$th("Snapshot (2026-11-28)"),
+                tags$th(sprintf("Snapshot (%s)", bm$snapshot_date)),
                 tags$th("Актуальні дані")
               )
             ),
