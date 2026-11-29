@@ -264,4 +264,36 @@ test_that("Dashboard V2: Research Context ізольований від живи
   css_txt <- paste(readLines(file.path(root, "dashboard", "www", "css", "intelligence.css"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
   expect_true(grepl("overflow:\\s*visible\\s*!important", css_txt))
   expect_true(grepl("\\.selectize-dropdown", css_txt))
+
+  # Перевірка роботи Контексту "Лише поза вибіркою" (порожній та текстовий запит, без мережі)
+  old_k2 <- Sys.getenv("STEAM_INDEX_API_KEY", unset = NA_character_)
+  on.exit({
+    if (is.na(old_k2)) Sys.unsetenv("STEAM_INDEX_API_KEY") else Sys.setenv(STEAM_INDEX_API_KEY = old_k2)
+  }, add = TRUE)
+  Sys.unsetenv("STEAM_INDEX_API_KEY")
+  rt_off <- new_intel_runtime(root, cache_dir = tempfile("off_search_"))
+  on.exit(unlink(rt_off$cache_dir, recursive = TRUE, force = TRUE), add = TRUE)
+
+  snap_mini <- data.frame(
+    appid = c(10L, 20L), name = c("Sample Alpha", "Sample Beta"),
+    type = c("game", "game"), developer_main = c("DevA", "DevB"),
+    release_date = as.Date(c("2020-01-01", "2021-01-01")),
+    current_players = c(100, 50), price_usd = c(9.99, 0), price_final_usd = c(9.99, 0),
+    discount_percent = c(0L, 0L), is_free = c(FALSE, TRUE), total_reviews = c(500, 200),
+    stringsAsFactors = FALSE
+  )
+  cat_mini <- data.frame(
+    appid = c(10L, 20L, 377160L, 730L),
+    name = c("Sample Alpha", "Sample Beta", "Fallout 4", "Counter-Strike 2"),
+    in_research_sample = c(TRUE, TRUE, FALSE, FALSE),
+    stringsAsFactors = FALSE
+  )
+  res_out_empty <- search_steam_catalog(rt_off, "", snapshot_games = snap_mini, catalog_df = cat_mini, scope_filter = "outside_only")
+  expect_equal(res_out_empty$total_matches, 2L)
+  expect_true(all(!res_out_empty$items$in_research_sample))
+  expect_setequal(res_out_empty$items$appid, c(377160L, 730L))
+
+  res_out_txt <- search_steam_catalog(rt_off, "Fallout", snapshot_games = snap_mini, catalog_df = cat_mini, scope_filter = "outside_only")
+  expect_equal(res_out_txt$total_matches, 1L)
+  expect_equal(res_out_txt$items$appid[1], 377160L)
 })
