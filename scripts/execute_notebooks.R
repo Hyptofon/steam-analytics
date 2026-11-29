@@ -9,9 +9,13 @@ source(file.path("R", "load_all.R"))
 opts <- parse_cli()
 root <- project_root()
 test_mode <- isTRUE(opts[["test-mode"]])
+read_only_bundle <- isTRUE(opts[["read-only-bundle"]])
 snap_dir <- cli_get(opts, "snapshot", NULL)
 out_dir <- cli_get(opts, "out-dir", NULL)
 analysis_dir <- cli_get(opts, "analysis-dir", NULL)
+if (read_only_bundle && (is.null(out_dir) || !nzchar(out_dir))) {
+  stop("При використанні --read-only-bundle необхідно задати окремий --out-dir поза запечатаним пакетом.", call. = FALSE)
+}
 
 ctx <- load_research_context(
   root = root,
@@ -129,7 +133,7 @@ if (!is.null(out_dir) && nzchar(out_dir) && dir.exists(work_nb_dir)) {
 
 ensure_dir(work_nb_dir)
 target_nbs <- file.path(work_nb_dir, EXPECTED_CANONICAL_NOTEBOOKS)
-if (!is.null(analysis_dir) && nzchar(analysis_dir) && dir.exists(file.path(analysis_dir, "notebooks")) &&
+if (!read_only_bundle && !is.null(analysis_dir) && nzchar(analysis_dir) && dir.exists(file.path(analysis_dir, "notebooks")) &&
     length(list.files(file.path(analysis_dir, "notebooks"), pattern = "\\.ipynb$")) > 0L) {
   stop("У запуску вже присутні виконані Notebook; створіть новий analysis_run_id (не перезаписуйте існуючий run).", call. = FALSE)
 }
@@ -173,7 +177,7 @@ for (nb_path in target_nbs) {
     stop("Помилка виконання Notebook ", basename(nb_path), " (код виходу ", st, ").", call. = FALSE)
   }
 }
-if (!is.null(analysis_dir) && nzchar(analysis_dir)) {
+if (!read_only_bundle && !is.null(analysis_dir) && nzchar(analysis_dir)) {
   record_notebooks_completion(analysis_dir, target_nbs, status = "PASSED", root = root)
 }
 cat("Усі", length(target_nbs), "Notebook успішно виконано в чистому ядрі R ->", work_nb_dir, "\n")
