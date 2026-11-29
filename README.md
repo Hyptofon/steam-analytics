@@ -3,7 +3,23 @@
 **Анатомія успіху відеоігор: зв'язок ціни та характеристик ігор із їхньою популярністю на платформі Steam**
 
 Університетський дослідницький проєкт із дисципліни **«Аналіз та візуалізація даних у R»**.
-Автор: **Войтюк Назарій Ігорович**, група **КН-41**. Мова реалізації: **R (4.6.1)**.
+Автор: **Войтюк Назарій Васильович**, група **КН-41**. Мова реалізації: **R (4.6.1)**.
+
+---
+
+## Швидкий гід для викладача (30 секунд)
+
+| Що перевірити | Файл / команда | Примітка |
+|---|---|---|
+| **Підсумковий науковий звіт** | [`reports/Report.html`](reports/Report.html) | Автономний HTML із текстом за Keith Head, рівняннями, таблицями та 9 перевіреними джерелами (`report.qmd`) |
+| **Презентація для захисту (14+8)** | [`presentation/presentation.html`](presentation/presentation.html) | Reveal.js `1280×720` офлайн (R Plotly + локальний MathJax, 14 основних + 8 резервних слайдів із блокуванням переходу в резерв) |
+| **Сценарій і Q&A до захисту** | [`presentation/defense_notes.md`](presentation/defense_notes.md), [`presentation/defense_qa.md`](presentation/defense_qa.md) | ~12.4 хв основного виступу (745 с планово) + 30 відповідей на запитання |
+| **Ноутбуки (етапи 00–05)** | [`notebooks/`](notebooks/) + `outputs/delivery/executed_notebooks/` | Канонічний код + копії, виконані read-only проти запечатаного bundle |
+| **Інтерактивний Dashboard V2** | `.\scripts\run.ps1 --stage=dashboard` | 4 робочі простори (`Market Overview`, `Game Explorer`, `Game Intelligence`, `Comparison Lab`) |
+| **Незалежна звірка 256 чисел** | `Rscript scripts/verify_empirical_results.R` | Перерахунок із сирого запечатаного snapshot без імпорту функцій аналізу (`256/256 PASS`, `max diff 2.22e-16`) |
+| **Паспорт доставки** | [`outputs/metadata/delivery_manifest.json`](outputs/metadata/delivery_manifest.json) | Повні SHA-256 хеші доставки, версії R/Quarto і перелік незмінних запечатаних артефактів |
+
+> Усі команди виконуються з **кореня репозиторію** (без прив'язки до абсолютних дисків на кшталт `E:\`). Для чистого розгортання R-середовища на новій машині за потреби вручну запустіть `Rscript -e "renv::restore()"` (навмисно не додаємо `.Rprofile` автоактивації, щоб не змінювати локальне оточення).
 
 ---
 
@@ -64,7 +80,7 @@ data/, logs/               локальні дані та журнали (поз
 
 ## Відтворення вже зібраного дослідження (без повторних Steam API-запитів)
 
-Для відтворення всіх розрахунків, ноутбуків, звіту, презентації та дашборду на наявному запечатаному snapshot без звернень до мережі:
+Для автономного перегляду та перевірки доставки **без зміни** запечатаного наукового bundle `20261128T195336Z_d3a272`:
 
 ```powershell
 # 1. Перевірка середовища, Quarto, IRkernel і протокольного замка v1.0.2
@@ -73,18 +89,21 @@ data/, logs/               локальні дані та журнали (поз
 # 2. Перевірка цілісності запечатаного snapshot (SHA-256)
 Rscript scripts/verify_snapshot.R --snapshot=data/snapshots/snapshot_20261128_a7799fb0
 
-# 3. Автономний запуск статистики + усіх 6 ноутбуків 00_data_collection .. 05_robustness (у порядку 00->05)
-.\scripts\run.ps1 --stage=analyze --snapshot=data/snapshots/snapshot_20261128_a7799fb0
-
-# 4. Збирання Quarto-звіту Report.html і Reveal.js презентації та запечатування PUBLISHED bundle
-.\scripts\run.ps1 --stage=render --analysis-dir=outputs/research/snapshot_20261128_a7799fb0/<run_id>
-
-# 5. Незалежний перерахунок результатів із першоджерела без функцій pipeline
+# 3. Незалежний перерахунок 256 показників із першоджерела без функцій pipeline
 Rscript scripts/verify_empirical_results.R
+
+# 4. Офлайн-виконання 6 ноутбуків (read-only проти запечатаного bundle)
+Rscript scripts/execute_notebooks.R --read-only-bundle --snapshot=data/snapshots/snapshot_20261128_a7799fb0 --analysis-dir=outputs/research/snapshot_20261128_a7799fb0/20261128T195336Z_d3a272 --out-dir=outputs/delivery/executed_notebooks
+
+# 5. Повторне збирання Report.html і Reveal.js презентації (читають published_research.json read-only)
+quarto render reports/report.qmd --output Report.html
+quarto render presentation/presentation.qmd
 
 # 6. Запуск інтерактивного Dashboard V2 (STEAM INTELLIGENCE PLATFORM)
 .\scripts\run.ps1 --stage=dashboard
 ```
+
+*(Додатково, лише для створення нового окремого дослідницького запуску замість запечатаного: `.\scripts\run.ps1 --stage=analyze --snapshot=data/snapshots/snapshot_20261128_a7799fb0` та `--stage=render`.)*
 
 ### Повний цикл збору з нуля (лише за потреби нового збору)
 
@@ -100,7 +119,7 @@ Copy-Item .Renviron.example .Renviron   # вставте 32-символьний
 
 ## Відтворюваність, тестування та Data Availability
 
-- **Тестування (`scripts/run_tests.R`):** **91 тест, 496 перевірок, 0 помилок, 0 пропущено, 0 попереджень** у `11` тестових файлах.
+- **Тестування:** базовий набір після мерджу PR #3/#4 (`scripts/run_tests.R`) мав `91` тест (`496` перевірок, `0` помилок); на фінальній релізній гілці пройдено цільовий набір [`tests/testthat/test-v2-audit-and-presentation.R`](tests/testthat/test-v2-audit-and-presentation.R) (`38/38 PASS`) + статичний/структурний аудит артефактів (детально в [`docs/VALIDATION.md`](docs/VALIDATION.md)).
 - **Незалежний перерахунок (`scripts/verify_empirical_results.R`):** **256 / 256 перевірок `PASS`** (`FAIL = 0`, максимальна числова різниця `2.22e-16`), таблиця: [`outputs/metadata/independent_verification.csv`](outputs/metadata/independent_verification.csv).
-- **Середовище:** `R 4.6.1`, `renv.lock` (`142` пакети; перевірено `renv::status(library = .libPaths()[1])` = узгоджено, із чесним обмеженням у [`docs/VALIDATION.md`](docs/VALIDATION.md) щодо того, що повне відновлення всіх 142 пакетів із нуля на порожній машині окремо не проводилось), `seed = 20261126`.
+- **Середовище:** `R 4.6.1`, `renv.lock` (`142` пакети; для відтворення на чистій машині потрібен ручний запуск `renv::restore()`, оскільки автоматичний `.Rprofile` навмисно відсутній — чесне обмеження повної інсталяції з нуля описано у [`docs/VALIDATION.md`](docs/VALIDATION.md)), `seed = 20261126`.
 - **Data Availability:** сирі та оброблені дані Steam (`data/`) не публікуються у відкритому Git-репозиторії відповідно до Умов Steam Web API і не мають ліцензії CC BY/MIT ([`docs/DATA_PROVENANCE.md`](docs/DATA_PROVENANCE.md)). Запечатаний snapshot (`data/snapshots/snapshot_20261128_a7799fb0/`) надається для академічної перевірки локально/приватно разом із `scripts/verify_snapshot.R`.
