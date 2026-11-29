@@ -12,7 +12,7 @@
 | **Банк запитань і термінів для захисту** | `presentation/defense_qa.md` | Детальні відповіді на 30+ типових запитань викладача + словник статистичних термінів |
 | **Канонічні ноутбуки (`00–05`)** | `notebooks/00_data_collection.ipynb` … `notebooks/05_robustness.ipynb` | Вихідний дослідницький код у 6 послідовних етапах (`IRkernel`) |
 | **Виконані ноутбуки (`executed_notebooks`)** | `outputs/research/snapshot_20261128_a7799fb0/<run_id>/executed_notebooks/*.ipynb` | Ноутбуки з реальними збереженими виводами й графіками (`NOTEBOOKS_COMPLETED`) |
-| **Інтерактивний Dashboard V2** | `dashboard/app.R` (`--stage=dashboard`) | **STEAM INTELLIGENCE PLATFORM**: `Market Overview`, `Game Explorer`, `Game Intelligence`, `Comparison Lab`, `Research Lab` (читає `outputs/published_research.json` read-only + Steam Index / Steam API on-demand) |
+| **Інтерактивний Dashboard V2** | `dashboard/app.R` (`--stage=dashboard`) | **STEAM INTELLIGENCE PLATFORM**: `Market Overview`, `Game Explorer`, `Game Intelligence`, `Comparison Lab` (читає `outputs/published_research.json` read-only + Steam Index / Steam API on-demand) |
 | **Незалежний перерахунок чисел** | `outputs/metadata/independent_verification.csv` | Машинозчитувана звірка (167 перевірок) за першоджерелом без функцій pipeline |
 | **Реєстр чисел презентації** | `outputs/metadata/presentation_sources.csv` | Трасування кожного числа презентації до конкретного файлу, ключа і `analysis_run_id` |
 | **Паспорт опублікованого запуску** | `outputs/published_research.json` і `<research_dir>/analysis_manifest.json` | SHA-256 хеші всіх таблиць, ноутбуків, звіту та зв'язок зі snapshot |
