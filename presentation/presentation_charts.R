@@ -189,7 +189,10 @@ make_plotly_s07_h1 <- function(m, variant = c("A_all", "B_paid"), height = 420) 
 # --- S08: Роль F2P — порівняння кореляцій Indie / мультиплеєр (Plotly) ---
 make_plotly_s08_f2p <- function(m, height = 410) {
   df <- data.frame(
-    variant = c("Усі ігри<br>(+ $0 F2P)", "Лише платні<br>(n = 161 < 200)"),
+    variant = c(
+      sprintf("Усі ігри<br>(n = %s, +$0 F2P)", m$fmt_int(m$h1$rep_a_ind_m$n)),
+      sprintf("Лише платні<br>(n = %s < 200)", m$fmt_int(m$h1$rep_b_ind_m$n))
+    ),
     rho = c(m$h1$rep_a_ind_m$v1_spearman, m$h1$rep_b_ind_m$v1_spearman),
     lo  = c(m$h1$rep_a_ind_m$v1_ci_low,  m$h1$rep_b_ind_m$v1_ci_low),
     hi  = c(m$h1$rep_a_ind_m$v1_ci_high, m$h1$rep_b_ind_m$v1_ci_high),
@@ -379,7 +382,7 @@ make_plotly_s12_placebo <- function(m, height = 420) {
              text = sprintf("<b>Спостережуване M2 = %.4f</b><br>емпіричне p = %.4f", obs_b, m$key_results$placebo$empirical_p),
              font = list(size = 20, color = BEYOND_PAL$coral_light)),
         list(x = 0, y = max_y * 0.92, xanchor = "center", showarrow = FALSE,
-             text = sprintf("1 000 перестановок (95%%: [%.3f; %.3f])", m$key_results$placebo$perm_q025, m$key_results$placebo$perm_q975),
+             text = sprintf("%s перестановок (95%%: [%.3f; %.3f])", m$fmt_int(m$key_results$placebo$n_valid_iters), m$key_results$placebo$perm_q025, m$key_results$placebo$perm_q975),
              font = list(size = 18, color = BEYOND_PAL$paper_muted))
       ),
       xaxis = list(title = list(text = "Перестановочний коефіцієнт ціни P* (страти вік × Indie)", font = list(size = 20)),
@@ -600,7 +603,8 @@ generate_all_presentation_charts <- function(m, charts_dir) {
     geom_point(color = BEYOND_PAL$uv_light, size = 4.2) +
     geom_text(aes(label = sprintf("%.4f", cooks_d)), hjust = -0.15, size = 4.0, fontface = "bold") +
     coord_flip() + ylim(0, max(inf$cooks_d) * 1.28) +
-    labs(title = "Топ-6 за Cook's Distance", subtitle = sprintf("Усі < 0.013 (далеко нижче 0.5–1.0); %d > 4/n", m$reg$cooks_gt_4n),
+    labs(title = "Топ-6 за Cook's Distance",
+         subtitle = sprintf("Макс. %.4f (нижче 0.5–1.0); %d > 4/n", m$reg$top1_infl$cooks_d[1], m$reg$cooks_gt_4n),
          x = NULL, y = "Cook's D") +
     theme_beyond_paper(base_size = 14) + theme(panel.grid.major.y = element_blank())
   p_b06 <- patchwork::wrap_plots(p_nl, p_ck, ncol = 2L) &
