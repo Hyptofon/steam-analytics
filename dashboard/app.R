@@ -37,7 +37,6 @@ ui <- bslib::page_navbar(
   bslib::nav_panel("02. Game Explorer", value = "explorer", game_explorer_ui("mod_explorer")),
   bslib::nav_panel("03. Game Intelligence", value = "intelligence", game_intelligence_ui("mod_intelligence")),
   bslib::nav_panel("04. Comparison Lab", value = "compare", comparison_lab_ui("mod_compare")),
-  bslib::nav_panel("05. Research Lab", value = "research", research_lab_ui("mod_research")),
   bslib::nav_spacer(),
   bslib::nav_item(
     div(
@@ -140,7 +139,6 @@ server <- function(input, output, session) {
   game_explorer_server("mod_explorer", runtime, ctx_rv, catalog_rv, explorer_query_rv, open_game_profile, add_to_comparison)
   game_intelligence_server("mod_intelligence", runtime, ctx_rv, selected_appid_rv, add_to_comparison)
   comparison_lab_server("mod_compare", runtime, compare_ids_rv)
-  research_lab_server("mod_research", ctx_rv)
 }
 
 shinyApp(ui, server)
