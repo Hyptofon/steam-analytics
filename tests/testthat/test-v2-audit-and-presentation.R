@@ -107,6 +107,9 @@ make_v2_bundle <- function(root_dir, run_id = "20261128T000001Z_test01") {
   cfg_tmp$sampling$target_valid_games <- 420L
   cfg_tmp$sampling$pilot_size <- 40L
   yaml::write_yaml(cfg_tmp, file.path(root_dir, "config", "collection.yml"))
+  dir.create(file.path(root_dir, "outputs", "tables"), recursive = TRUE, showWarnings = FALSE)
+  file.copy(file.path(src_root, "outputs", "tables", "literature_review.csv"),
+            file.path(root_dir, "outputs", "tables", "literature_review.csv"), overwrite = TRUE)
   file.copy(file.path(src_root, "config", "protocol_lock.json"),
             file.path(root_dir, "config", "protocol_lock.json"), overwrite = TRUE)
   file.copy(file.path(src_root, "docs", "REPLICATION_PROTOCOL.md"),
@@ -278,6 +281,9 @@ make_v2_bundle <- function(root_dir, run_id = "20261128T000001Z_test01") {
       n_iter = pl$n_iter,
       n_valid_iters = pl$n_valid_iters,
       n_strata = pl$n_strata,
+      perm_mean = pl$perm_mean %||% mean(pl$perm_betas),
+      perm_q025 = pl$perm_q025 %||% unname(stats::quantile(pl$perm_betas, 0.025)),
+      perm_q975 = pl$perm_q975 %||% unname(stats::quantile(pl$perm_betas, 0.975)),
       empirical_p = pl$empirical_p
     ),
     price_contrasts = core$price_contrasts,
@@ -502,6 +508,22 @@ test_that("presentation_metrics і verify_presentation_provenance стійкі �
   writeLines("# Нотатки", notes_md)
   expect_true(verify_presentation_provenance(m1, prov$sources_path, prov$manifest_path, clean_html, notes_md))
 
+  src_df <- readr::read_csv(prov$sources_path, show_col_types = FALSE)
+  req_cols <- c("slide_id", "metric", "raw_value", "displayed_value", "rounding_format",
+                "source_file", "source_key", "n", "model_or_group", "unit", "snapshot_id", "analysis_run_id")
+  expect_true(all(req_cols %in% names(src_df)))
+  expect_true(all(c(sprintf("S%02d", 1:14), sprintf("B%02d", 1:8)) %in% unique(src_df$slide_id)))
+
+  bad_src_df <- src_df[src_df$slide_id != "B08", , drop = FALSE]
+  bad_src_path <- file.path(tmp, "bad_sources.csv")
+  readr::write_csv(bad_src_df, bad_src_path, na = "")
+  bad_mf <- jsonlite::fromJSON(prov$manifest_path, simplifyVector = TRUE)
+  bad_mf$sources_sha256 <- sha256_file(bad_src_path)
+  bad_mf_path <- file.path(tmp, "bad_manifest.json")
+  atomic_write_text(to_json(bad_mf, pretty = TRUE), bad_mf_path, keep_backup = FALSE)
+  expect_error(verify_presentation_provenance(m1, bad_src_path, bad_mf_path, clean_html, notes_md),
+               "не покриває всі слайди")
+
   dirty_html <- file.path(tmp, "dirty.html")
   writeLines(paste0("<html><body><section><p>", m1$key_results$snapshot_id, "</p></section></body></html>"), dirty_html)
   expect_error(verify_presentation_provenance(m1, prov$sources_path, prov$manifest_path, dirty_html, notes_md))
@@ -527,4 +549,16 @@ test_that("presentation_metrics і verify_presentation_provenance стійкі �
   expect_equal(m2$reg$h3_non$estimate, m1$reg$h3_non$estimate)
   expect_equal(m2$reg$h3_ind$estimate, m1$reg$h3_ind$estimate)
   expect_equal(m2$reg$h3_diff$estimate, m1$reg$h3_diff$estimate)
+})
+
+test_that("презентація зберігає контракт 14 основних + 8 резервних слайдів і бар'єр переходу в JS", {
+  root <- resolve_test_root()
+  qmd <- readLines(file.path(root, "presentation", "presentation.qmd"), encoding = "UTF-8", warn = FALSE)
+  js  <- paste(readLines(file.path(root, "presentation", "presentation.js"), encoding = "UTF-8", warn = FALSE), collapse = "\n")
+
+  expect_equal(sum(grepl('data-slide-role="main"', qmd, fixed = TRUE)), 14L)
+  expect_equal(sum(grepl('data-slide-role="backup"', qmd, fixed = TRUE)), 8L)
+  expect_true(grepl('data-slide-role', js, fixed = TRUE))
+  expect_true(grepl('main-end-locked', js, fixed = TRUE))
+  expect_true(grepl('data-jump-id', js, fixed = TRUE))
 })
