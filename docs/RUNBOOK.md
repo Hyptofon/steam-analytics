@@ -20,7 +20,7 @@ Rscript scripts/verify_snapshot.R --snapshot=data/snapshots/snapshot_20261128_a7
 # 5. Незалежна числова перевірка всіх первинних показників (створює outputs/metadata/independent_verification.csv)
 Rscript scripts/verify_empirical_results.R
 
-# 6. Запуск інтерактивного Shiny Dashboard (Research Mode читає виключно outputs/published_research.json)
+# 6. Запуск інтерактивного Dashboard V2 (STEAM INTELLIGENCE PLATFORM; research bundle — read-only, актуальні ігри — через Steam Index / Steam API)
 .\scripts\run.ps1 --stage=dashboard
 ```
 
