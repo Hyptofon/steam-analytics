@@ -139,7 +139,11 @@ steamidx_app_details <- function(runtime, app_id, bypass_cache = FALSE) {
   neg <- suppressWarnings(as.numeric(rev$negative %||% NA_real_))
   tot <- suppressWarnings(as.numeric(rev$total %||% NA_real_))
   pct <- suppressWarnings(as.numeric(rev$positivePercent %||% NA_real_))
-  if (is.na(pct) && is.finite(pos) && is.finite(tot) && tot > 0) pct <- round(100 * pos / tot, 2)
+  if (!is.finite(tot) || tot <= 0) {
+    pct <- NA_real_
+  } else if (is.na(pct) && is.finite(pos)) {
+    pct <- round(100 * pos / tot, 2)
+  }
 
   list(
     ok = TRUE, status = res$status, from_cache = res$from_cache, is_stale = res$is_stale,
