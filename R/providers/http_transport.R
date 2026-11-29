@@ -49,7 +49,57 @@ redact_header_secrets <- function(x) {
   s
 }
 
-# Виконання HTTP GET з обмеженими retry, повагою до Retry-After і кешуванням.
+# Перевірка та резервування локального бюджету перед КОЖНОЮ фактичною HTTP-спробою (включно з retry).
+# Автоматично скидає застаріле блокування після завершення exhausted_until (дозволяючи контрольний запит).
+steamidx_check_and_reserve_budget <- function(runtime) {
+  now_t <- Sys.time()
+  now_ep <- as.numeric(now_t)
+  rl <- runtime$rate$steamidx
+
+  if (!is.null(rl$exhausted_until)) {
+    if (now_t < rl$exhausted_until) {
+      wait_s <- max(1L, as.integer(ceiling(as.numeric(difftime(rl$exhausted_until, now_t, units = "secs")))))
+      kind <- rl$exhausted_kind %||% "quota"
+      msg <- if (identical(kind, "daily")) {
+        sprintf("Денну квоту Steam Index вичерпано (скидання через ~%d с).", wait_s)
+      } else {
+        sprintf("Хвилинний ліміт Steam Index тимчасово досягнуто (повтор через ~%d с).", wait_s)
+      }
+      return(list(allowed = FALSE, message = msg))
+    }
+    # Період очікування минув: скидаємо застарілий стан і дозволяємо контрольний запит для оновлення заголовків
+    runtime$rate$steamidx$exhausted_until <- NULL
+    runtime$rate$steamidx$exhausted_kind <- NULL
+    if (!is.na(rl$remaining) && rl$remaining <= 0L) {
+      runtime$rate$steamidx$remaining <- NA_integer_
+    }
+    rl <- runtime$rate$steamidx
+  }
+
+  # Якщо remaining == 0 без exhausted_until (залишок із попередньої перевірки/моку), перевіряємо час reset
+  if (!is.na(rl$remaining) && rl$remaining <= 0L) {
+    upd_t <- if (!is.null(rl$updated_utc) && !is.na(rl$updated_utc) && nzchar(rl$updated_utc)) {
+      tryCatch(as.POSIXct(sub("\\.[0-9]+Z$", "Z", rl$updated_utc), format = "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"), error = function(e) NULL)
+    } else NULL
+    rst_w <- if (!is.na(rl$reset_sec) && rl$reset_sec > 0L) as.numeric(rl$reset_sec) else 60
+    if (!is.null(upd_t) && !is.na(upd_t) && as.numeric(difftime(now_t, upd_t, units = "secs")) >= rst_w) {
+      runtime$rate$steamidx$remaining <- NA_integer_
+    } else {
+      return(list(allowed = FALSE, message = "Денну квоту Steam Index вичерпано (remaining = 0)."))
+    }
+  }
+
+  rec_ep <- rl$recent_epochs[rl$recent_epochs >= (now_ep - 60)]
+  runtime$rate$steamidx$recent_epochs <- rec_ep
+  if (length(rec_ep) >= (rl$minute_limit %||% 60L)) {
+    return(list(allowed = FALSE, message = "Локальний хвилинний ліміт (60 зап./хв) тимчасово досягнуто."))
+  }
+
+  runtime$rate$steamidx$recent_epochs <- c(rec_ep, now_ep)
+  list(allowed = TRUE, message = NULL)
+}
+
+# Виконання HTTP GET з обмеженими retry, повагою до Retry-After, обліком кожної спроби й кешуванням.
 intel_http_get_json <- function(runtime, provider, url, query = list(), headers = list(),
                                 ttl_seconds = 3600, timeout_sec = 12, max_retries = 2L,
                                 bypass_cache = FALSE, cache_endpoint = NULL) {
@@ -81,47 +131,18 @@ intel_http_get_json <- function(runtime, provider, url, query = list(), headers 
   assign(ckey, TRUE, envir = runtime$inflight)
   on.exit(if (exists(ckey, envir = runtime$inflight, inherits = FALSE)) rm(list = ckey, envir = runtime$inflight), add = TRUE)
 
-  # Pre-flight контроль локального бюджету квоти (не надсилаємо запит при вичерпаному ліміті)
-  if (identical(provider, "steamidx")) {
-    now_t <- Sys.time()
-    now_ep <- as.numeric(now_t)
-    rl_state <- runtime$rate$steamidx
-    budget_msg <- NULL
-    if (!is.null(rl_state$exhausted_until) && now_t < rl_state$exhausted_until) {
-      wait_s <- max(1L, as.integer(ceiling(as.numeric(difftime(rl_state$exhausted_until, now_t, units = "secs")))))
-      budget_msg <- sprintf("Денну/хвилинну квоту Steam Index вичерпано (скидання через ~%d с).", wait_s)
-    } else if (!is.na(rl_state$remaining) && rl_state$remaining <= 0L) {
-      budget_msg <- "Денну квоту Steam Index вичерпано (remaining = 0)."
-    } else {
-      rec_ep <- rl_state$recent_epochs[rl_state$recent_epochs >= (now_ep - 60)]
-      runtime$rate$steamidx$recent_epochs <- rec_ep
-      if (length(rec_ep) >= (rl_state$minute_limit %||% 60L)) {
-        budget_msg <- "Локальний хвилинний ліміт (60 зап./хв) тимчасово досягнуто."
-      }
-    }
-    if (!is.null(budget_msg)) {
-      stale_hit <- intel_cache_get(ckey, cache_dir = runtime$cache_dir, ttl_seconds = ttl_seconds, allow_stale = TRUE)
-      if (isTRUE(stale_hit$hit)) {
-        return(list(
-          ok = TRUE, status = "stale_cache", http_status = 429L, source = provider,
-          from_cache = TRUE, is_stale = TRUE, fetched_utc = stale_hit$fetched_utc,
-          data = stale_hit$data, error_code = "rate_limit_budget_exhausted", message = budget_msg
-        ))
-      }
-      return(list(
-        ok = FALSE, status = "rate_limit_budget_exhausted", http_status = 429L, source = provider,
-        from_cache = FALSE, is_stale = FALSE, fetched_utc = NA_character_,
-        data = NULL, error_code = "rate_limit_budget_exhausted", message = budget_msg
-      ))
-    }
-    runtime$rate$steamidx$recent_epochs <- c(runtime$rate$steamidx$recent_epochs, now_ep)
-  }
-
   attempt <- 0L
   last_err <- list(code = "network_error", status = NA_integer_, message = "Не вдалося виконати запит")
 
   while (attempt <= max_retries) {
     attempt <- attempt + 1L
+    if (identical(provider, "steamidx")) {
+      b_chk <- steamidx_check_and_reserve_budget(runtime)
+      if (!isTRUE(b_chk$allowed)) {
+        last_err <- list(code = "rate_limit_budget_exhausted", status = 429L, message = b_chk$message)
+        break
+      }
+    }
     req <- httr2::request(url)
     if (length(query)) req <- do.call(httr2::req_url_query, c(list(req), query))
     req <- httr2::req_user_agent(req, "steam-analytics-intelligence/2.0 (university-research)")
@@ -153,8 +174,10 @@ intel_http_get_json <- function(runtime, provider, url, query = list(), headers 
       if (!is.na(rl_rem) && rl_rem <= 0L) {
         rst_wait <- if (!is.na(rl_rst) && rl_rst > 0L) rl_rst else 3600L
         runtime$rate$steamidx$exhausted_until <- Sys.time() + rst_wait
+        runtime$rate$steamidx$exhausted_kind <- "daily"
       } else if (!is.na(rl_rem) && rl_rem > 0L) {
         runtime$rate$steamidx$exhausted_until <- NULL
+        runtime$rate$steamidx$exhausted_kind <- NULL
       }
     }
 
@@ -179,9 +202,11 @@ intel_http_get_json <- function(runtime, provider, url, query = list(), headers 
       err_msg <- err_json$error$message %||% sprintf("Перевищено ліміт запитів (HTTP 429)")
       last_err <- list(code = err_code, status = 429L, message = redact_header_secrets(err_msg))
       if (identical(provider, "steamidx")) {
-        blk_sec <- if (is.finite(ra) && ra > 0) ra else if (identical(err_code, "daily_limit_reached")) 3600 else 60
+        is_daily <- identical(err_code, "daily_limit_reached") || (!is.na(runtime$rate$steamidx$remaining) && runtime$rate$steamidx$remaining <= 0L)
+        blk_sec <- if (is.finite(ra) && ra > 0) ra else if (is_daily) 3600 else 60
         runtime$rate$steamidx$exhausted_until <- Sys.time() + blk_sec
-        if (identical(err_code, "daily_limit_reached")) runtime$rate$steamidx$remaining <- 0L
+        runtime$rate$steamidx$exhausted_kind <- if (is_daily) "daily" else "minute"
+        if (is_daily) runtime$rate$steamidx$remaining <- 0L
       }
       # Не чекаємо довго, якщо це добовий ліміт або Retry-After > 3 секунд у інтерактивній UI-сесії
       if (!identical(err_code, "daily_limit_reached") && is.finite(ra) && ra > 0 && ra <= 3 && attempt <= max_retries) {
