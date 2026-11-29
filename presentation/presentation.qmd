@@ -281,19 +281,20 @@ note_block("S05")
 
 ## Щоб порівнювати ігри коректно, потрібно врахувати їхні відмінності {#sec-s06 .scene-paper .scene-bg-method .layout-methodology data-slide-role="main" background-color="#F4F0E8" transition="slide"}
 
-::: {.slide-shell}
-::: {.slide-top .anim-step-1}
+<div class="slide-shell">
+<div class="slide-top anim-step-1">
 <div class="ed-meta"><span>06 / 14 · МЕТОДОЛОГІЯ ТА МОДЕЛЬ</span><span class="ed-act-pill">ПОРІВНЯНО З ЧИМ?</span></div>
 <p class="ed-lead">Гра, що вийшла 10 років тому, встигла зібрати більше відгуків за вчорашній реліз — тому контролюємо супутні риси на <strong>спільній вибірці `r m$fmt_int(m$funnel$n_paid_reg)` платних ігор</strong>.</p>
-:::
+</div>
 
-::: {.slide-stage}
-::: {.method-eq-box .anim-step-2}
+<div class="slide-stage">
+<div class="method-eq-box anim-step-2">
 
 $$Y_i = \beta_0 + \beta_1 \log(1 + \text{price}_i) + f_{\text{ns}}(\text{age}_i) + \gamma_1 \text{Indie}_i + \gamma_2^\top \text{Mode}_i + \delta^\top \text{Genres}_i + \theta \,\text{Platforms}_i + \varepsilon_i$$
 
-<div style="font-size:21px; color:#B0AEA6; margin-top:4px;">де $Y_i = \log(1 + \text{total\_reviews}_i)$ (накопичена популярність), $\beta_1$ — умовний нахил базової ціни</div>
-:::
+<p style="font-size:21px; color:#B0AEA6; margin:4px 0 0 0;">де $Y_i = \log(1 + \text{total\_reviews}_i)$ (накопичена популярність), $\beta_1$ — умовний нахил базової ціни</p>
+
+</div>
 
 <div class="method-cols anim-step-3">
 <div class="method-card">
@@ -309,12 +310,12 @@ $$Y_i = \beta_0 + \beta_1 \log(1 + \text{price}_i) + f_{\text{ns}}(\text{age}_i)
 <p style="font-size:22px; margin-top:6px;">Суворо <strong>умовна статистична асоціація</strong> — модель не встановлює причинного впливу ціни й не замінює експеримент.</p>
 </div>
 </div>
-:::
+</div>
 
-::: {.slide-bottom .anim-step-4}
+<div class="slide-bottom anim-step-4">
 <div class="ed-source"><span>Безкоштовні ігри не змішуємо з платними у M1–M3 (окрема перевірка M3F охоплює `r m$fmt_int(m$funnel$n_m3f)` ігор).</span><span>Джерело: власні дані Steam · N = `r m$fmt_int(m$funnel$n_paid_reg)` · OLS, HC3</span></div>
-:::
-:::
+</div>
+</div>
 
 ```{r results='asis'}
 note_block("S06")
