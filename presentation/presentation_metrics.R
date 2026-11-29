@@ -480,7 +480,8 @@ collect_presentation_metrics <- function(root = project_root(),
   )
 }
 
-write_presentation_provenance <- function(metrics, out_dir = NULL) {
+write_presentation_provenance <- function(metrics, out_dir = NULL, source_git_state = NULL) {
+  git_state <- source_git_state %||% capture_git_state(metrics$root)
   out_dir <- out_dir %||% file.path(metrics$root, "outputs", "metadata")
   dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
   src_path <- file.path(out_dir, "presentation_sources.csv")
@@ -488,6 +489,7 @@ write_presentation_provenance <- function(metrics, out_dir = NULL) {
 
   mf <- metrics$manifest
   kr <- metrics$key_results
+  src_commit <- as.character(git_state$commit %||% "unknown")
   pm <- list(
     generated_utc = utc_iso(),
     snapshot_id = kr$snapshot_id,
@@ -497,8 +499,9 @@ write_presentation_provenance <- function(metrics, out_dir = NULL) {
     protocol_version = kr$protocol_version,
     protocol_sha256 = kr$protocol_sha256,
     analysis_code_commit = mf$code_commit,
-    presentation_commit = git_commit_or_unknown(metrics$root),
-    git_dirty = git_is_dirty(metrics$root),
+    source_commit = src_commit,
+    presentation_commit = src_commit,
+    git_dirty = git_state$dirty,
     sources_csv = "outputs/metadata/presentation_sources.csv",
     sources_sha256 = sha256_file(src_path),
     sources_rows = nrow(metrics$sources_df)
@@ -512,7 +515,11 @@ verify_presentation_provenance <- function(metrics, sources_path, manifest_path,
   if (!file.exists(sources_path) || !file.exists(manifest_path)) {
     stop("Відсутній presentation_sources.csv або presentation_manifest.json.", call. = FALSE)
   }
-  src <- readr::read_csv(sources_path, show_col_types = FALSE)
+  src <- readr::read_csv(
+    sources_path,
+    col_types = readr::cols(.default = readr::col_character()),
+    show_col_types = FALSE
+  )
   pm  <- jsonlite::fromJSON(manifest_path, simplifyVector = TRUE)
   if (!identical(as.character(pm$snapshot_id), as.character(metrics$key_results$snapshot_id)) ||
       !identical(as.character(pm$analysis_run_id), as.character(metrics$key_results$analysis_run_id))) {
@@ -537,6 +544,63 @@ verify_presentation_provenance <- function(metrics, sources_path, manifest_path,
       any(is.na(src$source_file) | !nzchar(src$source_file)) ||
       any(is.na(src$unit) | !nzchar(src$unit))) {
     stop("presentation_sources.csv містить порожні displayed_value, source_file або unit.", call. = FALSE)
+  }
+
+  # Повна звірка пар slide_id + metric та значень проти об'єкта metrics$sources_df (FIX-01)
+  exp <- metrics$sources_df
+  src_keys <- paste(as.character(src$slide_id), as.character(src$metric), sep = "::")
+  exp_keys <- paste(as.character(exp$slide_id), as.character(exp$metric), sep = "::")
+  if (anyDuplicated(src_keys) > 0L) {
+    dups <- unique(src_keys[duplicated(src_keys)])
+    stop("presentation_sources.csv містить дубльовані ключі slide_id+metric: ", paste(dups, collapse = ", "), call. = FALSE)
+  }
+  miss_keys <- setdiff(exp_keys, src_keys)
+  if (length(miss_keys) > 0L) {
+    stop("presentation_sources.csv неповний — відсутні очікувані метрики: ", paste(miss_keys, collapse = ", "), call. = FALSE)
+  }
+  extra_keys <- setdiff(src_keys, exp_keys)
+  if (length(extra_keys) > 0L) {
+    stop("presentation_sources.csv містить неочікувані метрики: ", paste(extra_keys, collapse = ", "), call. = FALSE)
+  }
+  if (!is.null(pm$sources_rows) && !identical(as.integer(pm$sources_rows), as.integer(nrow(src)))) {
+    stop(sprintf("sources_rows у manifest (%s) не відповідає кількості рядків CSV (%d).",
+                 as.character(pm$sources_rows), nrow(src)), call. = FALSE)
+  }
+
+  src_ord <- src[match(exp_keys, src_keys), , drop = FALSE]
+  norm_chr <- function(v) {
+    x <- as.character(v)
+    x[is.na(x)] <- ""
+    x
+  }
+  for (col in c("displayed_value", "rounding_format", "source_file", "source_key",
+                "model_or_group", "unit", "snapshot_id", "analysis_run_id")) {
+    a <- norm_chr(src_ord[[col]])
+    b <- norm_chr(exp[[col]])
+    bad <- which(a != b)
+    if (length(bad) > 0L) {
+      i1 <- bad[1L]
+      stop(sprintf("Невідповідність provenance '%s' для %s: очікувалось '%s', фактично '%s'",
+                   col, exp_keys[i1], b[i1], a[i1]), call. = FALSE)
+    }
+  }
+  a_n <- suppressWarnings(as.integer(src_ord$n))
+  b_n <- suppressWarnings(as.integer(exp$n))
+  bad_n <- which((is.na(a_n) != is.na(b_n)) | (!is.na(a_n) & a_n != b_n))
+  if (length(bad_n) > 0L) {
+    i1 <- bad_n[1L]
+    stop(sprintf("Невідповідність provenance 'n' для %s: очікувалось '%s', фактично '%s'",
+                 exp_keys[i1], as.character(b_n[i1]), as.character(a_n[i1])), call. = FALSE)
+  }
+  a_raw <- norm_chr(src_ord$raw_value)
+  b_raw <- norm_chr(exp$raw_value)
+  for (i in seq_along(exp_keys)) {
+    if (identical(a_raw[i], b_raw[i])) next
+    an <- suppressWarnings(as.numeric(a_raw[i]))
+    bn <- suppressWarnings(as.numeric(b_raw[i]))
+    if (is.finite(an) && is.finite(bn) && abs(an - bn) <= 1e-6) next
+    stop(sprintf("Невідповідність provenance 'raw_value' для %s: очікувалось '%s', фактично '%s'",
+                 exp_keys[i], b_raw[i], a_raw[i]), call. = FALSE)
   }
   if (!is.null(html_path) && file.exists(html_path)) {
     html_txt <- paste(readLines(html_path, encoding = "UTF-8", warn = FALSE), collapse = "\n")
