@@ -536,3 +536,75 @@ test_that("Dashboard V2: Research Context ізольований від живи
                                     ref_end_date = as.Date("2026-11-29"))
   expect_false(as.Date("2026-11-29") %in% al_pre$df$day)
 })
+
+test_that("Dashboard V2 FIX-A: cursor retry", {
+  load_intel_for_tests()
+  old_k <- Sys.getenv("STEAM_INDEX_API_KEY", unset = NA_character_)
+  on.exit({
+    if (is.na(old_k)) Sys.unsetenv("STEAM_INDEX_API_KEY") else Sys.setenv(STEAM_INDEX_API_KEY = old_k)
+  }, add = TRUE)
+  Sys.unsetenv("STEAM_INDEX_API_KEY")
+
+  root <- project_root()
+  rt <- new_intel_runtime(root, cache_dir = tempfile("fix_a_"))
+  on.exit(unlink(rt$cache_dir, recursive = TRUE, force = TRUE), add = TRUE)
+
+  # FIX-A: курсор c2 НЕ потрапляє в seen_cursors після тимчасової помилки сторінки 2, і повторюється успішно
+  k1 <- intel_cache_key("steamidx", "/v1/search", list(q = "CursorRetryTest", currency = "USD", limit = 50L))
+  intel_cache_set(k1, list(
+    data = list(list(
+      appId = 900001L, name = "Alpha", type = "game", developer = "DevA", releaseYear = 2022L,
+      currentPlayers = 100, price = list(currency = "USD", initialPrice = 0L, finalPrice = 0L, discountPercent = 0L)
+    )),
+    meta = list(nextCursor = "c2")
+  ), provider = "steamidx", endpoint = "/v1/search", cache_dir = rt$cache_dir)
+
+  r1 <- fetch_remote_search_pages(rt, "CursorRetryTest", currency = "USD", target_min_items = 2L)
+  expect_equal(nrow(r1$items), 1L)
+  expect_equal(r1$next_cursor, "c2")
+  expect_false("c2" %in% r1$seen_cursors)
+
+  k2 <- intel_cache_key("steamidx", "/v1/search", list(q = "CursorRetryTest", currency = "USD", limit = 50L, cursor = "c2"))
+  intel_cache_set(k2, list(
+    data = list(list(
+      appId = 900002L, name = "Beta", type = "game", developer = "DevB", releaseYear = 2023L,
+      currentPlayers = 200, price = list(currency = "USD", initialPrice = 999L, finalPrice = 999L, discountPercent = 0L)
+    )),
+    meta = list(nextCursor = "c2")
+  ), provider = "steamidx", endpoint = "/v1/search", cache_dir = rt$cache_dir)
+
+  r2 <- fetch_remote_search_pages(rt, "CursorRetryTest", currency = "USD", target_min_items = 2L)
+  expect_equal(nrow(r2$items), 2L)
+  expect_true("c2" %in% r2$seen_cursors)
+  expect_null(r2$next_cursor)
+})
+
+test_that("Dashboard V2 FIX-B: cache freshness", {
+  load_intel_for_tests()
+  root <- project_root()
+  rt <- new_intel_runtime(root, cache_dir = tempfile("fix_b_"))
+  on.exit(unlink(rt$cache_dir, recursive = TRUE, force = TRUE), add = TRUE)
+
+  # FIX-B: list_cached_outside_by_type обчислює is_stale за fetched_epoch та INTEL_CACHE_TTLS[['app']]
+  k_fresh <- intel_cache_key("steamidx", "/v1/apps/990001", list())
+  intel_cache_set(k_fresh, list(data = list(
+    appId = 990001L, name = "Fresh DLC", type = "dlc", isFree = TRUE, players = list(current = 50)
+  )), provider = "steamidx", endpoint = "/v1/apps/990001", cache_dir = rt$cache_dir)
+
+  k_stale <- intel_cache_key("steamidx", "/v1/apps/990002", list())
+  intel_cache_set(k_stale, list(data = list(
+    appId = 990002L, name = "Stale DLC", type = "dlc", isFree = TRUE, players = list(current = 10)
+  )), provider = "steamidx", endpoint = "/v1/apps/990002", cache_dir = rt$cache_dir)
+
+  for (fp in list.files(rt$cache_dir, pattern = "\\.rds$", full.names = TRUE)) {
+    rec <- readRDS(fp)
+    if (identical(rec$endpoint, "/v1/apps/990002")) {
+      rec$fetched_epoch <- as.numeric(Sys.time()) - 86400
+      saveRDS(rec, fp)
+    }
+  }
+
+  out_df <- list_cached_outside_by_type(rt, base_ids = integer(), type_filter = "dlc", currency = "USD")
+  expect_false(out_df$is_stale[out_df$appid == 990001L])
+  expect_true(out_df$is_stale[out_df$appid == 990002L])
+})
