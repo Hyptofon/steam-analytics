@@ -69,11 +69,13 @@ align_comparison_series <- function(series_list, value_col, range_days = NULL, n
     df <- series_list[[nm]]
     if (is.null(df) || !is.data.frame(df) || nrow(df) == 0L || !"at_utc" %in% names(df)) next
 
-    # Для positive_share віддаємо пріоритет розрахунку з позитивних/загальних відгуків або останньому валідному рядку
+    # Для positive_share віддаємо пріоритет розрахунку з позитивних/загальних відгуків (0 відгуків -> NA, не 0% чи 100%!)
     vals <- if (identical(metric_type, "positive_share") && all(c("positive", "total_reviews") %in% names(df))) {
       ifelse(is.finite(df$total_reviews) & df$total_reviews > 0 & is.finite(df$positive),
-             100 * df$positive / df$total_reviews,
-             if (value_col %in% names(df)) suppressWarnings(as.numeric(df[[value_col]])) else NA_real_)
+             100 * df$positive / df$total_reviews, NA_real_)
+    } else if (identical(metric_type, "positive_share") && "total_reviews" %in% names(df)) {
+      ifelse(is.finite(df$total_reviews) & df$total_reviews > 0 & is.finite(df[[value_col]]),
+             suppressWarnings(as.numeric(df[[value_col]])), NA_real_)
     } else if (value_col %in% names(df)) {
       suppressWarnings(as.numeric(df[[value_col]]))
     } else rep(NA_real_, nrow(df))
@@ -104,17 +106,12 @@ align_comparison_series <- function(series_list, value_col, range_days = NULL, n
       in_win <- agg[agg$day >= cutoff & agg$day <= ref_max, , drop = FALSE]
       pre_win <- agg[agg$day < cutoff, , drop = FALSE]
       if (identical(metric_type, "price") && isTRUE(carry_forward_price) && nrow(pre_win) > 0L) {
+        # Переносимо останню відому до-віконну ціну лише на старт вікна (без штучного продовження до сьогодні за відсутності підтвердження)
         last_pre <- pre_win[nrow(pre_win), , drop = FALSE]
         if (nrow(in_win) == 0L || min(in_win$day) > cutoff) {
           last_pre$day <- cutoff
           in_win <- rbind(last_pre, in_win)
           carried <- TRUE
-        }
-        # У step chart фіксуємо актуальність ціни на кінець вікна лише якщо ціна перенесена або зміна відбулася у вікні
-        if (nrow(in_win) > 0L && max(in_win$day) < ref_max) {
-          tail_pt <- in_win[nrow(in_win), , drop = FALSE]
-          tail_pt$day <- ref_max
-          in_win <- rbind(in_win, tail_pt)
         }
       }
       agg <- in_win
@@ -142,9 +139,11 @@ align_comparison_series <- function(series_list, value_col, range_days = NULL, n
     ))
   }
 
-  # База 100 лише від першої спільної ненульової дати для ВСІХ активних ігор із даними
+  # База 100 лише від першої спільної ненульової дати; для порівняння >=2 ігор вимагаємо >=2 ігор із даними
+  n_req <- length(series_list)
   common_days <- Reduce(intersect, lapply(non_empty, function(d) as.character(d$day[is.finite(d$value) & d$value > 0])))
-  can_norm <- length(common_days) > 0L && length(non_empty) >= 1L
+  need_multi_for_idx <- isTRUE(normalize_base100) && n_req >= 2L && length(non_empty) < 2L
+  can_norm <- length(common_days) > 0L && length(non_empty) >= 1L && !need_multi_for_idx
   base_day <- if (can_norm) as.Date(min(common_days)) else as.Date(NA)
 
   out_rows <- list()
@@ -187,12 +186,21 @@ align_comparison_series <- function(series_list, value_col, range_days = NULL, n
   comb <- do.call(rbind, out_rows)
   rownames(comb) <- NULL
 
+  reason_msg <- if (need_multi_for_idx) {
+    sprintf("Для індексованого порівняння (база = 100) потрібні дані щонайменше для 2 ігор; наразі історія є лише для %d із %d вибраних.",
+            length(non_empty), n_req)
+  } else if (isTRUE(normalize_base100) && !can_norm) {
+    "Немає спільної дати з ненульовими даними для нормалізації (база = 100)."
+  } else "OK"
+
   list(
     ok = TRUE,
     can_normalize = can_norm,
     base_date = base_day,
     agg_method = agg_method,
-    reason = if (isTRUE(normalize_base100) && !can_norm) "Немає спільної дати з ненульовими даними для нормалізації (база = 100)." else "OK",
+    n_available = length(non_empty),
+    n_requested = n_req,
+    reason = reason_msg,
     df = comb,
     coverage = cov_df
   )
@@ -269,7 +277,10 @@ load_comparison_bundle <- function(runtime, app_ids, range = "30d", currency = "
       current_ok = !is.null(c_row),
       current_source = if (!is.null(c_row)) c_row$source else "unavailable",
       current_fetched_utc = if (!is.null(c_row)) as.character(c_row$fetched_utc %||% NA_character_) else NA_character_,
-      is_stale = (!is.null(c_row) && isTRUE(c_row$is_stale)) || isTRUE(players_meta[[id_s]]$is_stale) || isTRUE(prices_meta[[id_s]]$is_stale),
+      is_stale = (!is.null(c_row) && isTRUE(c_row$is_stale)) ||
+                 isTRUE(players_meta[[id_s]]$is_stale) ||
+                 isTRUE(prices_meta[[id_s]]$is_stale) ||
+                 isTRUE(reviews_meta[[id_s]]$is_stale),
       players_n = nrow(players_map[[id_s]]),
       prices_n = nrow(prices_map[[id_s]]),
       reviews_n = nrow(reviews_map[[id_s]]),
