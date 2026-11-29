@@ -45,14 +45,14 @@
 
 ```text
 config/                    collection.yml (seed=20261126) і protocol_lock.json (v1.0.2 SHA-256)
-R/                         модулі збору, очищення, snapshot, research_context, теми і статистики (analysis_*.R)
+R/                         модулі збору, очищення, snapshot, research_context, статистики та провайдери Dashboard V2 (storage/, providers/, live_analytics/)
 scripts/                   CLI steam_analytics.R, run.ps1, run_analysis.R, execute_notebooks.R, verify_empirical_results.R, run_tests.R
-tests/testthat/            автоматизовані тести (91 тест, 496 перевірок, 0 помилок)
+tests/testthat/            автоматизовані тести (у т.ч. test-dashboard-v2.R)
 notebooks/                 канонічні 00_data_collection .. 05_robustness (.ipynb, R IRkernel)
 reports/                   науковий Quarto-звіт (report.qmd) і бібліографія (references.bib)
 presentation/              Quarto Reveal.js презентація (presentation.qmd), сценарій захисту (defense_notes.md) і Q&A (defense_qa.md)
-dashboard/                 Shiny + bslib + Plotly «Market Explorer» (Research Mode читає лише published_research.json)
-docs/                      DELIVERY_GUIDE, PRESENTATION_PLAN, REQUIREMENTS, ROADMAP, REPLICATION_PROTOCOL,
+dashboard/                 Shiny + bslib + Plotly «STEAM INTELLIGENCE PLATFORM» (Market Overview, Game Explorer, Game Intelligence, Comparison Lab, Research Lab; читає published_research.json + Steam Index / Steam API on-demand)
+docs/                      DASHBOARD_V2, DELIVERY_GUIDE, PRESENTATION_PLAN, REQUIREMENTS, ROADMAP, REPLICATION_PROTOCOL,
                            INDEPENDENT_AUDIT, DATA_PROVENANCE, DATA_DICTIONARY, DESIGN, RUNBOOK, LITERATURE_REVIEW, VALIDATION
 outputs/                   metadata/ (independent_verification.csv, presentation_sources.csv), probe/, таблиці та ізольовані запуски
 renv.lock                  версії R 4.6.1 і CRAN-пакетів (142 пакети)
@@ -82,7 +82,7 @@ Rscript scripts/verify_snapshot.R --snapshot=data/snapshots/snapshot_20261128_a7
 # 5. Незалежний перерахунок результатів із першоджерела без функцій pipeline
 Rscript scripts/verify_empirical_results.R
 
-# 6. Запуск інтерактивного Shiny Dashboard (Research Mode)
+# 6. Запуск інтерактивного Dashboard V2 (STEAM INTELLIGENCE PLATFORM)
 .\scripts\run.ps1 --stage=dashboard
 ```
 
