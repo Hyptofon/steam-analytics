@@ -1,0 +1,57 @@
+/* Motion Design — STEAM / BEYOND THE NUMBERS
+   Фонова текстура лише на активному слайді, делікатні фрагменти й повне вимкнення при prefers-reduced-motion */
+
+@keyframes gridDrift {
+  0%   { background-position: 0 0; }
+  100% { background-position: 48px 48px; }
+}
+
+.reveal .slides section.scene-hero-grid.present {
+  background-image:
+    radial-gradient(circle at 80% 20%, rgba(201, 245, 74, 0.08) 0%, transparent 45%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 48px 48px, 48px 48px;
+  animation: gridDrift 28s linear infinite;
+}
+
+/* Послідовне підсвічування Waffle та фрагментів без затримок доповідача */
+.reveal .slides section .fragment.step-lift {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.28s ease-out, transform 0.28s ease-out;
+}
+
+.reveal .slides section .fragment.step-lift.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.waffle-wrap .waffle-top1 {
+  transition: fill 0.35s ease, transform 0.35s ease;
+}
+
+.waffle-wrap .fragment.visible .waffle-top1,
+.waffle-wrap.top1-active .waffle-top1 {
+  fill: #C9F54A !important;
+}
+
+.reveal .slides section .fragment.highlight-lime.visible {
+  color: #C9F54A !important;
+  transition: color 0.25s ease;
+}
+
+/* Доступність: повне вимкнення фонового руху та спрощення переходів */
+@media (prefers-reduced-motion: reduce) {
+  .reveal .slides section.scene-hero-grid.present {
+    animation: none !important;
+  }
+  .reveal .slides section .fragment.step-lift,
+  .reveal .slides section .fragment {
+    transition: none !important;
+    transform: none !important;
+  }
+  .reveal .slides section {
+    transition: none !important;
+  }
+}
