@@ -100,3 +100,16 @@ plotly_intel_dark <- function(p, title = NULL, xlab = NULL, ylab = NULL, font_si
     legend = list(font = list(color = "#F5F2EB", size = 12))
   )
 }
+
+# Випадаючий список, прив'язаний до <body> (dropdownParent = "body"), щоб не обрізатися межами bslib::card чи sidebar.
+si_select_input <- function(inputId, label, choices, selected = NULL, multiple = FALSE, width = NULL, ...) {
+  shiny::selectizeInput(
+    inputId = inputId,
+    label = label,
+    choices = choices,
+    selected = selected,
+    multiple = multiple,
+    width = width,
+    options = list(dropdownParent = "body", ...)
+  )
+}
