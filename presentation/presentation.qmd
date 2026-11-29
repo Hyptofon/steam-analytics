@@ -834,8 +834,8 @@ for (b in bars) {
   w_pct <- min(100, round(100 * b$n / 300, 1))
   col <- if (b$ok) "#0F766E" else "#C2412D"
   cat(sprintf(
-    '<div class="b07-bar-row"><div style="display:flex; justify-content:space-between; font-size:20px;"><span>%s</span><strong>%d ігор</strong></div><div class="b07-bar-track"><div class="b07-bar-fill" style="width:%s%%; background:%s;"></div></div></div>\n',
-    b$lbl, b$n, w_pct, col
+    '<div class="b07-bar-row"><div style="display:flex; justify-content:space-between; font-size:20px;"><span>%s</span><strong>%s ігор</strong></div><div class="b07-bar-track"><div class="b07-bar-fill" style="width:%s%%; background:%s;"></div></div></div>\n',
+    b$lbl, m$fmt_int(b$n), w_pct, col
   ))
 }
 ```
