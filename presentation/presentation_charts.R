@@ -477,7 +477,7 @@ generate_all_presentation_charts <- function(m, charts_dir) {
     geom_hline(yintercept = 0, linetype = "dashed", color = BEYOND_PAL$stone, linewidth = 1.1) +
     geom_pointrange(aes(ymin = v1_ci_low, ymax = v1_ci_high), linewidth = 1.4, size = 0.9) +
     geom_point(aes(y = orig_r), color = BEYOND_PAL$ochre_light, shape = 18, size = 4.4) +
-    geom_text(aes(label = sprintf("r=%.2f (n=%d)", v1_spearman, n)), vjust = -1.1, size = 4.1, fontface = "bold") +
+    geom_text(aes(label = sprintf("r=%.2f (n=%d)", v1_spearman, as.integer(n))), vjust = -1.1, size = 4.1, fontface = "bold") +
     scale_color_manual(values = c("TRUE" = BEYOND_PAL$uv_light, "FALSE" = BEYOND_PAL$coral_light)) +
     coord_flip() + facet_wrap(~ var_lbl) +
     scale_y_continuous(breaks = c(-0.5, -0.25, 0, 0.25, 0.5, 0.75), limits = c(-0.56, 0.86)) +
