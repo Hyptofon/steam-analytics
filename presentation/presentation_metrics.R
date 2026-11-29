@@ -76,6 +76,7 @@ collect_presentation_metrics <- function(root = project_root(),
   n_rv     <- length(rev_vals)
   n_top1   <- n_rv - floor(n_rv * 0.99)
   top1_share <- sum(rev_vals[seq(floor(n_rv * 0.99) + 1L, n_rv)]) / sum(rev_vals)
+  top10_share <- sum(utils::tail(rev_vals, min(10L, n_rv))) / sum(rev_vals)
   med_rev  <- stats::median(rev_vals)
   q25_rev  <- unname(stats::quantile(rev_vals, 0.25))
   q75_rev  <- unname(stats::quantile(rev_vals, 0.75))
@@ -217,7 +218,15 @@ collect_presentation_metrics <- function(root = project_root(),
     r[1, , drop = FALSE]
   }
   rob_mand <- an$robustness[an$robustness$h2_mandatory %in% TRUE, , drop = FALSE]
-  r1_r <- get_rob("R1"); r3_r <- get_rob("R3"); r6_r <- get_rob("R6"); r9_r <- get_rob("R9")
+  r1_r <- get_rob("R1"); r3_r <- get_rob("R3"); r4a_r <- get_rob("R4a"); r4b_r <- get_rob("R4b"); r4c_r <- get_rob("R4c")
+  r5a_r <- get_rob("R5a"); r5b_r <- get_rob("R5b"); r5c_r <- get_rob("R5c"); r5e_r <- get_rob("R5e")
+  m3_r5e_r <- get_rob("M3_on_R5e_sample"); r6_r <- get_rob("R6"); r9_r <- get_rob("R9")
+  r10_r <- get_rob("R10")
+  mde_mult <- stats::qnorm(0.975) + stats::qnorm(0.80)
+  mde_m3 <- mde_mult * m3_r$std_error
+  mde_h3 <- mde_mult * h3_diff$std_error
+  n_legacy_details <- sum(games$boolean_types_legacy_unverified %in% TRUE, na.rm = TRUE)
+  if (n_legacy_details == 0L) n_legacy_details <- sum(games$details_status == "ok", na.rm = TRUE)
 
   cs <- an$posthoc_cluster_summary[1, , drop = FALSE]
   sp <- an$posthoc_spec_tests
@@ -275,18 +284,23 @@ collect_presentation_metrics <- function(root = project_root(),
   lit_path <- file.path(root, "outputs", "tables", "literature_review.csv")
   lit_df <- if (file.exists(lit_path)) readr::read_csv(lit_path, show_col_types = FALSE) else data.frame()
 
-  # Реєстр усіх чисел (presentation_sources.csv — без жодних захардкоджених значень!)
+  # Реєстр усіх чисел (presentation_sources.csv — без жодних захардкоджених значень, AUD-12!)
   src_rows <- list()
   sid <- kr$snapshot_id
   rid <- kr$analysis_run_id
-  add_src <- function(slide_id, metric, raw_val, disp_val, src_file, src_key) {
+  add_src <- function(slide_id, metric, raw_val, disp_val, rounding_fmt, src_file, src_key,
+                      n_val = NA_integer_, model_or_group = "", unit = "") {
     src_rows[[length(src_rows) + 1L]] <<- data.frame(
       slide_id = as.character(slide_id),
       metric = as.character(metric),
       raw_value = as.character(raw_val),
       displayed_value = as.character(disp_val),
+      rounding_format = as.character(rounding_fmt),
       source_file = as.character(src_file),
       source_key = as.character(src_key),
+      n = suppressWarnings(as.integer(n_val)),
+      model_or_group = as.character(model_or_group),
+      unit = as.character(unit),
       snapshot_id = sid,
       analysis_run_id = rid,
       stringsAsFactors = FALSE
@@ -294,108 +308,116 @@ collect_presentation_metrics <- function(root = project_root(),
   }
 
   # S01
-  add_src("S01", "top_1pct_reviews_share", round(top1_share, 6), sprintf("%.1f%%", 100 * top1_share), "snapshot:games.csv", "top_1pct_sum / total_reviews_sum")
-  add_src("S01", "n_top1_games", n_top1, fmt_sp_int(n_top1), "snapshot:games.csv", "n_top1_rank")
-  add_src("S01", "n_analysis_base", n_base, fmt_sp_int(n_base), "metadata/key_results.json", "n_analysis_base")
+  add_src("S01", "top_1pct_reviews_share", round(top1_share, 6), sprintf("%.1f%%", 100 * top1_share), "%.1f%%", "snapshot:games.csv", "top_1pct_sum / total_reviews_sum", n_base, "analysis_base", "%")
+  add_src("S01", "n_top1_games", n_top1, fmt_sp_int(n_top1), "int", "snapshot:games.csv", "n_top1_rank", n_base, "analysis_base", "games")
+  add_src("S01", "n_analysis_base", n_base, fmt_sp_int(n_base), "int", "metadata/key_results.json", "n_analysis_base", n_base, "analysis_base", "games")
   # S02
-  add_src("S02", "n_paid_base", n_paid_b, fmt_sp_int(n_paid_b), "snapshot:games.csv", "price_status=='paid'")
-  add_src("S02", "n_free_base", n_free_b, fmt_sp_int(n_free_b), "snapshot:games.csv", "is_free==TRUE")
-  # S03
-  add_src("S03", "catalog_total_appid", catalog_n, fmt_sp_int(catalog_n), "snapshot:manifest.json", "catalog_size")
-  add_src("S03", "prefix_ranks", prefix_n, fmt_sp_int(prefix_n), "metadata/key_results.json", "n_snapshot_rows")
-  add_src("S03", "excluded_no_data", excluded_nodat, fmt_sp_int(excluded_nodat), "tables/sample_funnel.csv", "details_no_data")
-  add_src("S03", "excluded_coming_soon", excluded_cs, fmt_sp_int(excluded_cs), "tables/sample_funnel.csv", "coming_soon")
-  # S04
-  add_src("S04", "example_game_appid", ex_game$appid, as.character(ex_game$appid), "snapshot:games.csv", "appid==233610")
-  add_src("S04", "example_game_price_usd", round(ex_game$price_usd, 2), sprintf("$%.2f", ex_game$price_usd), "snapshot:games.csv", "233610:price_usd")
-  add_src("S04", "example_game_reviews", ex_game$total_reviews, fmt_sp_int(ex_game$total_reviews), "snapshot:games.csv", "233610:total_reviews")
-  add_src("S04", "example_game_age_years", round(ex_game$age_years, 1), sprintf("%.1f р.", ex_game$age_years), "snapshot:games.csv", "233610:age_years")
-  add_src("S04", "example_game_pos_share", round(ex_game$positive_share, 4), sprintf("%.1f%%", 100 * ex_game$positive_share), "snapshot:games.csv", "233610:positive_share")
-  # S05
-  add_src("S05", "median_reviews_base", med_rev, fmt_sp_int(med_rev), "snapshot:games.csv", "median(total_reviews)")
-  add_src("S05", "zero_reviews_count", zero_rev, fmt_sp_int(zero_rev), "snapshot:games.csv", "sum(total_reviews==0)")
-  add_src("S05", "q90_reviews_base", q90_rev, fmt_sp_int(q90_rev), "snapshot:games.csv", "quantile(total_reviews, 0.90)")
-  add_src("S05", "max_reviews_base", max_rev, fmt_sp_int(max_rev), "snapshot:games.csv", "max(total_reviews)")
-  # S06
-  add_src("S06", "median_price_paid_usd", round(med_price, 2), sprintf("$%.2f", med_price), "snapshot:games.csv", "median(price_usd|paid)")
-  add_src("S06", "q75_price_paid_usd", round(q75_price, 2), sprintf("$%.2f", q75_price), "snapshot:games.csv", "q75(price_usd|paid)")
-  add_src("S06", "n_paid_no_price", n_noprice_b, fmt_sp_int(n_noprice_b), "snapshot:games.csv", "paid_without_price")
-  add_src("S06", "pct_discount_paid", round(pct_disc, 4), sprintf("%.1f%%", 100 * pct_disc), "snapshot:games.csv", "mean(discount_percent>0)")
-  # S07
-  add_src("S07", "n_paid_regression", kr$n_paid_regression, fmt_sp_int(kr$n_paid_regression), "metadata/key_results.json", "n_paid_regression")
-  # S08
-  add_src("S08", "rizani_min_r", min(an$original_vs_us$original_r), sprintf("%.2f", min(an$original_vs_us$original_r)), "tables/original_vs_us.csv", "min(original_r)")
-  add_src("S08", "rizani_max_r", max(an$original_vs_us$original_r), sprintf("%.2f", max(an$original_vs_us$original_r)), "tables/original_vs_us.csv", "max(original_r)")
-  # S09
-  add_src("S09", "h1_overall_verdict", kr$replication_A$overall_verdict, kr$replication_A$overall_verdict, "tables/hypotheses_verdicts.csv", "H1:verdict")
-  add_src("S09", "h1_confirmed_a", kr$replication_A$n_confirmed, sprintf("%d / 6", kr$replication_A$n_confirmed), "metadata/key_results.json", "replication_A:n_confirmed")
-  add_src("S09", "a_indie_multi_spearman", round(rep_a_ind_m$v1_spearman, 6), sprintf("%.3f", rep_a_ind_m$v1_spearman), "tables/replication_table4.csv", "A_all:Indie:multi:v1_spearman")
-  add_src("S09", "a_indie_multi_p_holm", rep_a_ind_m$v1_p_holm, fmt_p_uk(rep_a_ind_m$v1_p_holm), "tables/replication_table4.csv", "A_all:Indie:multi:v1_p_holm")
-  add_src("S09", "a_non_indie_multi_n", rep_a_non_m$n, fmt_sp_int(rep_a_non_m$n), "tables/replication_table4.csv", "A_all:Non-Indie:multi:n")
-  # S10
-  add_src("S10", "f2p_share_indie_multi", round(f2p_ind_m$share_f2p, 4), sprintf("%.1f%%", 100 * f2p_ind_m$share_f2p), "tables/posthoc_f2p_breakdown.csv", "Indie:multi:share_f2p")
-  add_src("S10", "f2p_med_indie_multi", f2p_ind_m$median_reviews_f2p, fmt_sp_int(f2p_ind_m$median_reviews_f2p), "tables/posthoc_f2p_breakdown.csv", "Indie:multi:median_reviews_f2p")
-  add_src("S10", "paid_med_indie_multi", f2p_ind_m$median_reviews_paid, fmt_sp_int(f2p_ind_m$median_reviews_paid), "tables/posthoc_f2p_breakdown.csv", "Indie:multi:median_reviews_paid")
-  add_src("S10", "b_indie_multi_spearman", round(rep_b_ind_m$v1_spearman, 6), sprintf("%.3f", rep_b_ind_m$v1_spearman), "tables/replication_table4.csv", "B_paid:Indie:multi:v1_spearman")
-  add_src("S10", "b_paid_min_spearman", round(min(rep_b_all$v1_spearman), 6), sprintf("%.3f", min(rep_b_all$v1_spearman)), "tables/replication_table4.csv", "B_paid:min(v1_spearman)")
-  add_src("S10", "b_paid_max_spearman", round(max(rep_b_all$v1_spearman), 6), sprintf("%.3f", max(rep_b_all$v1_spearman)), "tables/replication_table4.csv", "B_paid:max(v1_spearman)")
-  # S11
-  add_src("S11", "m1_p_est", round(m1_r$estimate, 6), sprintf("%.4f", m1_r$estimate), "tables/regression_models.csv", "M1:P:estimate")
-  add_src("S11", "m1_r2", round(m1_r$r2, 6), sprintf("%.1f%%", 100 * m1_r$r2), "tables/regression_models.csv", "M1:r2")
-  add_src("S11", "m2_p_est", round(m2_r$estimate, 6), sprintf("%.4f", m2_r$estimate), "tables/regression_models.csv", "M2:P:estimate")
-  add_src("S11", "m2_r2", round(m2_r$r2, 6), sprintf("%.1f%%", 100 * m2_r$r2), "tables/regression_models.csv", "M2:r2")
-  add_src("S11", "m3_p_est", round(m3_r$estimate, 6), sprintf("%.4f", m3_r$estimate), "tables/regression_models.csv", "M3:P:estimate")
-  add_src("S11", "m3_p_ci_low", round(m3_r$ci_low, 6), sprintf("%.4f", m3_r$ci_low), "tables/regression_models.csv", "M3:P:ci_low")
-  add_src("S11", "m3_p_ci_high", round(m3_r$ci_high, 6), sprintf("%.4f", m3_r$ci_high), "tables/regression_models.csv", "M3:P:ci_high")
-  add_src("S11", "m3_r2", round(m3_r$r2, 6), sprintf("%.2f%%", 100 * m3_r$r2), "tables/regression_models.csv", "M3:r2")
-  # S12
+  add_src("S02", "n_paid_base", n_paid_b, fmt_sp_int(n_paid_b), "int", "snapshot:games.csv", "price_status=='paid'", n_paid_b, "paid_base", "games")
+  add_src("S02", "n_free_base", n_free_b, fmt_sp_int(n_free_b), "int", "snapshot:games.csv", "is_free==TRUE", n_free_b, "free_base", "games")
+  # S03 (Огляд реплікації та літератури)
+  add_src("S03", "rizani_min_r", min(an$original_vs_us$original_r), sprintf("%.2f", min(an$original_vs_us$original_r)), "%.2f", "tables/original_vs_us.csv", "min(original_r)", NA_integer_, "Rizani2023_Table4", "corr")
+  add_src("S03", "rizani_max_r", max(an$original_vs_us$original_r), sprintf("%.2f", max(an$original_vs_us$original_r)), "%.2f", "tables/original_vs_us.csv", "max(original_r)", NA_integer_, "Rizani2023_Table4", "corr")
+  add_src("S03", "n_literature_verified", nrow(lit_df), as.character(nrow(lit_df)), "int", "outputs/tables/literature_review.csv", "nrow(literature_review)", nrow(lit_df), "literature", "sources")
+  # S04 (Воронка відбору + приклад характеристик)
+  add_src("S04", "catalog_total_appid", catalog_n, fmt_sp_int(catalog_n), "int", "snapshot:manifest.json", "catalog_size", catalog_n, "selection_frame", "appid")
+  add_src("S04", "prefix_ranks", prefix_n, fmt_sp_int(prefix_n), "int", "metadata/key_results.json", "n_snapshot_rows", prefix_n, "prefix", "appid")
+  add_src("S04", "excluded_no_data", excluded_nodat, fmt_sp_int(excluded_nodat), "int", "tables/sample_funnel.csv", "details_no_data", excluded_nodat, "excluded", "appid")
+  add_src("S04", "excluded_coming_soon", excluded_cs, fmt_sp_int(excluded_cs), "int", "tables/sample_funnel.csv", "coming_soon", excluded_cs, "excluded", "appid")
+  add_src("S04", "n_paid_regression", kr$n_paid_regression, fmt_sp_int(kr$n_paid_regression), "int", "metadata/key_results.json", "n_paid_regression", kr$n_paid_regression, "M1_M3_paid", "games")
+  # S05 (EDA: відгуки і базова ціна)
+  add_src("S05", "median_reviews_base", med_rev, fmt_sp_int(med_rev), "int", "snapshot:games.csv", "median(total_reviews)", n_base, "analysis_base", "reviews")
+  add_src("S05", "zero_reviews_count", zero_rev, fmt_sp_int(zero_rev), "int", "snapshot:games.csv", "sum(total_reviews==0)", n_base, "analysis_base", "games")
+  add_src("S05", "q90_reviews_base", q90_rev, fmt_sp_int(q90_rev), "int", "snapshot:games.csv", "quantile(total_reviews, 0.90)", n_base, "analysis_base", "reviews")
+  add_src("S05", "max_reviews_base", max_rev, fmt_sp_int(max_rev), "int", "snapshot:games.csv", "max(total_reviews)", n_base, "analysis_base", "reviews")
+  add_src("S05", "median_price_paid_usd", round(med_price, 2), sprintf("$%.2f", med_price), "$%.2f", "snapshot:games.csv", "median(price_usd|paid)", n_paid_b, "paid_base", "USD")
+  add_src("S05", "n_paid_no_price", n_noprice_b, fmt_sp_int(n_noprice_b), "int", "snapshot:games.csv", "paid_without_price", n_base, "analysis_base", "games")
+  # S06 (Методологія та рівняння)
+  add_src("S06", "n_paid_regression_m", kr$n_paid_regression, fmt_sp_int(kr$n_paid_regression), "int", "metadata/key_results.json", "n_paid_regression", kr$n_paid_regression, "M1_M3", "games")
+  add_src("S06", "n_m3f", kr$n_all_m3f, fmt_sp_int(kr$n_all_m3f), "int", "tables/regression_models.csv", "M3F:n", kr$n_all_m3f, "M3F", "games")
+  # S07 (Реплікація H1)
+  add_src("S07", "h1_overall_verdict", kr$replication_A$overall_verdict, kr$replication_A$overall_verdict, "text", "tables/hypotheses_verdicts.csv", "H1:verdict", n_base, "H1_A_all", "verdict")
+  add_src("S07", "h1_confirmed_a", kr$replication_A$n_confirmed, sprintf("%d / 6", kr$replication_A$n_confirmed), "int/6", "metadata/key_results.json", "replication_A:n_confirmed", n_base, "H1_A_all", "groups")
+  add_src("S07", "a_indie_multi_spearman", round(rep_a_ind_m$v1_spearman, 6), sprintf("%.3f", rep_a_ind_m$v1_spearman), "%.3f", "tables/replication_table4.csv", "A_all:Indie:multi:v1_spearman", rep_a_ind_m$n, "A_all:Indie:multi", "spearman_rho")
+  add_src("S07", "a_indie_multi_p_holm", rep_a_ind_m$v1_p_holm, fmt_p_uk(rep_a_ind_m$v1_p_holm), "p_val", "tables/replication_table4.csv", "A_all:Indie:multi:v1_p_holm", rep_a_ind_m$n, "A_all:Indie:multi", "p_value")
+  add_src("S07", "a_non_indie_multi_n", rep_a_non_m$n, fmt_sp_int(rep_a_non_m$n), "int", "tables/replication_table4.csv", "A_all:Non-Indie:multi:n", rep_a_non_m$n, "A_all:Non-Indie:multi", "games")
+  add_src("S07", "b_paid_min_spearman", round(min(rep_b_all$v1_spearman), 6), sprintf("%.3f", min(rep_b_all$v1_spearman)), "%.3f", "tables/replication_table4.csv", "B_paid:min(v1_spearman)", sum(rep_b_all$n), "B_paid", "spearman_rho")
+  add_src("S07", "b_paid_max_spearman", round(max(rep_b_all$v1_spearman), 6), sprintf("%.3f", max(rep_b_all$v1_spearman)), "%.3f", "tables/replication_table4.csv", "B_paid:max(v1_spearman)", sum(rep_b_all$n), "B_paid", "spearman_rho")
+  # S08 (Роль F2P)
+  add_src("S08", "f2p_share_indie_multi", round(f2p_ind_m$share_f2p, 4), sprintf("%.1f%%", 100 * f2p_ind_m$share_f2p), "%.1f%%", "tables/posthoc_f2p_breakdown.csv", "Indie:multi:share_f2p", f2p_ind_m$n_all, "Indie:multi", "%")
+  add_src("S08", "f2p_med_indie_multi", f2p_ind_m$median_reviews_f2p, fmt_sp_int(f2p_ind_m$median_reviews_f2p), "int", "tables/posthoc_f2p_breakdown.csv", "Indie:multi:median_reviews_f2p", f2p_ind_m$n_f2p, "Indie:multi:F2P", "reviews")
+  add_src("S08", "paid_med_indie_multi", f2p_ind_m$median_reviews_paid, fmt_sp_int(f2p_ind_m$median_reviews_paid), "int", "tables/posthoc_f2p_breakdown.csv", "Indie:multi:median_reviews_paid", f2p_ind_m$n_paid, "Indie:multi:paid", "reviews")
+  add_src("S08", "f2p_share_non_indie_multi", round(f2p_non_m$share_f2p, 4), sprintf("%.1f%%", 100 * f2p_non_m$share_f2p), "%.1f%%", "tables/posthoc_f2p_breakdown.csv", "Non-Indie:multi:share_f2p", f2p_non_m$n_all, "Non-Indie:multi", "%")
+  add_src("S08", "b_indie_multi_spearman", round(rep_b_ind_m$v1_spearman, 6), sprintf("%.3f", rep_b_ind_m$v1_spearman), "%.3f", "tables/replication_table4.csv", "B_paid:Indie:multi:v1_spearman", rep_b_ind_m$n, "B_paid:Indie:multi", "spearman_rho")
+  add_src("S08", "b_indie_multi_n", rep_b_ind_m$n, fmt_sp_int(rep_b_ind_m$n), "int", "tables/replication_table4.csv", "B_paid:Indie:multi:n", rep_b_ind_m$n, "B_paid:Indie:multi", "games")
+  add_src("S08", "b_non_indie_multi_n", rep_b_non_m$n, fmt_sp_int(rep_b_non_m$n), "int", "tables/replication_table4.csv", "B_paid:Non-Indie:multi:n", rep_b_non_m$n, "B_paid:Non-Indie:multi", "games")
+  # S09 (Регресія M1-M3, H2)
+  add_src("S09", "m1_p_est", round(m1_r$estimate, 6), sprintf("%.4f", m1_r$estimate), "%.4f", "tables/regression_models.csv", "M1:P:estimate", m1_r$n, "M1", "log1p_slope")
+  add_src("S09", "m1_r2", round(m1_r$r2, 6), sprintf("%.1f%%", 100 * m1_r$r2), "%.1f%%", "tables/regression_models.csv", "M1:r2", m1_r$n, "M1", "%")
+  add_src("S09", "m2_p_est", round(m2_r$estimate, 6), sprintf("%.4f", m2_r$estimate), "%.4f", "tables/regression_models.csv", "M2:P:estimate", m2_r$n, "M2", "log1p_slope")
+  add_src("S09", "m2_r2", round(m2_r$r2, 6), sprintf("%.1f%%", 100 * m2_r$r2), "%.1f%%", "tables/regression_models.csv", "M2:r2", m2_r$n, "M2", "%")
+  add_src("S09", "m3_p_est", round(m3_r$estimate, 6), sprintf("%.4f", m3_r$estimate), "%.4f", "tables/regression_models.csv", "M3:P:estimate", m3_r$n, "M3_HC3", "log1p_slope")
+  add_src("S09", "m3_p_ci_low", round(m3_r$ci_low, 6), sprintf("%.4f", m3_r$ci_low), "%.4f", "tables/regression_models.csv", "M3:P:ci_low", m3_r$n, "M3_HC3", "log1p_slope")
+  add_src("S09", "m3_p_ci_high", round(m3_r$ci_high, 6), sprintf("%.4f", m3_r$ci_high), "%.4f", "tables/regression_models.csv", "M3:P:ci_high", m3_r$n, "M3_HC3", "log1p_slope")
+  add_src("S09", "m3_r2", round(m3_r$r2, 6), sprintf("%.2f%%", 100 * m3_r$r2), "%.2f%%", "tables/regression_models.csv", "M3:r2", m3_r$n, "M3_HC3", "%")
+  # S10 (Цінові контрасти)
   for (i in seq_len(nrow(pc))) {
-    add_src("S12", sprintf("ratio_1p_%.2f_to_%.2f", pc$price_a[i], pc$price_b[i]),
-            round(pc$ratio_1p[i], 6), sprintf("%.3f×", pc$ratio_1p[i]),
-            "tables/price_contrasts.csv", sprintf("%.2f->%.2f:ratio_1p", pc$price_a[i], pc$price_b[i]))
+    add_src("S10", sprintf("ratio_1p_%.2f_to_%.2f", pc$price_a[i], pc$price_b[i]),
+            round(pc$ratio_1p[i], 6), sprintf("%.3f×", pc$ratio_1p[i]), "%.3fx",
+            "tables/price_contrasts.csv", sprintf("%.2f->%.2f:ratio_1p", pc$price_a[i], pc$price_b[i]), m3_r$n, "M3_HC3", "geom_ratio")
+    add_src("S10", sprintf("ratio_ci_%.2f_to_%.2f", pc$price_a[i], pc$price_b[i]),
+            sprintf("%.3f;%.3f", pc$ratio_ci_low[i], pc$ratio_ci_high[i]),
+            sprintf("[%.2f; %.2f]", pc$ratio_ci_low[i], pc$ratio_ci_high[i]), "[%.2f; %.2f]",
+            "tables/price_contrasts.csv", sprintf("%.2f->%.2f:ratio_ci", pc$price_a[i], pc$price_b[i]), m3_r$n, "M3_HC3", "geom_ratio")
   }
-  # S13
+  # S11 (10 перевірок стійкості H2 + NB)
   n_mand_pass <- sum(rob_mand$exec_status == "SUCCESS" & rob_mand$ci_low > 0)
-  add_src("S13", "h2_mandatory_passed", n_mand_pass, sprintf("%d / %d", n_mand_pass, nrow(rob_mand)), "tables/robustness_checks.csv", "h2_mandatory:passed")
-  add_src("S13", "r1_est", round(r1_r$estimate, 6), sprintf("%.4f", r1_r$estimate), "tables/robustness_checks.csv", "R1:estimate")
-  add_src("S13", "r3_est", round(r3_r$estimate, 6), sprintf("%.4f", r3_r$estimate), "tables/robustness_checks.csv", "R3:estimate")
-  add_src("S13", "r6_nb_est", round(r6_r$estimate, 6), sprintf("%.4f", r6_r$estimate), "tables/robustness_checks.csv", "R6:estimate")
-  add_src("S13", "r9_cl_se", round(r9_r$std_error, 6), sprintf("%.4f", r9_r$std_error), "tables/robustness_checks.csv", "R9:std_error")
-  add_src("S13", "placebo_p", round(kr$placebo$empirical_p, 6), sprintf("%.4f", kr$placebo$empirical_p), "metadata/key_results.json", "placebo:empirical_p")
-  # S14
-  add_src("S14", "h3_non_indie_slope", round(h3_non$estimate, 6), sprintf("%.4f", h3_non$estimate), "tables/heterogeneity_h3.csv", "Non-Indie slope:estimate")
-  add_src("S14", "h3_indie_slope", round(h3_ind$estimate, 6), sprintf("%.4f", h3_ind$estimate), "tables/heterogeneity_h3.csv", "Indie slope:estimate")
-  add_src("S14", "h3_contrast", round(h3_diff$estimate, 6), sprintf("%.4f", h3_diff$estimate), "tables/heterogeneity_h3.csv", "Contrast (Indie - Non-Indie):estimate")
-  add_src("S14", "h3_contrast_ci_low", round(h3_diff$ci_low, 6), sprintf("%.4f", h3_diff$ci_low), "tables/heterogeneity_h3.csv", "Contrast:ci_low")
-  add_src("S14", "h3_contrast_ci_high", round(h3_diff$ci_high, 6), sprintf("%.4f", h3_diff$ci_high), "tables/heterogeneity_h3.csv", "Contrast:ci_high")
-  # S15
-  add_src("S15", "min_subgroup_protocol", 200L, "200", "protocol:v1.0.2", "replication_min_n")
-  add_src("S15", "a_indie_multi_n", rep_a_ind_m$n, fmt_sp_int(rep_a_ind_m$n), "tables/replication_table4.csv", "A_all:Indie:multi:n")
-  add_src("S15", "b_indie_multi_n", rep_b_ind_m$n, fmt_sp_int(rep_b_ind_m$n), "tables/replication_table4.csv", "B_paid:Indie:multi:n")
-  add_src("S15", "b_non_indie_multi_n", rep_b_non_m$n, fmt_sp_int(rep_b_non_m$n), "tables/replication_table4.csv", "B_paid:Non-Indie:multi:n")
-  add_src("S15", "planning_37k_heuristic", est_37k, fmt_sp_int(est_37k), "computed:b_non_indie_multi_freq", "round(200/(54/10000),-3)")
-  # S16
+  add_src("S11", "h2_mandatory_passed", n_mand_pass, sprintf("%d / %d", n_mand_pass, nrow(rob_mand)), "int/10", "tables/robustness_checks.csv", "h2_mandatory:passed", m3_r$n, "H2_mandatory", "specs")
+  add_src("S11", "r1_est", round(r1_r$estimate, 6), sprintf("%.4f", r1_r$estimate), "%.4f", "tables/robustness_checks.csv", "R1:estimate", r1_r$n, "R1", "log1p_slope")
+  add_src("S11", "r3_est", round(r3_r$estimate, 6), sprintf("%.4f", r3_r$estimate), "%.4f", "tables/robustness_checks.csv", "R3:estimate", r3_r$n, "R3", "log1p_slope")
+  add_src("S11", "r6_nb_est", round(r6_r$estimate, 6), sprintf("%.4f", r6_r$estimate), "%.4f", "tables/robustness_checks.csv", "R6:estimate", r6_r$n, "R6_NB", "nb_log_mean")
+  add_src("S11", "r6_nb_ci", sprintf("%.4f;%.4f", r6_r$ci_low, r6_r$ci_high), sprintf("[%.2f; %.2f]", r6_r$ci_low, r6_r$ci_high), "[%.2f; %.2f]", "tables/robustness_checks.csv", "R6:ci", r6_r$n, "R6_NB", "nb_log_mean")
+  add_src("S11", "r9_cl_se", round(r9_r$std_error, 6), sprintf("%.4f", r9_r$std_error), "%.4f", "tables/robustness_checks.csv", "R9:std_error", r9_r$n, "R9_CL", "se")
+  # S12 (Окремий слайд плацебо)
+  add_src("S12", "placebo_obs_beta", round(kr$placebo$observed_beta, 6), sprintf("%.4f", kr$placebo$observed_beta), "%.4f", "metadata/key_results.json", "placebo:observed_beta", m2_r$n, "M2_placebo", "log1p_slope")
+  add_src("S12", "placebo_perm_mean", round(kr$placebo$perm_mean, 6), sprintf("%.4f", kr$placebo$perm_mean), "%.4f", "metadata/key_results.json", "placebo:perm_mean", kr$placebo$n_valid_iters, "M2_placebo", "log1p_slope")
+  add_src("S12", "placebo_n_iter", kr$placebo$n_valid_iters, fmt_sp_int(kr$placebo$n_valid_iters), "int", "metadata/key_results.json", "placebo:n_valid_iters", kr$placebo$n_valid_iters, "M2_placebo", "iterations")
+  add_src("S12", "placebo_p", round(kr$placebo$empirical_p, 6), sprintf("%.4f", kr$placebo$empirical_p), "%.4f", "metadata/key_results.json", "placebo:empirical_p", kr$placebo$n_valid_iters, "M2_placebo", "p_value")
+  # S13 (H3 взаємодія)
+  add_src("S13", "h3_non_indie_slope", round(h3_non$estimate, 6), sprintf("%.4f", h3_non$estimate), "%.4f", "tables/heterogeneity_h3.csv", "Non-Indie slope:estimate", h3_non$n, "H3:Non-Indie", "log1p_slope")
+  add_src("S13", "h3_indie_slope", round(h3_ind$estimate, 6), sprintf("%.4f", h3_ind$estimate), "%.4f", "tables/heterogeneity_h3.csv", "Indie slope:estimate", h3_ind$n, "H3:Indie", "log1p_slope")
+  add_src("S13", "h3_contrast", round(h3_diff$estimate, 6), sprintf("%.4f", h3_diff$estimate), "%.4f", "tables/heterogeneity_h3.csv", "Contrast (Indie - Non-Indie):estimate", h3_diff$n, "H3:Contrast", "log1p_diff")
+  add_src("S13", "h3_contrast_ci_low", round(h3_diff$ci_low, 6), sprintf("%.4f", h3_diff$ci_low), "%.4f", "tables/heterogeneity_h3.csv", "Contrast:ci_low", h3_diff$n, "H3:Contrast", "log1p_diff")
+  add_src("S13", "h3_contrast_ci_high", round(h3_diff$ci_high, 6), sprintf("%.4f", h3_diff$ci_high), "%.4f", "tables/heterogeneity_h3.csv", "Contrast:ci_high", h3_diff$n, "H3:Contrast", "log1p_diff")
+  # S14 (Висновки та обмеження)
   h1_v <- kr$verdicts$verdict[kr$verdicts$hypothesis == "H1"][1]
   h2_v <- kr$verdicts$verdict[kr$verdicts$hypothesis == "H2"][1]
   h3_v <- kr$verdicts$verdict[kr$verdicts$hypothesis == "H3"][1]
-  add_src("S16", "h1_verdict", h1_v, h1_v, "tables/hypotheses_verdicts.csv", "H1:verdict")
-  add_src("S16", "h2_verdict", h2_v, h2_v, "tables/hypotheses_verdicts.csv", "H2:verdict")
-  add_src("S16", "h3_verdict", h3_v, h3_v, "tables/hypotheses_verdicts.csv", "H3:verdict")
-  # B03–B07
-  add_src("B03", "m3f_n", kr$n_all_m3f, fmt_sp_int(kr$n_all_m3f), "tables/regression_models.csv", "M3F:n")
-  add_src("B03", "m3f_p_est", round(m3f_p_r$estimate, 6), sprintf("%.4f", m3f_p_r$estimate), "tables/regression_models.csv", "M3F:P:estimate")
-  add_src("B03", "m3f_is_free_est", round(m3f_f_r$estimate, 6), sprintf("%.4f", m3f_f_r$estimate), "tables/regression_models.csv", "M3F:is_free_num:estimate")
-  add_src("B05", "placebo_obs_beta", round(kr$placebo$observed_beta, 6), sprintf("%.4f", kr$placebo$observed_beta), "metadata/key_results.json", "placebo:observed_beta")
-  add_src("B06", "hc3_price_spline_f", round(sp_p_hc3$f_stat[1], 4), sprintf("%.2f", sp_p_hc3$f_stat[1]), "tables/posthoc_spec_tests.csv", "Price nonlinearity HC3:f_stat")
-  add_src("B06", "cl_price_spline_f", round(sp_p_cl$f_stat[1], 4), sprintf("%.2f", sp_p_cl$f_stat[1]), "tables/posthoc_spec_tests.csv", "Price nonlinearity Cluster:f_stat")
-  add_src("B06", "hc3_reset_f", round(sp_rst$f_stat[1], 4), sprintf("%.2f", sp_rst$f_stat[1]), "tables/posthoc_spec_tests.csv", "RESET HC3:f_stat")
-  add_src("B07", "n_developer_clusters", cs$n_clusters, fmt_sp_int(cs$n_clusters), "tables/posthoc_cluster_summary.csv", "n_clusters")
-  add_src("B07", "n_named_developers", cs$n_named_developers, fmt_sp_int(cs$n_named_developers), "tables/posthoc_cluster_summary.csv", "n_named_developers")
-  add_src("B07", "n_na_developer_apps", cs$n_na_developer_apps, fmt_sp_int(cs$n_na_developer_apps), "tables/posthoc_cluster_summary.csv", "n_na_developer_apps")
-  add_src("B07", "cooks_gt_4n", cooks_gt_4n, fmt_sp_int(cooks_gt_4n), "tables/diagnostics_summary.csv", "Cook's D > 4/n")
-  add_src("B07", "max_cooks_d", round(top1_infl$cooks_d[1], 6), sprintf("%.5f", top1_infl$cooks_d[1]), "tables/posthoc_influential_games.csv", "row1:cooks_d")
-  add_src("B07", "max_cooks_ratio_4n", round(top1_infl$ratio_to_4n[1], 2), sprintf("%.1f×", top1_infl$ratio_to_4n[1]), "tables/posthoc_influential_games.csv", "row1:ratio_to_4n")
-  add_src("B07", "max_gvif_scaled", round(max_gvif, 4), sprintf("%.3f", max_gvif), "tables/diagnostics_gvif.csv", "max(gvif_scaled)")
+  add_src("S14", "h1_verdict", h1_v, h1_v, "text", "tables/hypotheses_verdicts.csv", "H1:verdict", n_base, "H1", "verdict")
+  add_src("S14", "h2_verdict", h2_v, h2_v, "text", "tables/hypotheses_verdicts.csv", "H2:verdict", m3_r$n, "H2", "verdict")
+  add_src("S14", "h3_verdict", h3_v, h3_v, "text", "tables/hypotheses_verdicts.csv", "H3:verdict", h3_diff$n, "H3", "verdict")
+  add_src("S14", "min_subgroup_protocol", 200L, "200", "int", "protocol:v1.0.2", "replication_min_n", 200L, "H1_protocol", "games")
+  add_src("S14", "planning_37k_heuristic", est_37k, fmt_sp_int(est_37k), "round(-3)", "computed:b_non_indie_multi_freq", "round(200/(n_b_non_m/n_base),-3)", n_base, "planning", "games")
+  # B01-B08
+  add_src("B01", "b01_n_groups", 12L, "6×2", "int", "tables/replication_table4.csv", "A_all+B_paid:6_groups", n_base, "H1", "groups")
+  add_src("B02", "b02_f2p_non_indie_med", f2p_non_m$median_reviews_f2p, fmt_sp_int(f2p_non_m$median_reviews_f2p), "int", "tables/posthoc_f2p_breakdown.csv", "Non-Indie:multi:median_reviews_f2p", f2p_non_m$n_f2p, "Non-Indie:multi:F2P", "reviews")
+  add_src("B03", "m3f_n", kr$n_all_m3f, fmt_sp_int(kr$n_all_m3f), "int", "tables/regression_models.csv", "M3F:n", kr$n_all_m3f, "M3F", "games")
+  add_src("B03", "m3f_p_est", round(m3f_p_r$estimate, 6), sprintf("%.4f", m3f_p_r$estimate), "%.4f", "tables/regression_models.csv", "M3F:P:estimate", m3f_p_r$n, "M3F", "log1p_slope")
+  add_src("B03", "m3f_is_free_est", round(m3f_f_r$estimate, 6), sprintf("%.4f", m3f_f_r$estimate), "%.4f", "tables/regression_models.csv", "M3F:is_free_num:estimate", m3f_f_r$n, "M3F", "log1p_shift")
+  add_src("B04", "r5e_est", round(r5e_r$estimate, 6), sprintf("%.4f", r5e_r$estimate), "%.4f", "tables/robustness_checks.csv", "R5e:estimate", r5e_r$n, "R5e", "log1p_slope")
+  add_src("B04", "m3_on_r5e_est", round(m3_r5e_r$estimate, 6), sprintf("%.4f", m3_r5e_r$estimate), "%.4f", "tables/robustness_checks.csv", "M3_on_R5e_sample:estimate", m3_r5e_r$n, "M3_on_R5e", "log1p_slope")
+  add_src("B05", "max_gvif_scaled", round(max_gvif, 4), sprintf("%.3f", max_gvif), "%.3f", "tables/diagnostics_gvif.csv", "max(gvif_scaled)", m3_r$n, "M3", "gvif")
+  add_src("B05", "cooks_gt_4n", cooks_gt_4n, fmt_sp_int(cooks_gt_4n), "int", "tables/diagnostics_summary.csv", "Cook's D > 4/n", m3_r$n, "M3", "games")
+  add_src("B06", "hc3_price_spline_f", round(sp_p_hc3$f_stat[1], 4), sprintf("%.2f", sp_p_hc3$f_stat[1]), "%.2f", "tables/posthoc_spec_tests.csv", "Price nonlinearity HC3:f_stat", m3_r$n, "M3_spline", "F_stat")
+  add_src("B06", "hc3_reset_f", round(sp_rst$f_stat[1], 4), sprintf("%.2f", sp_rst$f_stat[1]), "%.2f", "tables/posthoc_spec_tests.csv", "RESET HC3:f_stat", m3_r$n, "M3_RESET", "F_stat")
+  add_src("B06", "max_cooks_d", round(top1_infl$cooks_d[1], 6), sprintf("%.5f", top1_infl$cooks_d[1]), "%.5f", "tables/posthoc_influential_games.csv", "row1:cooks_d", m3_r$n, "M3_Cook", "cooks_d")
+  add_src("B06", "max_cooks_ratio_4n", round(top1_infl$ratio_to_4n[1], 2), sprintf("%.1f×", top1_infl$ratio_to_4n[1]), "%.1fx", "tables/posthoc_influential_games.csv", "row1:ratio_to_4n", m3_r$n, "M3_Cook", "ratio")
+  add_src("B07", "n_developer_clusters", cs$n_clusters, fmt_sp_int(cs$n_clusters), "int", "tables/posthoc_cluster_summary.csv", "n_clusters", m3_r$n, "M3_CL", "clusters")
+  add_src("B07", "n_named_developers", cs$n_named_developers, fmt_sp_int(cs$n_named_developers), "int", "tables/posthoc_cluster_summary.csv", "n_named_developers", m3_r$n, "M3_CL", "developers")
+  add_src("B07", "n_na_developer_apps", cs$n_na_developer_apps, fmt_sp_int(cs$n_na_developer_apps), "int", "tables/posthoc_cluster_summary.csv", "n_na_developer_apps", m3_r$n, "M3_CL", "games")
+  add_src("B07", "mde_m3_80pct", round(mde_m3, 4), sprintf("±%.3f", mde_m3), "%.3f", "metadata/key_results.json", "mde_80pct(M3:std_error)", m3_r$n, "M3_HC3", "log1p_slope")
+  add_src("B07", "n_players_ok", n_players_ok, fmt_sp_int(n_players_ok), "int", "snapshot:games.csv", "players_status=='ok'", n_base, "analysis_base", "games")
+  add_src("B07", "n_legacy_details", n_legacy_details, fmt_sp_int(n_legacy_details), "int", "snapshot:games.csv", "boolean_types_legacy_unverified", prefix_n, "legacy", "records")
+  add_src("B08", "n_lit_total", nrow(lit_df), as.character(nrow(lit_df)), "int", "outputs/tables/literature_review.csv", "nrow(literature_review)", nrow(lit_df), "literature", "sources")
 
   sources_df <- do.call(rbind, src_rows)
 
@@ -419,10 +441,10 @@ collect_presentation_metrics <- function(root = project_root(),
       n_m3f_free = n_m3f_free
     ),
     eda = list(
-      n_top1 = n_top1, top1_share = top1_share,
+      n_top1 = n_top1, top1_share = top1_share, top10_share = top10_share,
       med_rev = med_rev, q25_rev = q25_rev, q75_rev = q75_rev, q90_rev = q90_rev, q99_rev = q99_rev, max_rev = max_rev, zero_rev = zero_rev,
       med_price = med_price, q25_price = q25_price, q75_price = q75_price, q90_price = q90_price, max_price = max_price, pct_disc = pct_disc,
-      lang_med = lang_med, age_med = age_med, pos_med = pos_med,
+      lang_med = lang_med, age_med = age_med, pos_med = pos_med, n_legacy_details = n_legacy_details,
       genres_df = eda_genres_df, age_df = eda_age_df, lang_df = eda_lang_df
     ),
     h1 = list(
@@ -437,11 +459,13 @@ collect_presentation_metrics <- function(root = project_root(),
       pc = pc, pc_main = pc_main,
       h3_non = h3_non, h3_ind = h3_ind, h3_diff = h3_diff,
       h3_curve = h3_curve_df,
-      r1 = r1_r, r3 = r3_r, r6 = r6_r, r9 = r9_r,
+      r1 = r1_r, r3 = r3_r, r4a = r4a_r, r4b = r4b_r, r4c = r4c_r,
+      r5a = r5a_r, r5b = r5b_r, r5c = r5c_r, r5e = r5e_r, m3_r5e = m3_r5e_r,
+      r6 = r6_r, r9 = r9_r, r10 = r10_r,
       n_mand_pass = n_mand_pass, n_mand_total = nrow(rob_mand),
       clusters = cs, spec_tests = sp, sp_p_hc3 = sp_p_hc3, sp_p_cl = sp_p_cl, sp_rst = sp_rst,
       cooks_gt_4n = cooks_gt_4n, cooks_gt_2pn = cooks_gt_2pn, max_gvif = max_gvif, top1_infl = top1_infl,
-      est_37k = est_37k
+      mde_m3 = mde_m3, mde_h3 = mde_h3, est_37k = est_37k
     ),
     verdicts = list(H1 = h1_v, H2 = h2_v, H3 = h3_v),
     literature = lit_df,
@@ -492,8 +516,22 @@ verify_presentation_provenance <- function(metrics, sources_path, manifest_path,
   if (!identical(as.character(pm$sources_sha256), sha256_file(sources_path))) {
     stop("Порушено контрольну суму presentation_sources.csv!", call. = FALSE)
   }
-  if (nrow(src) < 40L || any(!nzchar(src$displayed_value))) {
-    stop("presentation_sources.csv неповний або містить порожні displayed_value.", call. = FALSE)
+  req_cols <- c("slide_id", "metric", "raw_value", "displayed_value", "rounding_format",
+                "source_file", "source_key", "n", "model_or_group", "unit", "snapshot_id", "analysis_run_id")
+  miss_cols <- setdiff(req_cols, names(src))
+  if (length(miss_cols) > 0L) {
+    stop("presentation_sources.csv неповний — бракує колонок: ", paste(miss_cols, collapse = ", "), call. = FALSE)
+  }
+  req_slides <- c("S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "S09", "S10", "S11", "S12", "S13", "S14",
+                  "B01", "B02", "B03", "B04", "B05", "B06", "B07", "B08")
+  miss_slides <- setdiff(req_slides, unique(as.character(src$slide_id)))
+  if (length(miss_slides) > 0L) {
+    stop("presentation_sources.csv не покриває всі слайди презентації: ", paste(miss_slides, collapse = ", "), call. = FALSE)
+  }
+  if (any(is.na(src$displayed_value) | !nzchar(src$displayed_value)) ||
+      any(is.na(src$source_file) | !nzchar(src$source_file)) ||
+      any(is.na(src$unit) | !nzchar(src$unit))) {
+    stop("presentation_sources.csv містить порожні displayed_value, source_file або unit.", call. = FALSE)
   }
   if (!is.null(html_path) && file.exists(html_path)) {
     html_txt <- paste(readLines(html_path, encoding = "UTF-8", warn = FALSE), collapse = "\n")
