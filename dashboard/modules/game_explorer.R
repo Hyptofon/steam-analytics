@@ -7,12 +7,12 @@ game_explorer_ui <- function(id) {
       fill = FALSE,
       bslib::card_header("Універсальний пошук будь-якої гри Steam (назва, AppID або Store URL)"),
       div(
-        class = "row g-2 align-items-end",
-        div(class = "col-md-5", textInput(ns("q"), "Пошуковий запит:", placeholder = "Напр.: Fallout 4, 377160 або store.steampowered.com/app/...")),
-        div(class = "col-md-2", selectInput(ns("type_filter"), "Тип:", choices = c("Усі типи" = "all", "Ігри (game)" = "game", "DLC" = "dlc", "Демо" = "demo", "Інструменти" = "tool"))),
-        div(class = "col-md-2", selectInput(ns("scope_filter"), "Контекст:", choices = c("Весь Steam + каталог" = "all", "Лише вибірка 10k" = "research_only", "Лише поза вибіркою" = "outside_only"))),
-        div(class = "col-md-1", selectInput(ns("currency"), "Валюта:", choices = c("USD", "UAH", "EUR"), selected = "USD")),
-        div(class = "col-md-2", actionButton(ns("go"), "Знайти", class = "btn btn-primary w-100", style = "background:#C9F54A;color:#141414;font-weight:700;border:none;"))
+        class = "row g-2 align-items-end si-filter-row",
+        div(class = "col-md-4", textInput(ns("q"), "Пошуковий запит:", placeholder = "Напр.: Fallout 4, 377160 або store.steampowered.com/app/...")),
+        div(class = "col-md-2", si_select_input(ns("type_filter"), "Тип:", choices = c("Усі типи" = "all", "Ігри (game)" = "game", "DLC" = "dlc", "Демо" = "demo", "Інструменти" = "tool"))),
+        div(class = "col-md-2", si_select_input(ns("scope_filter"), "Контекст:", choices = c("Весь Steam + каталог" = "all", "Лише вибірка 10k" = "research_only", "Лише поза вибіркою" = "outside_only"))),
+        div(class = "col-md-2", si_select_input(ns("currency"), "Валюта:", choices = c("USD", "UAH", "EUR"), selected = "USD")),
+        div(class = "col-md-2", actionButton(ns("go"), "Знайти", class = "btn btn-primary w-100", style = "background:#C9F54A;color:#141414;font-weight:700;border:none;height:38px;"))
       )
     ),
     br(),
