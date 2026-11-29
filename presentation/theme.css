@@ -1,16 +1,16 @@
-/* STEAM / BEYOND THE NUMBERS — Editorial Design Tokens & Typography */
+/* STEAM / BEYOND THE NUMBERS — Final Editorial Design System, 8 Layouts & Typography (1280x720) */
 :root {
   --carbon: #141414;
   --carbon-surf: #1E1E22;
   --carbon-border: #32323A;
   --carbon-text: #F5F2EB;
-  --carbon-muted: #A8A69E;
+  --carbon-muted: #B0AEA6;
 
   --paper: #F4F0E8;
   --paper-surf: #EAE4D7;
   --paper-border: #D2CBB9;
   --paper-text: #18181B;
-  --paper-muted: #57534E;
+  --paper-muted: #524E48;
 
   --lime: #C9F54A;
   --uv-dark: #8B6DF0;
@@ -19,7 +19,7 @@
   --coral-light: #C2412D;
   --ochre-light: #B47B2B;
   --teal-light: #0F766E;
-  --stone: #92928C;
+  --stone: #8C8B85;
 
   --font-display: "Bahnschrift", "Segoe UI", Arial, sans-serif;
   --font-body: "Segoe UI", Arial, sans-serif;
@@ -27,7 +27,7 @@
 
 .reveal {
   font-family: var(--font-body);
-  font-size: 26px;
+  font-size: 25px;
   background-color: var(--carbon);
 }
 
@@ -35,17 +35,44 @@
   text-align: left;
   height: 100%;
   box-sizing: border-box;
-  padding: 24px 36px 22px 36px;
+  padding: 20px 36px 18px 36px;
 }
 
-/* Тематичне чергування сцен Carbon vs Paper */
-.reveal .slides section.scene-dark {
-  color: var(--carbon-text);
+/* Вертикальне балансування полотна 1280x720 без порожніх дір унизу */
+.slide-shell {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 676px;
+  gap: 10px;
+  position: relative;
+  z-index: 2;
 }
 
-.reveal .slides section.scene-paper {
-  color: var(--paper-text);
+.slide-top {
+  flex: 0 0 auto;
 }
+
+.slide-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.slide-bottom {
+  flex: 0 0 auto;
+  padding-top: 8px;
+  border-top: 1px solid;
+}
+
+.scene-dark .slide-bottom { border-color: var(--carbon-border); }
+.scene-paper .slide-bottom { border-color: var(--paper-border); }
+
+/* Чергування сцен Carbon vs Paper */
+.reveal .slides section.scene-dark { color: var(--carbon-text); }
+.reveal .slides section.scene-paper { color: var(--paper-text); }
 
 .reveal .slides section.scene-paper h2 {
   color: var(--paper-text);
@@ -59,33 +86,36 @@
 
 .reveal h2 {
   font-family: var(--font-display);
-  font-size: 44px;
-  line-height: 1.12;
+  font-size: 42px;
+  line-height: 1.1;
   font-weight: 700;
   padding-left: 16px;
-  margin: 4px 0 18px 0;
+  margin: 2px 0 8px 0;
   letter-spacing: -0.01em;
   text-transform: none;
 }
 
 .reveal p,
 .reveal li {
-  font-size: 25px;
-  line-height: 1.36;
-  margin: 0 0 10px 0;
+  font-size: 24px;
+  line-height: 1.32;
+  margin: 0 0 8px 0;
 }
 
 .reveal .scene-paper p,
-.reveal .scene-paper li {
-  color: var(--paper-text);
-}
-
+.reveal .scene-paper li { color: var(--paper-text); }
 .reveal .scene-dark p,
-.reveal .scene-dark li {
-  color: var(--carbon-text);
-}
+.reveal .scene-dark li { color: var(--carbon-text); }
 
-/* Редакційний верхній індекс слайда та чиста нижня виноска */
+.ed-lead {
+  font-size: 24px;
+  line-height: 1.28;
+  margin: 4px 0 0 22px;
+}
+.scene-paper .ed-lead { color: var(--paper-muted); }
+.scene-dark .ed-lead { color: var(--carbon-muted); }
+
+/* Верхній індекс і нижній висновок + академічне джерело */
 .ed-meta {
   display: flex;
   justify-content: space-between;
@@ -94,7 +124,7 @@
   font-size: 18px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
 .scene-dark .ed-meta { color: var(--carbon-muted); }
@@ -118,21 +148,32 @@
   border: 1px solid rgba(91, 60, 196, 0.35);
 }
 
-.ed-foot {
-  margin-top: 10px;
-  padding-top: 8px;
-  font-size: 18px;
+.ed-takeaway {
+  font-size: 24px;
   line-height: 1.25;
-  border-top: 1px solid;
+  font-weight: 600;
+  margin-bottom: 4px;
 }
 
-.scene-dark .ed-foot { color: var(--carbon-muted); border-color: var(--carbon-border); }
-.scene-paper .ed-foot { color: var(--paper-muted); border-color: var(--paper-border); }
+.scene-dark .ed-takeaway { color: var(--carbon-text); }
+.scene-paper .ed-takeaway { color: var(--paper-text); }
 
-/* Масштабні цифри без карток */
+.ed-source {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+.scene-dark .ed-source { color: var(--carbon-muted); }
+.scene-paper .ed-source { color: var(--paper-muted); }
+
+/* Масштабні цифри */
 .num-hero {
   font-family: var(--font-display);
-  font-size: 108px;
+  font-size: 98px;
   font-weight: 800;
   line-height: 0.94;
   font-variant-numeric: tabular-nums;
@@ -140,17 +181,17 @@
 
 .num-lg {
   font-family: var(--font-display);
-  font-size: 64px;
+  font-size: 58px;
   font-weight: 800;
-  line-height: 1.0;
+  line-height: 1.02;
   font-variant-numeric: tabular-nums;
 }
 
 .num-md {
   font-family: var(--font-display);
-  font-size: 42px;
+  font-size: 38px;
   font-weight: 800;
-  line-height: 1.05;
+  line-height: 1.08;
   font-variant-numeric: tabular-nums;
 }
 
@@ -160,61 +201,61 @@
 .c-coral { color: var(--coral-light); }
 .c-cor-d { color: var(--coral-dark); }
 .c-teal  { color: var(--teal-light); }
-.c-muted-d { color: var(--carbon-muted); }
-.c-muted-p { color: var(--paper-muted); }
 
-/* Індивідуальні композиції замість шаблонних stat-box */
-.hero-stage {
+/* --- 8 LAYOUT-ШАБЛОНІВ --- */
+
+/* 1. Hero (S01) */
+.layout-hero .hero-stage {
   display: grid;
-  grid-template-columns: 1.12fr 0.88fr;
-  gap: 34px;
+  grid-template-columns: 1.14fr 0.86fr;
+  gap: 32px;
   align-items: center;
-  margin-top: 6px;
 }
 
 .hero-main-title {
   font-family: var(--font-display);
-  font-size: 56px;
+  font-size: 46px;
   font-weight: 800;
   line-height: 1.08;
   color: #FFFFFF;
-  margin: 0 0 16px 0;
+  margin: 0 0 12px 0;
 }
 
 .hero-sub {
-  font-size: 26px;
-  line-height: 1.32;
+  font-size: 24px;
+  line-height: 1.3;
   color: var(--carbon-muted);
-  margin-bottom: 18px;
+  margin-bottom: 14px;
 }
 
 .hero-question-line {
   border-left: 5px solid var(--lime);
-  padding: 10px 18px;
+  padding: 10px 16px;
   background: rgba(255, 255, 255, 0.04);
-  font-size: 25px;
+  font-size: 24px;
+  line-height: 1.28;
   color: var(--carbon-text);
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 .hero-byline {
-  font-size: 21px;
+  font-size: 22px;
   color: var(--carbon-muted);
 }
 
-/* S02: контраст терезів двох сил */
-.tension-grid {
+/* 2. Comparison (S02, S08) */
+.layout-comparison .tension-grid {
   display: grid;
-  grid-template-columns: 1fr 76px 1fr;
-  gap: 18px;
+  grid-template-columns: 1fr 64px 1fr;
+  gap: 16px;
   align-items: stretch;
-  margin: 12px 0 18px 0;
+  margin-bottom: 14px;
 }
 
 .tension-pole {
-  padding: 20px 24px;
+  padding: 18px 22px;
   border-top: 5px solid;
-  background: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.58);
 }
 
 .pole-plus  { border-color: var(--teal-light); }
@@ -232,112 +273,190 @@
 
 .question-banner {
   border-left: 6px solid var(--uv-light);
-  padding: 14px 22px;
+  padding: 12px 20px;
   background: var(--paper-surf);
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 600;
+  line-height: 1.28;
 }
 
-/* Асиметричні двоколонкові сітки з полями індикаторів без важких рамок */
+/* 3. Editorial Split (S03, S08) */
+.layout-split .split-grid,
+.grid-equal {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 26px;
+  align-items: center;
+}
+
+.step-q {
+  padding: 11px 16px;
+  border-left: 5px solid var(--uv-light);
+  background: rgba(255, 255, 255, 0.58);
+  margin-bottom: 10px;
+  font-size: 24px;
+  line-height: 1.26;
+}
+
+/* 4. Chart-focused (S04, S05, S10, S12) & 6. Results (S07, S09, S11, S13) */
 .grid-chart-rail {
   display: grid;
-  grid-template-columns: 1.55fr 0.85fr;
-  gap: 28px;
+  grid-template-columns: 1.56fr 0.84fr;
+  gap: 24px;
   align-items: center;
 }
 
 .grid-rail-chart {
   display: grid;
   grid-template-columns: 0.78fr 1.62fr;
-  gap: 28px;
+  gap: 24px;
   align-items: center;
 }
 
-.grid-equal {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 30px;
-  align-items: start;
-}
-
-.kpi-stack > div {
-  padding: 12px 0;
-  border-bottom: 1px solid var(--paper-border);
-}
-
-.kpi-stack > div:last-child { border-bottom: none; }
-
-.scene-dark .kpi-stack > div { border-color: var(--carbon-border); }
-
-/* Графіки */
-.chart-frame img,
-.chart-frame svg {
+.chart-frame {
   width: 100%;
-  max-height: 465px;
-  height: auto;
-  display: block;
-  object-fit: contain;
+  min-height: 390px;
 }
 
+.chart-frame img,
+.chart-frame svg,
 .chart-wide img,
 .chart-wide svg {
   width: 100%;
-  max-height: 495px;
+  max-height: 440px;
   height: auto;
   display: block;
   object-fit: contain;
 }
 
-/* S04: Анатомія реальної гри */
-.anatomy-grid {
+.kpi-stack > div {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--paper-border);
+}
+.kpi-stack > div:last-child { border-bottom: none; }
+.scene-dark .kpi-stack > div { border-color: var(--carbon-border); }
+
+/* 5. Methodology (S06) */
+.method-eq-box {
+  padding: 14px 20px;
+  background: var(--carbon);
+  color: var(--carbon-text);
+  border-left: 6px solid var(--lime);
+  border-radius: 6px;
+  font-size: 24px;
+  margin-bottom: 14px;
+  text-align: center;
+}
+
+.method-cols {
   display: grid;
-  grid-template-columns: 1.05fr 1fr;
-  gap: 28px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.method-card {
+  padding: 14px 16px;
+  border-top: 4px solid var(--uv-light);
+  background: rgba(255, 255, 255, 0.62);
+}
+
+/* 7. Conclusion (S14) */
+.verdict-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.v-row {
+  padding: 14px 16px;
+  border-top: 5px solid;
+  background: rgba(255, 255, 255, 0.04);
+}
+.v-warn { border-color: var(--coral-dark); }
+.v-ok   { border-color: var(--lime); }
+.v-uv   { border-color: var(--uv-dark); }
+
+.limits-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-bottom: 10px;
+}
+
+.lim-item {
+  padding: 10px 14px;
+  border-left: 4px solid var(--coral-dark);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 22px;
+  line-height: 1.24;
+}
+
+/* 8. Backup (B01-B08) — перероблені B07 і B08 */
+.b07-grid {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 24px;
   align-items: center;
 }
 
-.anatomy-card {
-  background: var(--carbon);
-  color: var(--carbon-text);
-  padding: 22px 26px;
-  border-radius: 6px;
-  border-top: 5px solid var(--lime);
+.b07-bar-row {
+  margin-bottom: 12px;
 }
 
-.anatomy-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
+.b07-bar-track {
+  position: relative;
+  height: 24px;
+  background: var(--paper-surf);
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid var(--paper-border);
 }
 
-.anatomy-list li {
-  padding: 9px 0 9px 16px;
-  border-left: 3px solid var(--uv-light);
-  margin-bottom: 10px;
-  font-size: 24px;
+.b07-bar-fill {
+  height: 100%;
 }
 
-/* S08: Діалог 2023 -> 2026 */
-.timeline-split {
+.b08-grid {
   display: grid;
-  grid-template-columns: 0.92fr 1.08fr;
-  gap: 30px;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 22px;
   align-items: start;
 }
 
-.step-q {
-  padding: 12px 16px;
-  border-left: 5px solid var(--uv-light);
-  background: rgba(255, 255, 255, 0.55);
-  margin-bottom: 12px;
-  font-size: 24px;
+.lit-compact {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
 }
 
-/* S12: Інтерактивні кнопки перемикання контрасту */
+.lit-cell {
+  padding: 10px 12px;
+  border-left: 4px solid var(--uv-light);
+  background: rgba(255, 255, 255, 0.65);
+  font-size: 20px;
+  line-height: 1.24;
+}
+
+.flow-vertical {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.flow-vnode {
+  padding: 10px 14px;
+  border-left: 5px solid var(--teal-light);
+  background: rgba(255, 255, 255, 0.72);
+  font-size: 21px;
+  line-height: 1.22;
+}
+
+/* Інтерактивні перемикачі, застереження та навігація резерву */
 .contrast-tabs {
   display: flex;
   gap: 10px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
   flex-wrap: wrap;
 }
 
@@ -345,7 +464,7 @@
   font-family: var(--font-display);
   font-size: 20px;
   font-weight: 700;
-  padding: 8px 16px;
+  padding: 6px 14px;
   border-radius: 4px;
   border: 2px solid var(--paper-border);
   background: var(--paper-surf);
@@ -372,37 +491,20 @@
 }
 
 .caution-bar {
-  margin-top: 10px;
-  padding: 10px 16px;
+  margin-top: 8px;
+  padding: 8px 14px;
   border-left: 5px solid var(--coral-light);
   background: rgba(194, 65, 45, 0.08);
   font-size: 22px;
   font-weight: 600;
+  line-height: 1.25;
 }
-
-/* S16 Фінальні вердикти та навігація до резерву */
-.verdict-strip {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
-  margin: 16px 0 18px 0;
-}
-
-.v-row {
-  padding: 16px 18px;
-  border-top: 5px solid;
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.v-warn { border-color: var(--coral-dark); }
-.v-ok   { border-color: var(--lime); }
-.v-uv   { border-color: var(--uv-dark); }
 
 .backup-nav-pills {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 10px;
+  align-items: center;
 }
 
 .jump-pill {
@@ -410,7 +512,7 @@
   font-family: var(--font-display);
   font-size: 18px;
   font-weight: 700;
-  padding: 5px 12px;
+  padding: 4px 11px;
   border-radius: 4px;
   text-decoration: none;
   border: 1px solid;
@@ -443,60 +545,16 @@
   cursor: pointer;
 }
 
-/* Пропорційна смуга монетизації S06 */
-.prop-bar {
-  display: flex;
-  width: 100%;
-  height: 36px;
-  border-radius: 4px;
-  overflow: hidden;
-  margin: 10px 0 8px 0;
-}
-
-.prop-seg-paid { background: var(--uv-light); color: #FFF; font-weight: 700; font-size: 18px; display: flex; align-items: center; justify-content: center; }
-.prop-seg-free { background: var(--teal-light); color: #FFF; font-weight: 700; font-size: 18px; display: flex; align-items: center; justify-content: center; }
-.prop-seg-unk  { background: var(--coral-light); min-width: 10px; }
-
-/* Редакційна таблиця літератури B10 */
-.lit-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-}
-
-.lit-item {
-  padding: 12px 16px;
-  border-left: 4px solid var(--uv-light);
-  background: rgba(255, 255, 255, 0.6);
-  font-size: 20px;
-  line-height: 1.3;
-}
-
-/* Резерв B08, B09, B11 інфографіка без CSV-таблиць */
-.flow-chain {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 14px;
-  margin-top: 20px;
-}
-
-.flow-node {
-  padding: 18px 14px;
-  border-top: 5px solid var(--uv-light);
-  background: rgba(255, 255, 255, 0.65);
-  font-size: 20px;
-  line-height: 1.3;
-}
-
-/* Кольори керування RevealJS адаптивні до фону */
+/* Контроли RevealJS адаптивні до фону та кінець основного маршруту */
 .reveal.has-paper-bg .controls,
-.reveal.has-paper-bg .slide-number {
-  color: #18181B !important;
-}
+.reveal.has-paper-bg .slide-number { color: #18181B !important; }
 
 .reveal.has-dark-bg .controls,
-.reveal.has-dark-bg .slide-number {
-  color: #C9F54A !important;
+.reveal.has-dark-bg .slide-number { color: #C9F54A !important; }
+
+.reveal .controls .navigate-right.main-end-locked {
+  opacity: 0.22 !important;
+  pointer-events: none !important;
 }
 
 .reveal .slide-number {
