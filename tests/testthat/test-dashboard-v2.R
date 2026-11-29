@@ -296,4 +296,20 @@ test_that("Dashboard V2: Research Context ізольований від живи
   res_out_txt <- search_steam_catalog(rt_off, "Fallout", snapshot_games = snap_mini, catalog_df = cat_mini, scope_filter = "outside_only")
   expect_equal(res_out_txt$total_matches, 1L)
   expect_equal(res_out_txt$items$appid[1], 377160L)
+
+  # Перевірка збагачення сторінки local_catalog через кешований batch + вимкнений авто-сорт AppID у DT
+  b_key <- intel_cache_key("steamidx", "/v1/apps", list(ids = "377160,730", currency = "USD", include = "peak24h"))
+  intel_cache_set(b_key, list(data = list(
+    list(appId = 377160L, name = "Fallout 4", type = "game", isFree = FALSE,
+         players = list(current = 12000), price = list(currency = "USD", initialPrice = 1999, finalPrice = 1999, discountPercent = 0)),
+    list(appId = 730L, name = "Counter-Strike 2", type = "game", isFree = TRUE,
+         players = list(current = 900000), price = list(currency = "USD", initialPrice = 0, finalPrice = 0, discountPercent = 0))
+  )), provider = "steamidx", endpoint = "/v1/apps", cache_dir = rt_off$cache_dir)
+  res_enriched <- search_steam_catalog(rt_off, "", snapshot_games = snap_mini, catalog_df = cat_mini, scope_filter = "outside_only")
+  expect_true(all(res_enriched$items$type == "game"))
+  expect_true(all(res_enriched$items$source == "steamidx"))
+  expect_true(all(is.finite(res_enriched$items$current_players)))
+
+  ge_txt <- paste(readLines(file.path(root, "dashboard", "modules", "game_explorer.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  expect_true(grepl("order = list()", ge_txt, fixed = TRUE))
 })
