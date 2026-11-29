@@ -43,7 +43,7 @@ Copy-Item .Renviron.example .Renviron   # вставте 32-символьний
 ## 3. Низькорівневі скрипти та перевірки
 
 - `Rscript scripts/check_environment.R` — діагностика R і пакетів
-- `Rscript scripts/run_tests.R` — усі тести `testthat` (`86` тестів, `466` перевірок)
+- `Rscript scripts/run_tests.R` — усі тести `testthat` (`91` тест, `496` перевірок)
 - `Rscript scripts/verify_empirical_results.R` — незалежний перерахунок емпіричних результатів
 - `Rscript scripts/recheck_collection.R --collection=main` — пост-збірна перевірка валідності сирого збору
 - `Rscript scripts/verify_snapshot.R --snapshot=data/snapshots/<id>` — перевірка SHA-256 snapshot
