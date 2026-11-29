@@ -17,20 +17,37 @@ derive_game_benchmark_values <- function(profile, prices_df = NULL) {
 
   price_usd <- if (isTRUE(profile$is_free)) 0 else if (!is.null(usd_row)) usd_row$initial_price else NA_real_
   age_y <- if (!is.null(profile$release_date) && !is.na(profile$release_date) && nzchar(as.character(profile$release_date))) {
-    dt <- suppressWarnings(as.Date(as.character(profile$release_date)))
+    rd_s <- trimws(as.character(profile$release_date))
+    dt <- tryCatch(as.Date(rd_s, format = "%Y-%m-%d"), error = function(e) as.Date(NA))
+    if (is.na(dt)) {
+      dt <- tryCatch(as.Date(rd_s), error = function(e) as.Date(NA))
+    }
+    if (is.na(dt)) {
+      old_loc <- Sys.getlocale("LC_TIME")
+      on.exit(tryCatch(Sys.setlocale("LC_TIME", old_loc), error = function(e) NULL), add = TRUE)
+      tryCatch(Sys.setlocale("LC_TIME", "C"), error = function(e) NULL)
+      for (fmt in c("%b %d, %Y", "%d %b, %Y", "%B %d, %Y")) {
+        cand <- tryCatch(as.Date(rd_s, format = fmt), error = function(e) as.Date(NA))
+        if (!is.na(cand)) { dt <- cand; break }
+      }
+    }
     if (!is.na(dt)) max(0, as.numeric(Sys.Date() - dt) / 365.25) else NA_real_
   } else NA_real_
 
-  pos_share <- if (is.finite(profile$positive_percent %||% NA_real_)) {
+  tot_rev <- suppressWarnings(as.numeric(profile$total_reviews %||% NA_real_))
+  # 0 відгуків не можна інтерпретувати як 0% або 100% рейтинг — позитивність не визначена (NA)
+  pos_share <- if (!is.finite(tot_rev) || tot_rev <= 0) {
+    NA_real_
+  } else if (is.finite(profile$positive_percent %||% NA_real_)) {
     profile$positive_percent / 100
-  } else if (is.finite(profile$positive_reviews %||% NA_real_) && is.finite(profile$total_reviews %||% NA_real_) && profile$total_reviews > 0) {
-    profile$positive_reviews / profile$total_reviews
+  } else if (is.finite(profile$positive_reviews %||% NA_real_)) {
+    profile$positive_reviews / tot_rev
   } else NA_real_
 
   list(
     app_type = tolower(as.character(profile$type %||% "unknown")),
     price_usd = price_usd,
-    total_reviews = suppressWarnings(as.numeric(profile$total_reviews %||% NA_real_)),
+    total_reviews = tot_rev,
     positive_share = pos_share,
     age_years = age_y,
     current_players = suppressWarnings(as.numeric(profile$current_players %||% NA_real_)),
