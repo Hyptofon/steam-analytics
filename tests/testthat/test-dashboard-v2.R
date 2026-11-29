@@ -74,8 +74,17 @@ test_that("Dashboard V2: нормалізація Steam Index (minor units, pric
   )
   pr_sum <- summarize_price_analytics(ph_mock, NULL, "USD")
   expect_true(pr_sum$available)
-  expect_equal(pr_sum$n_sales, 1L)
+  expect_false(pr_sum$current_available)
+  expect_equal(pr_sum$discounted_events, 1L)
   expect_equal(pr_sum$hist_min, 4.99)
+  expect_true(is.na(pr_sum$current_final))
+  # FIX-04: заборона підміни валюти іншим регіоном
+  usd_only <- data.frame(currency = "USD", initial_price = 19.99, final_price = 19.99,
+                         discount_percent = 0L, price_state = "paid", fetched_utc = "2026-11-29T10:00:00Z", stringsAsFactors = FALSE)
+  pr_uah <- summarize_price_analytics(ph_mock, usd_only, "UAH")
+  expect_false(pr_uah$current_available)
+  expect_equal(pr_uah$price_state, "unavailable_currency")
+  expect_true(is.na(pr_uah$current_final))
 
   ch_mock <- list(
     ok = TRUE,
@@ -144,6 +153,11 @@ test_that("Dashboard V2: атомарний TTL кеш підтримує hit, e
   expect_equal(stats$n_files, 1L)
   expect_true(is.finite(stats$total_mb))
   expect_false(is.na(stats$last_utc))
+
+  # Перевірка очищення за max_bytes навіть при малій кількості файлів (<=10)
+  k2 <- intel_cache_key("steamidx", "/v1/apps/731", list())
+  expect_true(intel_cache_set(k2, list(big = paste(rep("A", 5000), collapse = "")), cache_dir = cdir, max_files = 500L, max_bytes = 500))
+  expect_true(length(list.files(cdir, pattern = "\\.rds$")) <= 1L)
 })
 
 test_that("Dashboard V2: comparison_engine вирівнює ряди та індексує базу=100 без заповнення пропусків нулями", {
@@ -175,11 +189,63 @@ test_that("Dashboard V2: comparison_engine вирівнює ряди та інд
   al_no <- align_comparison_series(list("10" = d1, "30" = d3), "players", normalize_base100 = TRUE)
   expect_false(al_no$can_normalize)
 
-  # Детерміноване резюме
+  # FIX-03: ціна $60 -> $20 протягом одного дня НЕ усереднюється в $40, береться останнє значення ($20)
+  p_day <- data.frame(
+    at_utc = as.POSIXct(c("2026-11-28 08:00:00", "2026-11-28 18:00:00"), tz = "UTC"),
+    final_price = c(60, 20)
+  )
+  al_pr <- align_comparison_series(list("10" = p_day), "final_price", metric_type = "price")
+  expect_equal(al_pr$df$value[1], 20)
+  expect_equal(al_pr$agg_method, "step_last")
+
+  # FIX-03: накопичені відгуки за день -> останнє значення, а не середнє; розрив > 3 днів -> NA break
+  rv_gap <- data.frame(
+    at_utc = as.POSIXct(c("2026-11-10 08:00:00", "2026-11-10 20:00:00", "2026-11-20 12:00:00"), tz = "UTC"),
+    total_reviews = c(100, 120, 200)
+  )
+  al_rv <- align_comparison_series(list("10" = rv_gap), "total_reviews", metric_type = "reviews")
+  expect_equal(al_rv$df$value[1], 120)
+  expect_true(any(is.na(al_rv$df$value)))
+
+  # FIX-02: range_days обмежує вікно; pre-window carry-forward для цін працює
+  p_old <- data.frame(
+    at_utc = as.POSIXct(c("2026-10-01 00:00:00", "2026-11-26 00:00:00"), tz = "UTC"),
+    final_price = c(50, 25)
+  )
+  al_win <- align_comparison_series(list("10" = p_old), "final_price", range_days = 7L,
+                                    metric_type = "price", carry_forward_price = TRUE,
+                                    ref_end_date = as.Date("2026-11-29"))
+  expect_true(al_win$df$day[1] == as.Date("2026-11-22"))
+  expect_equal(al_win$df$value[1], 50)
+  expect_equal(al_win$df$value[al_win$df$day == as.Date("2026-11-26")], 25)
+
+  # FIX-09: стабільні кольори при перестановці та видаленні
+  cmap0 <- assign_comparison_colors(c(10L, 20L, 30L))
+  cmap1 <- assign_comparison_colors(c(30L, 10L), existing_map = cmap0)
+  expect_equal(cmap1[["10"]], cmap0[["10"]])
+  expect_equal(cmap1[["30"]], cmap0[["30"]])
+
+  # FIX-01: різне покриття дат -> не порівнює різні періоди; без перетину дат -> немає рейтингу динаміки
+  mock_diff <- list(
+    ok = TRUE, app_ids = c(10L, 30L), currency = "USD", range = "all",
+    current_df = data.frame(appid = c(10L, 30L), name = c("Alpha", "Gamma"),
+                            current_players = c(200, 300), final_price = c(9.99, 14.99),
+                            currency = c("USD", "USD"), is_free = c(FALSE, FALSE), price_state = c("paid", "paid"),
+                            positive_percent = c(90, 80), total_reviews = c(1000, 800), stringsAsFactors = FALSE),
+    coverage_summary = data.frame(appid = c(10L, 30L), name = c("Alpha", "Gamma"), players_n = c(3L, 1L),
+                                  is_stale = c(FALSE, FALSE), stringsAsFactors = FALSE),
+    players_map = list("10" = d1, "30" = d3)
+  )
+  b_no_common <- build_comparison_summary(mock_diff)
+  expect_true(any(grepl("Немає спільного перетину дат", b_no_common)))
+  expect_true(any(grepl("Неповне покриття", b_no_common)))
+
+  # Детерміноване резюме зі спільним періодом (2026-11-21 -> 2026-11-22)
   mock_bundle <- list(
     ok = TRUE,
     app_ids = c(10L, 20L),
     currency = "USD",
+    range = "all",
     current_df = data.frame(
       appid = c(10L, 20L),
       name = c("Alpha", "Beta"),
@@ -192,11 +258,14 @@ test_that("Dashboard V2: comparison_engine вирівнює ряди та інд
       total_reviews = c(1000, 500),
       stringsAsFactors = FALSE
     ),
+    coverage_summary = data.frame(appid = c(10L, 20L), name = c("Alpha", "Beta"), players_n = c(3L, 2L),
+                                  is_stale = c(FALSE, FALSE), stringsAsFactors = FALSE),
     players_map = list("10" = d1, "20" = d2)
   )
   bullets <- build_comparison_summary(mock_bundle)
   expect_true(any(grepl("Alpha", bullets)))
   expect_true(any(grepl("9.99", bullets)))
+  expect_true(any(grepl("2026-11-21 → 2026-11-22", bullets)))
 })
 
 test_that("Dashboard V2: market_benchmark коректно рахує перцентилі, ties, NA та порівняння зі snapshot", {
@@ -224,7 +293,7 @@ test_that("Dashboard V2: market_benchmark коректно рахує перце
   )
 
   prof <- list(
-    appid = 1L, name = "Game 1", is_free = FALSE, release_date = "2023-01-01",
+    appid = 1L, name = "Game 1", type = "game", is_free = FALSE, release_date = "2023-01-01",
     total_reviews = 600, positive_percent = 85, current_players = 60, genres = c("Indie")
   )
   pr <- data.frame(currency = "USD", initial_price = 12, stringsAsFactors = FALSE)
@@ -233,15 +302,25 @@ test_that("Dashboard V2: market_benchmark коректно рахує перце
     prices_df = pr,
     snapshot_games = snap_df,
     snapshot_row = snap_df[1, , drop = FALSE],
+    snapshot_date = "2026-11-28",
     peer_filters = list(indie = "indie")
   )
 
   expect_equal(bm$sample_total_n, 6L)
   expect_equal(bm$peer_total_n, 3L)
   expect_equal(nrow(bm$table), 5L)
+  expect_true(bm$type_compatible)
   expect_true(!is.null(bm$snapshot_comparison))
-  expect_equal(names(bm$snapshot_comparison), c("indicator", "snapshot_2026_11_28", "current_observed"))
-  expect_match(bm$disclaimer, "не рейтинг усього каталогу Steam")
+  expect_equal(names(bm$snapshot_comparison), c("indicator", "snapshot_value", "current_observed"))
+  expect_equal(bm$snapshot_date, "2026-11-28")
+  expect_match(bm$disclaimer, "усього каталогу Steam")
+
+  # FIX-10: несумісний тип DLC не отримує хибного перцентилю вибірки ігор
+  prof_dlc <- prof; prof_dlc$type <- "dlc"
+  bm_dlc <- benchmark_game_against_sample(prof_dlc, pr, snap_df)
+  expect_false(bm_dlc$type_compatible)
+  expect_true(!is.null(bm_dlc$type_warning))
+  expect_true(all(bm_dlc$table$sample_percentile == "Н/Д (інший тип)"))
 })
 
 test_that("Dashboard V2: Research Context ізольований від живих API і не містить старого Live Mode", {
@@ -365,13 +444,30 @@ test_that("Dashboard V2: Research Context ізольований від живи
   expect_true("Розробник" %in% names(t_show))
   expect_true("Рік" %in% names(t_show))
 
-  dlc_k <- intel_cache_key("steamidx", "/v1/search", list(q = "Soundtrack", currency = "USD", limit = 40L))
-  intel_cache_set(dlc_k, list(data = list(
-    list(appId = 99001L, name = "Game OST Soundtrack", type = "dlc", developer = "StudioX",
-         releaseYear = 2024L, currentPlayers = 10, price = list(currency = "USD", initialPrice = 999, finalPrice = 499, discountPercent = 50))
-  )), provider = "steamidx", endpoint = "/v1/search", cache_dir = rt_off$cache_dir)
-  res_dlc <- search_steam_catalog(rt_off, "", snapshot_games = snap_mini, catalog_df = cat_mini, type_filter = "dlc", scope_filter = "all")
-  expect_equal(res_dlc$total_matches, 1L)
-  expect_equal(res_dlc$items$type[1], "dlc")
-  expect_equal(res_dlc$items$developer[1], "StudioX")
+  # FIX-05 + FIX-06: відсутність захардкоджених списків/евристик пошуку, чесне обмеження каталогу, безпека спецсимволів regex
+  gs_txt <- paste(readLines(file.path(root, "R", "live_analytics", "game_search.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  expect_false(grepl("featured_ids|Soundtrack|Dedicated Server", gs_txt))
+
+  cat_regex <- data.frame(
+    appid = c(10L, 20L, 50001L, 50002L),
+    name = c("Sample Alpha", "Sample Beta", "Game (Deluxe) [2024]+", "Other Game"),
+    in_research_sample = c(TRUE, TRUE, FALSE, FALSE),
+    stringsAsFactors = FALSE
+  )
+  res_special <- search_steam_catalog(rt_off, "(Deluxe) [2024]+", snapshot_games = snap_mini, catalog_df = cat_regex, scope_filter = "outside_only")
+  expect_equal(res_special$total_matches, 1L)
+  expect_equal(res_special$items$appid[1], 50001L)
+
+  res_dlc_honest <- search_steam_catalog(rt_off, "", snapshot_games = snap_mini, catalog_df = cat_mini, type_filter = "dlc", scope_filter = "outside_only")
+  expect_equal(res_dlc_honest$total_matches, 0L)
+  expect_false(is.null(res_dlc_honest$api$coverage_note))
+
+  # FIX-08: HTTP transport відмовляє без мережевого виклику при вичерпаному бюджеті квоти
+  rt_lim <- new_intel_runtime(root, cache_dir = tempfile("lim_cache_"))
+  on.exit(unlink(rt_lim$cache_dir, recursive = TRUE, force = TRUE), add = TRUE)
+  rt_lim$rate$steamidx$remaining <- 0L
+  rt_lim$rate$steamidx$exhausted_until <- Sys.time() + 120
+  r_lim <- intel_http_get_json(rt_lim, "steamidx", "https://public-api.steamidx.com/v1/usage")
+  expect_false(r_lim$ok)
+  expect_equal(r_lim$status, "rate_limit_budget_exhausted")
 })
