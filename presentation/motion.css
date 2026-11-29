@@ -1,57 +1,136 @@
-/* Motion Design — STEAM / BEYOND THE NUMBERS
-   Фонова текстура лише на активному слайді, делікатні фрагменти й повне вимкнення при prefers-reduced-motion */
+/* Motion & Layered Atmospheric Backgrounds — STEAM / BEYOND THE NUMBERS
+   Автоматична послідовна поява елементів при активації слайда (без клацань по фрагментах).
+   Безпечний fallback: без JS або при prefers-reduced-motion усі дані видимі одразу. */
 
 @keyframes gridDrift {
-  0%   { background-position: 0 0; }
-  100% { background-position: 48px 48px; }
+  0%   { background-position: 0 0, 0 0, 0 0; }
+  100% { background-position: 0 0, 48px 48px, 48px 48px; }
 }
 
+@keyframes gentleDriftDiag {
+  0%   { background-position: 0 0, 0 0; }
+  100% { background-position: 42px 28px, -28px 42px; }
+}
+
+@keyframes fadeSlideUp {
+  0%   { opacity: 0; transform: translateY(14px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeScaleIn {
+  0%   { opacity: 0; transform: scale(0.975) translateY(8px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes barGrowX {
+  0%   { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
+}
+
+@keyframes accentGlowOnce {
+  0%   { box-shadow: 0 0 0 0 rgba(201, 245, 74, 0.55); }
+  60%  { box-shadow: 0 0 0 10px rgba(201, 245, 74, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(201, 245, 74, 0); }
+}
+
+/* --- 5 ТИПІВ ФОНОВИХ КОМПОЗИЦІЙ (декоративні, не перекривають контент) --- */
+
+/* 1. Титульний слайд S01: сітка + кільця + м'яке лаймове світіння */
 .reveal .slides section.scene-hero-grid.present {
   background-image:
-    radial-gradient(circle at 80% 20%, rgba(201, 245, 74, 0.08) 0%, transparent 45%),
-    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+    radial-gradient(circle at 82% 24%, rgba(201, 245, 74, 0.11) 0%, transparent 46%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.032) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.032) 1px, transparent 1px);
   background-size: 100% 100%, 48px 48px, 48px 48px;
-  animation: gridDrift 28s linear infinite;
+  animation: gridDrift 32s linear infinite;
 }
 
-/* Послідовне підсвічування Waffle та фрагментів без затримок доповідача */
-.reveal .slides section .fragment.step-lift {
-  opacity: 0;
-  transform: translateY(14px);
-  transition: opacity 0.28s ease-out, transform 0.28s ease-out;
+/* 2. Слайди про ринок і дані (S02, S04, S05, S10, S12): тонкі абстрактні траєкторії та точки */
+.reveal .slides section.scene-bg-data.scene-paper.present {
+  background-image:
+    radial-gradient(circle at 92% 16%, rgba(91, 60, 196, 0.07) 0%, transparent 40%),
+    radial-gradient(rgba(91, 60, 196, 0.11) 1.2px, transparent 1.2px);
+  background-size: 100% 100%, 34px 34px;
+  animation: gentleDriftDiag 44s linear infinite;
 }
 
-.reveal .slides section .fragment.step-lift.visible {
-  opacity: 1;
-  transform: translateY(0);
+.reveal .slides section.scene-bg-data.scene-dark.present {
+  background-image:
+    radial-gradient(circle at 84% 78%, rgba(139, 109, 240, 0.11) 0%, transparent 45%),
+    radial-gradient(rgba(255, 255, 255, 0.06) 1.2px, transparent 1.2px);
+  background-size: 100% 100%, 36px 36px;
+  animation: gentleDriftDiag 48s linear infinite;
 }
 
-.waffle-wrap .waffle-top1 {
-  transition: fill 0.35s ease, transform 0.35s ease;
+/* 3. Слайди методології (S03, S06): геометричні направляючі зв'язків */
+.reveal .slides section.scene-bg-method.present {
+  background-image:
+    radial-gradient(circle at 14% 85%, rgba(15, 118, 110, 0.08) 0%, transparent 42%),
+    linear-gradient(120deg, transparent 49.4%, rgba(91, 60, 196, 0.06) 50%, transparent 50.6%);
+  background-size: 100% 100%, 64px 64px;
 }
 
-.waffle-wrap .fragment.visible .waffle-top1,
-.waffle-wrap.top1-active .waffle-top1 {
-  fill: #C9F54A !important;
+/* 4. Слайди результатів (S07, S08, S09, S11, S13): м'яке фокусне підсвічування */
+.reveal .slides section.scene-bg-results.scene-paper.present {
+  background-image:
+    radial-gradient(ellipse at 36% 52%, rgba(91, 60, 196, 0.06) 0%, transparent 56%),
+    radial-gradient(circle at 90% 85%, rgba(15, 118, 110, 0.06) 0%, transparent 42%);
 }
 
-.reveal .slides section .fragment.highlight-lime.visible {
-  color: #C9F54A !important;
-  transition: color 0.25s ease;
+.reveal .slides section.scene-bg-results.scene-dark.present {
+  background-image:
+    radial-gradient(ellipse at 34% 52%, rgba(232, 113, 85, 0.08) 0%, transparent 54%),
+    radial-gradient(circle at 88% 20%, rgba(201, 245, 74, 0.07) 0%, transparent 44%);
 }
 
-/* Доступність: повне вимкнення фонового руху та спрощення переходів */
+/* 5. Фінальний слайд S14: завершене кільце, повернення до мотиву S01 */
+.reveal .slides section.scene-final-echo.present {
+  background-image:
+    radial-gradient(circle at 50% 44%, rgba(201, 245, 74, 0.08) 0%, transparent 52%),
+    radial-gradient(circle at 50% 44%, transparent 250px, rgba(201, 245, 74, 0.08) 252px, transparent 254px),
+    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 48px 48px, 48px 48px;
+}
+
+/* --- АВТОМАТИЧНА ПОЯВА ЕЛЕМЕНТІВ (0.8 - 1.2 сек сумарно) --- */
+.reveal.motion-active .slides section.present.anim-ready .anim-step-1 {
+  animation: fadeSlideUp 0.34s cubic-bezier(0.22, 1, 0.36, 1) 0.04s both;
+}
+
+.reveal.motion-active .slides section.present.anim-ready .anim-step-2 {
+  animation: fadeScaleIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
+}
+
+.reveal.motion-active .slides section.present.anim-ready .anim-step-3 {
+  animation: fadeSlideUp 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.38s both;
+}
+
+.reveal.motion-active .slides section.present.anim-ready .anim-step-4 {
+  animation: fadeSlideUp 0.36s cubic-bezier(0.22, 1, 0.36, 1) 0.58s both;
+}
+
+.reveal.motion-active .slides section.present.anim-ready .anim-bar-grow {
+  transform-origin: left center;
+  animation: barGrowX 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.42s both;
+}
+
+.reveal.motion-active .slides section.present.anim-ready .waffle-top1 {
+  animation: accentGlowOnce 0.9s ease-out 0.48s 1 both;
+}
+
+/* Зберігаємо всі елементи видимими при prefers-reduced-motion або без JS */
 @media (prefers-reduced-motion: reduce) {
-  .reveal .slides section.scene-hero-grid.present {
+  .reveal .slides section,
+  .reveal.motion-active .slides section.present.anim-ready .anim-step-1,
+  .reveal.motion-active .slides section.present.anim-ready .anim-step-2,
+  .reveal.motion-active .slides section.present.anim-ready .anim-step-3,
+  .reveal.motion-active .slides section.present.anim-ready .anim-step-4,
+  .reveal.motion-active .slides section.present.anim-ready .anim-bar-grow,
+  .reveal.motion-active .slides section.present.anim-ready .waffle-top1 {
     animation: none !important;
-  }
-  .reveal .slides section .fragment.step-lift,
-  .reveal .slides section .fragment {
     transition: none !important;
+    opacity: 1 !important;
     transform: none !important;
-  }
-  .reveal .slides section {
-    transition: none !important;
   }
 }
