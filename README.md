@@ -21,7 +21,7 @@
 ## Дані та вибірка (фактичний стан)
 
 - **Запечатаний snapshot:** `snapshot_20261128_a7799fb0` (`complete`, `is_research_ready = TRUE`)
-- **Опублікований запуск:** `20261128T175918Z_31d74f` (`lifecycle_state = PUBLISHED`, протокол `v1.0.2`, SHA-256 `c0cb6f3710fe...`)
+- **Опублікований запуск:** `20261128T195336Z_d3a272` (`lifecycle_state = PUBLISHED`, протокол `v1.0.2`, SHA-256 `c0cb6f3710fe...`, `10/10` первинних таблиць бітово еквівалентні `20261128T175918Z_31d74f`)
 - **Період збору (UTC):** `2026-11-27T18:05:08Z` — `2026-11-28T11:59:53Z` (`reference_date = 2026-11-28`)
 - **Воронка відбору:** каталог Steam `202 669` AppID → префікс детермінованої перестановки (`seed = 20261126`) `14 429` рангів → виключено `16` (`no_data`) та `4 413` (`coming_soon = TRUE`) → **база аналізу `10 000`** випущених ігор (`9 999 / 10 000` з онлайном).
 - **Регресійна вибірка:** спільна вибірка платних ігор `M1–M3` і `H3`: **`N = 8 598`** (`7 600` кластерів `developer_cluster`: `7 590` унікальних іменованих розробників + `10` ігор із `developer_main = NA`); розширена вибірка `M3F` (+ F2P): **`N = 9 953`**.
@@ -47,7 +47,7 @@
 config/                    collection.yml (seed=20261126) і protocol_lock.json (v1.0.2 SHA-256)
 R/                         модулі збору, очищення, snapshot, research_context, теми і статистики (analysis_*.R)
 scripts/                   CLI steam_analytics.R, run.ps1, run_analysis.R, execute_notebooks.R, verify_empirical_results.R, run_tests.R
-tests/testthat/            автоматизовані тести (86 тестів, 466 перевірок, 0 помилок)
+tests/testthat/            автоматизовані тести (91 тест, 496 перевірок, 0 помилок)
 notebooks/                 канонічні 00_data_collection .. 05_robustness (.ipynb, R IRkernel)
 reports/                   науковий Quarto-звіт (report.qmd) і бібліографія (references.bib)
 presentation/              Quarto Reveal.js презентація (presentation.qmd), сценарій захисту (defense_notes.md) і Q&A (defense_qa.md)
@@ -100,7 +100,7 @@ Copy-Item .Renviron.example .Renviron   # вставте 32-символьний
 
 ## Відтворюваність, тестування та Data Availability
 
-- **Тестування (`scripts/run_tests.R`):** **86 тестів, 466 перевірок, 0 помилок, 0 пропущено, 0 попереджень** у `10` тестових файлах.
-- **Незалежний перерахунок (`scripts/verify_empirical_results.R`):** **167 / 167 перевірок `PASS`** (`FAIL = 0`, максимальна числова різниця `2.22e-16`), таблиця: [`outputs/metadata/independent_verification.csv`](outputs/metadata/independent_verification.csv).
+- **Тестування (`scripts/run_tests.R`):** **91 тест, 496 перевірок, 0 помилок, 0 пропущено, 0 попереджень** у `11` тестових файлах.
+- **Незалежний перерахунок (`scripts/verify_empirical_results.R`):** **256 / 256 перевірок `PASS`** (`FAIL = 0`, максимальна числова різниця `2.22e-16`), таблиця: [`outputs/metadata/independent_verification.csv`](outputs/metadata/independent_verification.csv).
 - **Середовище:** `R 4.6.1`, `renv.lock` (`142` пакети; перевірено `renv::status(library = .libPaths()[1])` = узгоджено, із чесним обмеженням у [`docs/VALIDATION.md`](docs/VALIDATION.md) щодо того, що повне відновлення всіх 142 пакетів із нуля на порожній машині окремо не проводилось), `seed = 20261126`.
 - **Data Availability:** сирі та оброблені дані Steam (`data/`) не публікуються у відкритому Git-репозиторії відповідно до Умов Steam Web API і не мають ліцензії CC BY/MIT ([`docs/DATA_PROVENANCE.md`](docs/DATA_PROVENANCE.md)). Запечатаний snapshot (`data/snapshots/snapshot_20261128_a7799fb0/`) надається для академічної перевірки локально/приватно разом із `scripts/verify_snapshot.R`.
