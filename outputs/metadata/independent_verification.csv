@@ -1,168 +1,257 @@
-check,expected,independently_computed,difference,status,source
-1. N бази аналізу,10000,10000,0.0000e+00,PASS,key_results.json:n_analysis_base
-2. Унікальні AppID у базі,10000,10000,0.0000e+00,PASS,snapshot:games.csv
-3a. Платні з відомою ціною (>0),8623,8623,0.0000e+00,PASS,snapshot:games.csv (price_status=='paid')
-3b. Безкоштовні (is_free),1358,1358,0.0000e+00,PASS,snapshot:games.csv (is_free==TRUE)
-3c. Платні без ціни (paid_no_price),19,19,0.0000e+00,PASS,snapshot:games.csv
-4. Медіана ціни платних (USD),5.99,5.99,0.0000e+00,PASS,snapshot:games.csv
-5. Медіана total_reviews у базі,17,17,0.0000e+00,PASS,snapshot:games.csv
-6. Кількість ігор із 0 відгуків,728,728,0.0000e+00,PASS,snapshot:games.csv
-7a. Частка відгуків верхніх 100 ігор (top 1%),0.653585584942,0.653585584942,0.0000e+00,PASS,snapshot:games.csv (exact rank top 1%)
-7b. Узгодженість top 1% (>= Q99 vs exact rank 1%),0.653585584942,0.653585584942,0.0000e+00,PASS,snapshot:games.csv
-8. N групи A_all:Indie:single,6009,6009,0.0000e+00,PASS,replication_table4.csv
-9a. Spearman V1 A_all:Indie:single,0.116654758895,0.116654758895,1.3878e-17,PASS,replication_table4.csv
-9b. Spearman CI low A_all:Indie:single,0.0915548946858,0.0915548946858,0.0000e+00,PASS,replication_table4.csv
-9c. Pearson V2 A_all:Indie:single,0.036955204122,0.036955204122,6.9389e-18,PASS,replication_table4.csv
-9d. Pearson log V3 A_all:Indie:single,0.105675617886,0.105675617886,0.0000e+00,PASS,replication_table4.csv
-9e. Spearman discount V4 A_all:Indie:single,0.0573021047399,0.0573021047399,0.0000e+00,PASS,replication_table4.csv
-8. N групи A_all:Non-Indie:single,2128,2128,0.0000e+00,PASS,replication_table4.csv
-9a. Spearman V1 A_all:Non-Indie:single,0.211281913871,0.211281913871,0.0000e+00,PASS,replication_table4.csv
-9b. Spearman CI low A_all:Non-Indie:single,0.169860788774,0.169860788774,0.0000e+00,PASS,replication_table4.csv
-9c. Pearson V2 A_all:Non-Indie:single,0.150468410062,0.150468410062,0.0000e+00,PASS,replication_table4.csv
-9d. Pearson log V3 A_all:Non-Indie:single,0.218501264534,0.218501264534,0.0000e+00,PASS,replication_table4.csv
-9e. Spearman discount V4 A_all:Non-Indie:single,0.129906421853,0.129906421853,2.7756e-17,PASS,replication_table4.csv
-8. N групи A_all:Indie:multi,278,278,0.0000e+00,PASS,replication_table4.csv
-9a. Spearman V1 A_all:Indie:multi,-0.217943061193,-0.217943061193,0.0000e+00,PASS,replication_table4.csv
-9b. Spearman CI low A_all:Indie:multi,-0.328442213955,-0.328442213955,0.0000e+00,PASS,replication_table4.csv
-9c. Pearson V2 A_all:Indie:multi,0.24206861306,0.24206861306,2.7756e-17,PASS,replication_table4.csv
-9d. Pearson log V3 A_all:Indie:multi,-0.125587657326,-0.125587657326,0.0000e+00,PASS,replication_table4.csv
-9e. Spearman discount V4 A_all:Indie:multi,-0.248010933353,-0.248010933353,2.7756e-17,PASS,replication_table4.csv
-8. N групи A_all:Non-Indie:multi,123,123,0.0000e+00,PASS,replication_table4.csv
-9a. Spearman V1 A_all:Non-Indie:multi,-0.258917061712,-0.258917061712,0.0000e+00,PASS,replication_table4.csv
-9b. Spearman CI low A_all:Non-Indie:multi,-0.419298521651,-0.419298521651,0.0000e+00,PASS,replication_table4.csv
-9c. Pearson V2 A_all:Non-Indie:multi,0.343442191826,0.343442191826,0.0000e+00,PASS,replication_table4.csv
-9d. Pearson log V3 A_all:Non-Indie:multi,-0.128269109819,-0.128269109819,0.0000e+00,PASS,replication_table4.csv
-9e. Spearman discount V4 A_all:Non-Indie:multi,-0.284587181032,-0.284587181032,0.0000e+00,PASS,replication_table4.csv
-8. N групи A_all:Indie:both,990,990,0.0000e+00,PASS,replication_table4.csv
-9a. Spearman V1 A_all:Indie:both,0.224481153759,0.224481153759,2.7756e-17,PASS,replication_table4.csv
-9b. Spearman CI low A_all:Indie:both,0.163716035894,0.163716035894,0.0000e+00,PASS,replication_table4.csv
-9c. Pearson V2 A_all:Indie:both,0.201786031962,0.201786031962,0.0000e+00,PASS,replication_table4.csv
-9d. Pearson log V3 A_all:Indie:both,0.180620188723,0.180620188723,0.0000e+00,PASS,replication_table4.csv
-9e. Spearman discount V4 A_all:Indie:both,0.136760428247,0.136760428247,0.0000e+00,PASS,replication_table4.csv
-8. N групи A_all:Non-Indie:both,425,425,0.0000e+00,PASS,replication_table4.csv
-9a. Spearman V1 A_all:Non-Indie:both,0.340039901292,0.340039901292,0.0000e+00,PASS,replication_table4.csv
-9b. Spearman CI low A_all:Non-Indie:both,0.250558710945,0.250558710945,0.0000e+00,PASS,replication_table4.csv
-9c. Pearson V2 A_all:Non-Indie:both,0.35969083028,0.35969083028,0.0000e+00,PASS,replication_table4.csv
-9d. Pearson log V3 A_all:Non-Indie:both,0.281748212316,0.281748212316,0.0000e+00,PASS,replication_table4.csv
-9e. Spearman discount V4 A_all:Non-Indie:both,0.226063814401,0.226063814401,0.0000e+00,PASS,replication_table4.csv
-10. Holm p-value A_all Indie single,5.84693838825e-19,5.84693838825e-19,9.6296e-35,PASS,replication_table4.csv
-10. Holm p-value A_all Non-Indie single,4.024284177e-22,4.024284177e-22,0.0000e+00,PASS,replication_table4.csv
-10. Holm p-value A_all Indie multi,0.000501337203909,0.000501337203909,0.0000e+00,PASS,replication_table4.csv
-10. Holm p-value A_all Non-Indie multi,0.00383175894508,0.00383175894508,2.6021e-18,PASS,replication_table4.csv
-10. Holm p-value A_all Indie both,2.68813016745e-12,2.68813016745e-12,0.0000e+00,PASS,replication_table4.csv
-10. Holm p-value A_all Non-Indie both,2.31706846497e-12,2.31706846497e-12,0.0000e+00,PASS,replication_table4.csv
-8. N групи B_paid:Indie:single,5312,5312,0.0000e+00,PASS,replication_table4.csv
-9a. Spearman V1 B_paid:Indie:single,0.261811780604,0.261811780604,0.0000e+00,PASS,replication_table4.csv
-9b. Spearman CI low B_paid:Indie:single,0.236153145056,0.236153145056,0.0000e+00,PASS,replication_table4.csv
-9c. Pearson V2 B_paid:Indie:single,0.0564904004741,0.0564904004741,0.0000e+00,PASS,replication_table4.csv
-9d. Pearson log V3 B_paid:Indie:single,0.282193093785,0.282193093785,0.0000e+00,PASS,replication_table4.csv
-9e. Spearman discount V4 B_paid:Indie:single,0.18744990233,0.18744990233,0.0000e+00,PASS,replication_table4.csv
-8. N групи B_paid:Non-Indie:single,1861,1861,0.0000e+00,PASS,replication_table4.csv
-9a. Spearman V1 B_paid:Non-Indie:single,0.361545976923,0.361545976923,5.5511e-17,PASS,replication_table4.csv
-9b. Spearman CI low B_paid:Non-Indie:single,0.320075106274,0.320075106274,0.0000e+00,PASS,replication_table4.csv
-9c. Pearson V2 B_paid:Non-Indie:single,0.148164649412,0.148164649412,0.0000e+00,PASS,replication_table4.csv
-9d. Pearson log V3 B_paid:Non-Indie:single,0.379161470514,0.379161470514,0.0000e+00,PASS,replication_table4.csv
-9e. Spearman discount V4 B_paid:Non-Indie:single,0.258580151912,0.258580151912,0.0000e+00,PASS,replication_table4.csv
-8. N групи B_paid:Indie:multi,161,161,0.0000e+00,PASS,replication_table4.csv
-9a. Spearman V1 B_paid:Indie:multi,0.340911371981,0.340911371981,0.0000e+00,PASS,replication_table4.csv
-9b. Spearman CI low B_paid:Indie:multi,0.19230591147,0.19230591147,2.7756e-17,PASS,replication_table4.csv
-9c. Pearson V2 B_paid:Indie:multi,0.505881013778,0.505881013778,0.0000e+00,PASS,replication_table4.csv
-9d. Pearson log V3 B_paid:Indie:multi,0.374091212724,0.374091212724,0.0000e+00,PASS,replication_table4.csv
-9e. Spearman discount V4 B_paid:Indie:multi,0.268196794827,0.268196794827,0.0000e+00,PASS,replication_table4.csv
-8. N групи B_paid:Non-Indie:multi,54,54,0.0000e+00,PASS,replication_table4.csv
-9a. Spearman V1 B_paid:Non-Indie:multi,0.401685900371,0.401685900371,0.0000e+00,PASS,replication_table4.csv
-9b. Spearman CI low B_paid:Non-Indie:multi,0.139437323091,0.139437323091,0.0000e+00,PASS,replication_table4.csv
-9c. Pearson V2 B_paid:Non-Indie:multi,0.806689706573,0.806689706573,0.0000e+00,PASS,replication_table4.csv
-9d. Pearson log V3 B_paid:Non-Indie:multi,0.598343273024,0.598343273024,0.0000e+00,PASS,replication_table4.csv
-9e. Spearman discount V4 B_paid:Non-Indie:multi,0.292345565729,0.292345565729,0.0000e+00,PASS,replication_table4.csv
-8. N групи B_paid:Indie:both,867,867,0.0000e+00,PASS,replication_table4.csv
-9a. Spearman V1 B_paid:Indie:both,0.381159672066,0.381159672066,0.0000e+00,PASS,replication_table4.csv
-9b. Spearman CI low B_paid:Indie:both,0.320637076731,0.320637076731,0.0000e+00,PASS,replication_table4.csv
-9c. Pearson V2 B_paid:Indie:both,0.24049685536,0.24049685536,0.0000e+00,PASS,replication_table4.csv
-9d. Pearson log V3 B_paid:Indie:both,0.405682441135,0.405682441135,5.5511e-17,PASS,replication_table4.csv
-9e. Spearman discount V4 B_paid:Indie:both,0.269863161455,0.269863161455,0.0000e+00,PASS,replication_table4.csv
-8. N групи B_paid:Non-Indie:both,343,343,0.0000e+00,PASS,replication_table4.csv
-9a. Spearman V1 B_paid:Non-Indie:both,0.587362508589,0.587362508589,0.0000e+00,PASS,replication_table4.csv
-9b. Spearman CI low B_paid:Non-Indie:both,0.506887928947,0.506887928947,0.0000e+00,PASS,replication_table4.csv
-9c. Pearson V2 B_paid:Non-Indie:both,0.374987486687,0.374987486687,0.0000e+00,PASS,replication_table4.csv
-9d. Pearson log V3 B_paid:Non-Indie:both,0.583645575808,0.583645575808,0.0000e+00,PASS,replication_table4.csv
-9e. Spearman discount V4 B_paid:Non-Indie:both,0.418852376938,0.418852376938,0.0000e+00,PASS,replication_table4.csv
-10. Holm p-value B_paid Indie single,3.33205173197e-83,3.33205173197e-83,0.0000e+00,PASS,replication_table4.csv
-10. Holm p-value B_paid Non-Indie single,7.2033178051e-58,7.2033178051e-58,0.0000e+00,PASS,replication_table4.csv
-10. Holm p-value B_paid Indie multi,1.92639664823e-05,1.92639664823e-05,3.3881e-21,PASS,replication_table4.csv
-10. Holm p-value B_paid Non-Indie multi,0.00260712997843,0.00260712997843,5.6379e-18,PASS,replication_table4.csv
-10. Holm p-value B_paid Indie both,6.91276699513e-31,6.91276699513e-31,8.7581e-47,PASS,replication_table4.csv
-10. Holm p-value B_paid Non-Indie both,1.36699028761e-32,1.36699028761e-32,0.0000e+00,PASS,replication_table4.csv
-11a. N моделі M1,8598,8598,0.0000e+00,PASS,regression_models.csv
-11b. Коефіцієнт M1 P,1.03113009086,1.03113009086,0.0000e+00,PASS,regression_models.csv
-12a. SE HC3 M1 P,0.0358214394835,0.0358214394835,6.9389e-18,PASS,regression_models.csv
-12b. CI low M1 P,0.960921359597,0.960921359597,0.0000e+00,PASS,regression_models.csv
-12c. CI high M1 P,1.10133882212,1.10133882212,0.0000e+00,PASS,regression_models.csv
-13a. R2 M1,0.125053308576,0.125053308576,0.0000e+00,PASS,regression_models.csv
-13b. Adj R2 M1,0.124951523246,0.124951523246,1.3878e-17,PASS,regression_models.csv
-11a. N моделі M2,8598,8598,0.0000e+00,PASS,regression_models.csv
-11b. Коефіцієнт M2 P,1.01446823199,1.01446823199,0.0000e+00,PASS,regression_models.csv
-12a. SE HC3 M2 P,0.0341179767841,0.0341179767841,0.0000e+00,PASS,regression_models.csv
-12b. CI low M2 P,0.947598226271,0.947598226271,0.0000e+00,PASS,regression_models.csv
-12c. CI high M2 P,1.08133823772,1.08133823772,0.0000e+00,PASS,regression_models.csv
-13a. R2 M2,0.269885489329,0.269885489329,0.0000e+00,PASS,regression_models.csv
-13b. Adj R2 M2,0.269290518249,0.269290518249,0.0000e+00,PASS,regression_models.csv
-11a. N моделі M3,8598,8598,0.0000e+00,PASS,regression_models.csv
-11b. Коефіцієнт M3 P,0.930274322649,0.930274322649,1.1102e-16,PASS,regression_models.csv
-12a. SE HC3 M3 P,0.0348325492259,0.0348325492259,0.0000e+00,PASS,regression_models.csv
-12b. CI low M3 P,0.862003780677,0.862003780677,0.0000e+00,PASS,regression_models.csv
-12c. CI high M3 P,0.998544864622,0.998544864622,0.0000e+00,PASS,regression_models.csv
-13a. R2 M3,0.30025927168,0.30025927168,0.0000e+00,PASS,regression_models.csv
-13b. Adj R2 M3,0.298791113024,0.298791113024,0.0000e+00,PASS,regression_models.csv
-11a. N моделі M3_CL,8598,8598,0.0000e+00,PASS,regression_models.csv
-11b. Коефіцієнт M3_CL P,0.930274322649,0.930274322649,1.1102e-16,PASS,regression_models.csv
-12a. SE Cluster M3_CL P,0.0409649623131,0.0409649623131,6.9389e-18,PASS,regression_models.csv
-12b. CI low M3_CL P,0.849984471888,0.849984471888,0.0000e+00,PASS,regression_models.csv
-12c. CI high M3_CL P,1.01056417341,1.01056417341,0.0000e+00,PASS,regression_models.csv
-13a. R2 M3_CL,0.30025927168,0.30025927168,0.0000e+00,PASS,regression_models.csv
-13b. Adj R2 M3_CL,0.298791113024,0.298791113024,0.0000e+00,PASS,regression_models.csv
-11a. N моделі M3F,9953,9953,0.0000e+00,PASS,regression_models.csv
-11b. Коефіцієнт M3F P,0.929268436684,0.929268436684,0.0000e+00,PASS,regression_models.csv
-12a. SE HC3 M3F P,0.0346655315161,0.0346655315161,6.9389e-18,PASS,regression_models.csv
-12b. CI low M3F P,0.861325243408,0.861325243408,0.0000e+00,PASS,regression_models.csv
-12c. CI high M3F P,0.997211629961,0.997211629961,0.0000e+00,PASS,regression_models.csv
-13a. R2 M3F,0.304909599783,0.304909599783,0.0000e+00,PASS,regression_models.csv
-13b. Adj R2 M3F,0.303580019837,0.303580019837,0.0000e+00,PASS,regression_models.csv
-11a. N моделі M3F,9953,9953,0.0000e+00,PASS,regression_models.csv
-11b. Коефіцієнт M3F is_free_num,2.72533852459,2.72533852459,0.0000e+00,PASS,regression_models.csv
-12a. SE HC3 M3F is_free_num,0.0776569402148,0.0776569402148,0.0000e+00,PASS,regression_models.csv
-12b. CI low M3F is_free_num,2.57313371862,2.57313371862,0.0000e+00,PASS,regression_models.csv
-12c. CI high M3F is_free_num,2.87754333056,2.87754333056,0.0000e+00,PASS,regression_models.csv
-13a. R2 M3F,0.304909599783,0.304909599783,0.0000e+00,PASS,regression_models.csv
-13b. Adj R2 M3F,0.303580019837,0.303580019837,0.0000e+00,PASS,regression_models.csv
-14a. Унікальних кластерів developer_cluster у M3,7600,7600,0.0000e+00,PASS,snapshot:games.csv (7590 dev + 10 NA_APP)
-14b. Ігор із NA developer_main у M3,10,10,0.0000e+00,PASS,snapshot:games.csv
-15a. delta_Y ($4.99->$9.99),0.564578236216,0.564578236216,0.0000e+00,PASS,price_contrasts.csv
-15b. ratio_1p ($4.99->$9.99),1.75870586783,1.75870586783,0.0000e+00,PASS,price_contrasts.csv
-15c. ratio_ci_low ($4.99->$9.99),1.68732634127,1.68732634127,0.0000e+00,PASS,price_contrasts.csv
-15d. ratio_ci_high ($4.99->$9.99),1.83310498622,1.83310498622,2.2204e-16,PASS,price_contrasts.csv
-15a. delta_Y ($9.99->$19.99),0.601943643152,0.601943643152,0.0000e+00,PASS,price_contrasts.csv
-15b. ratio_1p ($9.99->$19.99),1.8256637931,1.8256637931,0.0000e+00,PASS,price_contrasts.csv
-15c. ratio_ci_low ($9.99->$19.99),1.74677019755,1.74677019755,0.0000e+00,PASS,price_contrasts.csv
-15d. ratio_ci_high ($9.99->$19.99),1.9081206504,1.9081206504,0.0000e+00,PASS,price_contrasts.csv
-15a. delta_Y ($19.99->$39.99),0.622615859847,0.622615859847,0.0000e+00,PASS,price_contrasts.csv
-15b. ratio_1p ($19.99->$39.99),1.86379710268,1.86379710268,0.0000e+00,PASS,price_contrasts.csv
-15c. ratio_ci_low ($19.99->$39.99),1.78055233179,1.78055233179,0.0000e+00,PASS,price_contrasts.csv
-15d. ratio_ci_high ($19.99->$39.99),1.95093375126,1.95093375126,2.2204e-16,PASS,price_contrasts.csv
-16a. H3 Non-Indie slope,1.22714543214,1.22714543214,2.2204e-16,PASS,heterogeneity_h3.csv
-16b. H3 Indie slope,0.91657150383,0.91657150383,1.1102e-16,PASS,heterogeneity_h3.csv
-16c. H3 Contrast (Indie - Non-Indie),-0.310573928314,-0.310573928314,0.0000e+00,PASS,heterogeneity_h3.csv
-16d. H3 Contrast SE,0.0761849331106,0.0761849331106,0.0000e+00,PASS,heterogeneity_h3.csv
-16e. H3 Contrast p-value,4.61151012013e-05,4.61151012013e-05,0.0000e+00,PASS,heterogeneity_h3.csv
-17a. Кількість обов'язкових перевірок H2,10,10,0.0000e+00,PASS,robustness_checks.csv
-17b. Кількість SUCCESS серед обов'язкових H2,10,10,0.0000e+00,PASS,robustness_checks.csv
-17c. Кількість обов'язкових H2 із CI_low > 0,10,10,0.0000e+00,PASS,robustness_checks.csv
-17d. R1 (price_final_usd),0.710420383367,0.710420383367,0.0000e+00,PASS,robustness_checks.csv
-17e. R1 SE (HC3),0.0334999167401,0.0334999167401,6.9389e-18,PASS,robustness_checks.csv
-17f. R3 N (без топ-1%),8512,8512,0.0000e+00,PASS,robustness_checks.csv
-17g. R3 estimate,0.827808397279,0.827808397279,0.0000e+00,PASS,robustness_checks.csv
-17h. R6 Negative Binomial estimate,1.43905840113,1.43905840113,0.0000e+00,PASS,robustness_checks.csv
-17i. R6 Negative Binomial Cluster SE,0.102571944686,0.102571944686,1.3878e-17,PASS,robustness_checks.csv
-18a. Вердикт H1 (протокол v1.0.2),Невизначене,Невизначене,0,PASS,hypotheses_verdicts.csv
-18b. Вердикт H2 (протокол v1.0.2),Підтверджена,Підтверджена,0,PASS,hypotheses_verdicts.csv
-18c. Вердикт H3 (протокол v1.0.2),Підтверджена (неоднорідність виявлена),Підтверджена (неоднорідність виявлена),0,PASS,hypotheses_verdicts.csv
+check,check_category,expected,independently_computed,difference,status,source
+I1. SHA-256 snapshot games.csv,integrity_validation,a7799fb075d1bf3b1caf8e5995116f19bf567517138ba9afc9057d11222acd47,a7799fb075d1bf3b1caf8e5995116f19bf567517138ba9afc9057d11222acd47,0,PASS,snapshot:manifest.json
+I2. Стан життєвого циклу bundle,integrity_validation,PUBLISHED,PUBLISHED,0,PASS,analysis_manifest.json
+I3. SHA-256 posthoc_spec_tests.csv,integrity_validation,46a9d19e323dbb11e7284e998de53c55a4663bf83561de8505d9b7de3cc791eb,46a9d19e323dbb11e7284e998de53c55a4663bf83561de8505d9b7de3cc791eb,0,PASS,analysis_manifest.json
+I3. SHA-256 posthoc_price_curve.csv,integrity_validation,daa1f8ca4e05068083145626282aa4ef5ff15053ad2d7f16cc993b05e265c5cb,daa1f8ca4e05068083145626282aa4ef5ff15053ad2d7f16cc993b05e265c5cb,0,PASS,analysis_manifest.json
+I3. SHA-256 posthoc_cluster_summary.csv,integrity_validation,213f1f61f0fa0b4b94d1cc7bfd437989173fd3b2b101b21b52cc454bd7426dcd,213f1f61f0fa0b4b94d1cc7bfd437989173fd3b2b101b21b52cc454bd7426dcd,0,PASS,analysis_manifest.json
+I3. SHA-256 posthoc_influential_games.csv,integrity_validation,f53ac490f6a8b2d0698736fc395b637512fd464d874d9c674f685a1dd3a37278,f53ac490f6a8b2d0698736fc395b637512fd464d874d9c674f685a1dd3a37278,0,PASS,analysis_manifest.json
+I3. SHA-256 posthoc_f2p_breakdown.csv,integrity_validation,86354862408b5db153f63ba3fe9f7c2c3902ecacee62f9e884a33cc590637911,86354862408b5db153f63ba3fe9f7c2c3902ecacee62f9e884a33cc590637911,0,PASS,analysis_manifest.json
+1. N бази аналізу,independent_numerical,10000,10000,0.0000e+00,PASS,key_results.json:n_analysis_base
+2. Унікальність AppID у базі (nrow == unique),structural_validation,TRUE,TRUE,0,PASS,snapshot:games.csv
+3a. Платні з відомою ціною (>0),independent_numerical,8623,8623,0.0000e+00,PASS,key_results.json:descriptive_summary
+3b. Безкоштовні (is_free),independent_numerical,1358,1358,0.0000e+00,PASS,key_results.json:descriptive_summary
+3c. Платні без ціни,independent_numerical,19,19,0.0000e+00,PASS,key_results.json:descriptive_summary
+4. Медіана ціни платних (USD),independent_numerical,5.99,5.99,0.0000e+00,PASS,key_results.json:descriptive_summary
+5. Медіана total_reviews у базі,independent_numerical,17,17,0.0000e+00,PASS,key_results.json:descriptive_summary
+6. Кількість ігор із 0 відгуків,independent_numerical,728,728,0.0000e+00,PASS,key_results.json:descriptive_summary
+6b. Максимум total_reviews у базі,independent_numerical,362534,362534,0.0000e+00,PASS,key_results.json:descriptive_summary
+7a. Частка відгуків верхнього 1% ігор (exact rank),independent_numerical,0.653585584942,0.653585584942,1.1102e-16,PASS,key_results.json:descriptive_summary
+7b. Внутрішня узгодженість top 1% (>= Q99 vs exact rank),structural_validation,TRUE,TRUE,0,PASS,internal_property:games.csv
+8. N групи A_all:Indie:single,independent_numerical,6009,6009,0.0000e+00,PASS,replication_table4.csv
+9a. Spearman V1 A_all:Indie:single,independent_numerical,0.116654758895,0.116654758895,1.3878e-17,PASS,replication_table4.csv
+9b. Spearman CI low A_all:Indie:single,independent_numerical,0.0915548946858,0.0915548946858,0.0000e+00,PASS,replication_table4.csv
+9c. Pearson V2 A_all:Indie:single,independent_numerical,0.036955204122,0.036955204122,6.9389e-18,PASS,replication_table4.csv
+9d. Pearson log V3 A_all:Indie:single,independent_numerical,0.105675617886,0.105675617886,0.0000e+00,PASS,replication_table4.csv
+9e. Spearman discount V4 A_all:Indie:single,independent_numerical,0.0573021047399,0.0573021047399,0.0000e+00,PASS,replication_table4.csv
+9f. F2P частка Indie single,independent_numerical,0.11599267765,0.11599267765,0.0000e+00,PASS,posthoc_f2p_breakdown.csv
+9g. F2P медіана відгуків Indie single,independent_numerical,37,37,0.0000e+00,PASS,posthoc_f2p_breakdown.csv
+9h. Paid медіана відгуків Indie single,independent_numerical,15,15,0.0000e+00,PASS,posthoc_f2p_breakdown.csv
+8. N групи A_all:Non-Indie:single,independent_numerical,2128,2128,0.0000e+00,PASS,replication_table4.csv
+9a. Spearman V1 A_all:Non-Indie:single,independent_numerical,0.211281913871,0.211281913871,0.0000e+00,PASS,replication_table4.csv
+9b. Spearman CI low A_all:Non-Indie:single,independent_numerical,0.169860788774,0.169860788774,0.0000e+00,PASS,replication_table4.csv
+9c. Pearson V2 A_all:Non-Indie:single,independent_numerical,0.150468410062,0.150468410062,0.0000e+00,PASS,replication_table4.csv
+9d. Pearson log V3 A_all:Non-Indie:single,independent_numerical,0.218501264534,0.218501264534,0.0000e+00,PASS,replication_table4.csv
+9e. Spearman discount V4 A_all:Non-Indie:single,independent_numerical,0.129906421853,0.129906421853,2.7756e-17,PASS,replication_table4.csv
+9f. F2P частка Non-Indie single,independent_numerical,0.125469924812,0.125469924812,0.0000e+00,PASS,posthoc_f2p_breakdown.csv
+9g. F2P медіана відгуків Non-Indie single,independent_numerical,27,27,0.0000e+00,PASS,posthoc_f2p_breakdown.csv
+9h. Paid медіана відгуків Non-Indie single,independent_numerical,13,13,0.0000e+00,PASS,posthoc_f2p_breakdown.csv
+8. N групи A_all:Indie:multi,independent_numerical,278,278,0.0000e+00,PASS,replication_table4.csv
+9a. Spearman V1 A_all:Indie:multi,independent_numerical,-0.217943061193,-0.217943061193,0.0000e+00,PASS,replication_table4.csv
+9b. Spearman CI low A_all:Indie:multi,independent_numerical,-0.328442213955,-0.328442213955,0.0000e+00,PASS,replication_table4.csv
+9c. Pearson V2 A_all:Indie:multi,independent_numerical,0.24206861306,0.24206861306,2.7756e-17,PASS,replication_table4.csv
+9d. Pearson log V3 A_all:Indie:multi,independent_numerical,-0.125587657326,-0.125587657326,0.0000e+00,PASS,replication_table4.csv
+9e. Spearman discount V4 A_all:Indie:multi,independent_numerical,-0.248010933353,-0.248010933353,2.7756e-17,PASS,replication_table4.csv
+9f. F2P частка Indie multi,independent_numerical,0.420863309353,0.420863309353,0.0000e+00,PASS,posthoc_f2p_breakdown.csv
+9g. F2P медіана відгуків Indie multi,independent_numerical,52,52,0.0000e+00,PASS,posthoc_f2p_breakdown.csv
+9h. Paid медіана відгуків Indie multi,independent_numerical,6,6,0.0000e+00,PASS,posthoc_f2p_breakdown.csv
+8. N групи A_all:Non-Indie:multi,independent_numerical,123,123,0.0000e+00,PASS,replication_table4.csv
+9a. Spearman V1 A_all:Non-Indie:multi,independent_numerical,-0.258917061712,-0.258917061712,0.0000e+00,PASS,replication_table4.csv
+9b. Spearman CI low A_all:Non-Indie:multi,independent_numerical,-0.419298521651,-0.419298521651,0.0000e+00,PASS,replication_table4.csv
+9c. Pearson V2 A_all:Non-Indie:multi,independent_numerical,0.343442191826,0.343442191826,0.0000e+00,PASS,replication_table4.csv
+9d. Pearson log V3 A_all:Non-Indie:multi,independent_numerical,-0.128269109819,-0.128269109819,0.0000e+00,PASS,replication_table4.csv
+9e. Spearman discount V4 A_all:Non-Indie:multi,independent_numerical,-0.284587181032,-0.284587181032,0.0000e+00,PASS,replication_table4.csv
+9f. F2P частка Non-Indie multi,independent_numerical,0.560975609756,0.560975609756,0.0000e+00,PASS,posthoc_f2p_breakdown.csv
+9g. F2P медіана відгуків Non-Indie multi,independent_numerical,72,72,0.0000e+00,PASS,posthoc_f2p_breakdown.csv
+9h. Paid медіана відгуків Non-Indie multi,independent_numerical,6,6,0.0000e+00,PASS,posthoc_f2p_breakdown.csv
+8. N групи A_all:Indie:both,independent_numerical,990,990,0.0000e+00,PASS,replication_table4.csv
+9a. Spearman V1 A_all:Indie:both,independent_numerical,0.224481153759,0.224481153759,2.7756e-17,PASS,replication_table4.csv
+9b. Spearman CI low A_all:Indie:both,independent_numerical,0.163716035894,0.163716035894,0.0000e+00,PASS,replication_table4.csv
+9c. Pearson V2 A_all:Indie:both,independent_numerical,0.201786031962,0.201786031962,0.0000e+00,PASS,replication_table4.csv
+9d. Pearson log V3 A_all:Indie:both,independent_numerical,0.180620188723,0.180620188723,0.0000e+00,PASS,replication_table4.csv
+9e. Spearman discount V4 A_all:Indie:both,independent_numerical,0.136760428247,0.136760428247,0.0000e+00,PASS,replication_table4.csv
+9f. F2P частка Indie both,independent_numerical,0.124242424242,0.124242424242,0.0000e+00,PASS,posthoc_f2p_breakdown.csv
+9g. F2P медіана відгуків Indie both,independent_numerical,38,38,0.0000e+00,PASS,posthoc_f2p_breakdown.csv
+9h. Paid медіана відгуків Indie both,independent_numerical,19,19,0.0000e+00,PASS,posthoc_f2p_breakdown.csv
+8. N групи A_all:Non-Indie:both,independent_numerical,425,425,0.0000e+00,PASS,replication_table4.csv
+9a. Spearman V1 A_all:Non-Indie:both,independent_numerical,0.340039901292,0.340039901292,0.0000e+00,PASS,replication_table4.csv
+9b. Spearman CI low A_all:Non-Indie:both,independent_numerical,0.250558710945,0.250558710945,0.0000e+00,PASS,replication_table4.csv
+9c. Pearson V2 A_all:Non-Indie:both,independent_numerical,0.35969083028,0.35969083028,0.0000e+00,PASS,replication_table4.csv
+9d. Pearson log V3 A_all:Non-Indie:both,independent_numerical,0.281748212316,0.281748212316,0.0000e+00,PASS,replication_table4.csv
+9e. Spearman discount V4 A_all:Non-Indie:both,independent_numerical,0.226063814401,0.226063814401,0.0000e+00,PASS,replication_table4.csv
+9f. F2P частка Non-Indie both,independent_numerical,0.192941176471,0.192941176471,0.0000e+00,PASS,posthoc_f2p_breakdown.csv
+9g. F2P медіана відгуків Non-Indie both,independent_numerical,75.5,75.5,0.0000e+00,PASS,posthoc_f2p_breakdown.csv
+9h. Paid медіана відгуків Non-Indie both,independent_numerical,49,49,0.0000e+00,PASS,posthoc_f2p_breakdown.csv
+10. Holm p-value A_all Indie single,independent_numerical,5.84693838825e-19,5.84693838825e-19,9.6296e-35,PASS,replication_table4.csv
+10. Holm p-value A_all Non-Indie single,independent_numerical,4.024284177e-22,4.024284177e-22,0.0000e+00,PASS,replication_table4.csv
+10. Holm p-value A_all Indie multi,independent_numerical,0.000501337203909,0.000501337203909,0.0000e+00,PASS,replication_table4.csv
+10. Holm p-value A_all Non-Indie multi,independent_numerical,0.00383175894508,0.00383175894508,2.6021e-18,PASS,replication_table4.csv
+10. Holm p-value A_all Indie both,independent_numerical,2.68813016745e-12,2.68813016745e-12,0.0000e+00,PASS,replication_table4.csv
+10. Holm p-value A_all Non-Indie both,independent_numerical,2.31706846497e-12,2.31706846497e-12,0.0000e+00,PASS,replication_table4.csv
+8. N групи B_paid:Indie:single,independent_numerical,5312,5312,0.0000e+00,PASS,replication_table4.csv
+9a. Spearman V1 B_paid:Indie:single,independent_numerical,0.261811780604,0.261811780604,0.0000e+00,PASS,replication_table4.csv
+9b. Spearman CI low B_paid:Indie:single,independent_numerical,0.236153145056,0.236153145056,0.0000e+00,PASS,replication_table4.csv
+9c. Pearson V2 B_paid:Indie:single,independent_numerical,0.0564904004741,0.0564904004741,0.0000e+00,PASS,replication_table4.csv
+9d. Pearson log V3 B_paid:Indie:single,independent_numerical,0.282193093785,0.282193093785,0.0000e+00,PASS,replication_table4.csv
+9e. Spearman discount V4 B_paid:Indie:single,independent_numerical,0.18744990233,0.18744990233,0.0000e+00,PASS,replication_table4.csv
+8. N групи B_paid:Non-Indie:single,independent_numerical,1861,1861,0.0000e+00,PASS,replication_table4.csv
+9a. Spearman V1 B_paid:Non-Indie:single,independent_numerical,0.361545976923,0.361545976923,5.5511e-17,PASS,replication_table4.csv
+9b. Spearman CI low B_paid:Non-Indie:single,independent_numerical,0.320075106274,0.320075106274,0.0000e+00,PASS,replication_table4.csv
+9c. Pearson V2 B_paid:Non-Indie:single,independent_numerical,0.148164649412,0.148164649412,0.0000e+00,PASS,replication_table4.csv
+9d. Pearson log V3 B_paid:Non-Indie:single,independent_numerical,0.379161470514,0.379161470514,0.0000e+00,PASS,replication_table4.csv
+9e. Spearman discount V4 B_paid:Non-Indie:single,independent_numerical,0.258580151912,0.258580151912,0.0000e+00,PASS,replication_table4.csv
+8. N групи B_paid:Indie:multi,independent_numerical,161,161,0.0000e+00,PASS,replication_table4.csv
+9a. Spearman V1 B_paid:Indie:multi,independent_numerical,0.340911371981,0.340911371981,0.0000e+00,PASS,replication_table4.csv
+9b. Spearman CI low B_paid:Indie:multi,independent_numerical,0.19230591147,0.19230591147,2.7756e-17,PASS,replication_table4.csv
+9c. Pearson V2 B_paid:Indie:multi,independent_numerical,0.505881013778,0.505881013778,0.0000e+00,PASS,replication_table4.csv
+9d. Pearson log V3 B_paid:Indie:multi,independent_numerical,0.374091212724,0.374091212724,0.0000e+00,PASS,replication_table4.csv
+9e. Spearman discount V4 B_paid:Indie:multi,independent_numerical,0.268196794827,0.268196794827,0.0000e+00,PASS,replication_table4.csv
+8. N групи B_paid:Non-Indie:multi,independent_numerical,54,54,0.0000e+00,PASS,replication_table4.csv
+9a. Spearman V1 B_paid:Non-Indie:multi,independent_numerical,0.401685900371,0.401685900371,0.0000e+00,PASS,replication_table4.csv
+9b. Spearman CI low B_paid:Non-Indie:multi,independent_numerical,0.139437323091,0.139437323091,0.0000e+00,PASS,replication_table4.csv
+9c. Pearson V2 B_paid:Non-Indie:multi,independent_numerical,0.806689706573,0.806689706573,0.0000e+00,PASS,replication_table4.csv
+9d. Pearson log V3 B_paid:Non-Indie:multi,independent_numerical,0.598343273024,0.598343273024,0.0000e+00,PASS,replication_table4.csv
+9e. Spearman discount V4 B_paid:Non-Indie:multi,independent_numerical,0.292345565729,0.292345565729,0.0000e+00,PASS,replication_table4.csv
+8. N групи B_paid:Indie:both,independent_numerical,867,867,0.0000e+00,PASS,replication_table4.csv
+9a. Spearman V1 B_paid:Indie:both,independent_numerical,0.381159672066,0.381159672066,0.0000e+00,PASS,replication_table4.csv
+9b. Spearman CI low B_paid:Indie:both,independent_numerical,0.320637076731,0.320637076731,0.0000e+00,PASS,replication_table4.csv
+9c. Pearson V2 B_paid:Indie:both,independent_numerical,0.24049685536,0.24049685536,0.0000e+00,PASS,replication_table4.csv
+9d. Pearson log V3 B_paid:Indie:both,independent_numerical,0.405682441135,0.405682441135,5.5511e-17,PASS,replication_table4.csv
+9e. Spearman discount V4 B_paid:Indie:both,independent_numerical,0.269863161455,0.269863161455,0.0000e+00,PASS,replication_table4.csv
+8. N групи B_paid:Non-Indie:both,independent_numerical,343,343,0.0000e+00,PASS,replication_table4.csv
+9a. Spearman V1 B_paid:Non-Indie:both,independent_numerical,0.587362508589,0.587362508589,0.0000e+00,PASS,replication_table4.csv
+9b. Spearman CI low B_paid:Non-Indie:both,independent_numerical,0.506887928947,0.506887928947,0.0000e+00,PASS,replication_table4.csv
+9c. Pearson V2 B_paid:Non-Indie:both,independent_numerical,0.374987486687,0.374987486687,0.0000e+00,PASS,replication_table4.csv
+9d. Pearson log V3 B_paid:Non-Indie:both,independent_numerical,0.583645575808,0.583645575808,0.0000e+00,PASS,replication_table4.csv
+9e. Spearman discount V4 B_paid:Non-Indie:both,independent_numerical,0.418852376938,0.418852376938,0.0000e+00,PASS,replication_table4.csv
+10. Holm p-value B_paid Indie single,independent_numerical,3.33205173197e-83,3.33205173197e-83,0.0000e+00,PASS,replication_table4.csv
+10. Holm p-value B_paid Non-Indie single,independent_numerical,7.2033178051e-58,7.2033178051e-58,0.0000e+00,PASS,replication_table4.csv
+10. Holm p-value B_paid Indie multi,independent_numerical,1.92639664823e-05,1.92639664823e-05,3.3881e-21,PASS,replication_table4.csv
+10. Holm p-value B_paid Non-Indie multi,independent_numerical,0.00260712997843,0.00260712997843,5.6379e-18,PASS,replication_table4.csv
+10. Holm p-value B_paid Indie both,independent_numerical,6.91276699513e-31,6.91276699513e-31,8.7581e-47,PASS,replication_table4.csv
+10. Holm p-value B_paid Non-Indie both,independent_numerical,1.36699028761e-32,1.36699028761e-32,0.0000e+00,PASS,replication_table4.csv
+11a. N моделі M1 P,independent_numerical,8598,8598,0.0000e+00,PASS,regression_models.csv
+11b. Коефіцієнт M1 P,independent_numerical,1.03113009086,1.03113009086,0.0000e+00,PASS,regression_models.csv
+12a. SE HC3 M1 P,independent_numerical,0.0358214394835,0.0358214394835,6.9389e-18,PASS,regression_models.csv
+12b. CI low M1 P,independent_numerical,0.960921359597,0.960921359597,0.0000e+00,PASS,regression_models.csv
+12c. CI high M1 P,independent_numerical,1.10133882212,1.10133882212,0.0000e+00,PASS,regression_models.csv
+13a. R2 M1 P,independent_numerical,0.125053308576,0.125053308576,0.0000e+00,PASS,regression_models.csv
+13b. Adj R2 M1 P,independent_numerical,0.124951523246,0.124951523246,1.3878e-17,PASS,regression_models.csv
+11a. N моделі M2 P,independent_numerical,8598,8598,0.0000e+00,PASS,regression_models.csv
+11b. Коефіцієнт M2 P,independent_numerical,1.01446823199,1.01446823199,0.0000e+00,PASS,regression_models.csv
+12a. SE HC3 M2 P,independent_numerical,0.0341179767841,0.0341179767841,0.0000e+00,PASS,regression_models.csv
+12b. CI low M2 P,independent_numerical,0.947598226271,0.947598226271,0.0000e+00,PASS,regression_models.csv
+12c. CI high M2 P,independent_numerical,1.08133823772,1.08133823772,0.0000e+00,PASS,regression_models.csv
+13a. R2 M2 P,independent_numerical,0.269885489329,0.269885489329,0.0000e+00,PASS,regression_models.csv
+13b. Adj R2 M2 P,independent_numerical,0.269290518249,0.269290518249,0.0000e+00,PASS,regression_models.csv
+11a. N моделі M3 P,independent_numerical,8598,8598,0.0000e+00,PASS,regression_models.csv
+11b. Коефіцієнт M3 P,independent_numerical,0.930274322649,0.930274322649,1.1102e-16,PASS,regression_models.csv
+12a. SE HC3 M3 P,independent_numerical,0.0348325492259,0.0348325492259,0.0000e+00,PASS,regression_models.csv
+12b. CI low M3 P,independent_numerical,0.862003780677,0.862003780677,0.0000e+00,PASS,regression_models.csv
+12c. CI high M3 P,independent_numerical,0.998544864622,0.998544864622,0.0000e+00,PASS,regression_models.csv
+13a. R2 M3 P,independent_numerical,0.30025927168,0.30025927168,0.0000e+00,PASS,regression_models.csv
+13b. Adj R2 M3 P,independent_numerical,0.298791113024,0.298791113024,0.0000e+00,PASS,regression_models.csv
+11a. N моделі M3_CL P,independent_numerical,8598,8598,0.0000e+00,PASS,regression_models.csv
+11b. Коефіцієнт M3_CL P,independent_numerical,0.930274322649,0.930274322649,1.1102e-16,PASS,regression_models.csv
+12a. SE Cluster M3_CL P,independent_numerical,0.0409649623131,0.0409649623131,6.9389e-18,PASS,regression_models.csv
+12b. CI low M3_CL P,independent_numerical,0.849984471888,0.849984471888,0.0000e+00,PASS,regression_models.csv
+12c. CI high M3_CL P,independent_numerical,1.01056417341,1.01056417341,0.0000e+00,PASS,regression_models.csv
+13a. R2 M3_CL P,independent_numerical,0.30025927168,0.30025927168,0.0000e+00,PASS,regression_models.csv
+13b. Adj R2 M3_CL P,independent_numerical,0.298791113024,0.298791113024,0.0000e+00,PASS,regression_models.csv
+11a. N моделі M3F P,independent_numerical,9953,9953,0.0000e+00,PASS,regression_models.csv
+11b. Коефіцієнт M3F P,independent_numerical,0.929268436684,0.929268436684,0.0000e+00,PASS,regression_models.csv
+12a. SE HC3 M3F P,independent_numerical,0.0346655315161,0.0346655315161,6.9389e-18,PASS,regression_models.csv
+12b. CI low M3F P,independent_numerical,0.861325243408,0.861325243408,0.0000e+00,PASS,regression_models.csv
+12c. CI high M3F P,independent_numerical,0.997211629961,0.997211629961,0.0000e+00,PASS,regression_models.csv
+13a. R2 M3F P,independent_numerical,0.304909599783,0.304909599783,0.0000e+00,PASS,regression_models.csv
+13b. Adj R2 M3F P,independent_numerical,0.303580019837,0.303580019837,0.0000e+00,PASS,regression_models.csv
+11a. N моделі M3F is_free_num,independent_numerical,9953,9953,0.0000e+00,PASS,regression_models.csv
+11b. Коефіцієнт M3F is_free_num,independent_numerical,2.72533852459,2.72533852459,0.0000e+00,PASS,regression_models.csv
+12a. SE HC3 M3F is_free_num,independent_numerical,0.0776569402148,0.0776569402148,0.0000e+00,PASS,regression_models.csv
+12b. CI low M3F is_free_num,independent_numerical,2.57313371862,2.57313371862,0.0000e+00,PASS,regression_models.csv
+12c. CI high M3F is_free_num,independent_numerical,2.87754333056,2.87754333056,0.0000e+00,PASS,regression_models.csv
+13a. R2 M3F is_free_num,independent_numerical,0.304909599783,0.304909599783,0.0000e+00,PASS,regression_models.csv
+13b. Adj R2 M3F is_free_num,independent_numerical,0.303580019837,0.303580019837,0.0000e+00,PASS,regression_models.csv
+14a. Унікальних кластерів developer_cluster у M3,independent_numerical,7600,7600,0.0000e+00,PASS,posthoc_cluster_summary.csv
+14b. Іменованих унікальних розробників у M3,independent_numerical,7590,7590,0.0000e+00,PASS,posthoc_cluster_summary.csv
+14c. Одиночних кластерів NA_APP_* у M3,independent_numerical,10,10,0.0000e+00,PASS,posthoc_cluster_summary.csv
+14d. Кількість спостережень Cook's D > 4/n,independent_numerical,492,492,0.0000e+00,PASS,diagnostics_summary.csv
+14e. Максимальний Cook's D у M3,independent_numerical,0.0128901767739,0.0128901767739,3.4694e-18,PASS,posthoc_influential_games.csv
+15a. delta_Y ($4.99->$9.99),independent_numerical,0.564578236216,0.564578236216,0.0000e+00,PASS,price_contrasts.csv
+15b. ratio_1p ($4.99->$9.99),independent_numerical,1.75870586783,1.75870586783,0.0000e+00,PASS,price_contrasts.csv
+15c. ratio_ci_low ($4.99->$9.99),independent_numerical,1.68732634127,1.68732634127,0.0000e+00,PASS,price_contrasts.csv
+15d. ratio_ci_high ($4.99->$9.99),independent_numerical,1.83310498622,1.83310498622,2.2204e-16,PASS,price_contrasts.csv
+15a. delta_Y ($9.99->$19.99),independent_numerical,0.601943643152,0.601943643152,0.0000e+00,PASS,price_contrasts.csv
+15b. ratio_1p ($9.99->$19.99),independent_numerical,1.8256637931,1.8256637931,0.0000e+00,PASS,price_contrasts.csv
+15c. ratio_ci_low ($9.99->$19.99),independent_numerical,1.74677019755,1.74677019755,0.0000e+00,PASS,price_contrasts.csv
+15d. ratio_ci_high ($9.99->$19.99),independent_numerical,1.9081206504,1.9081206504,0.0000e+00,PASS,price_contrasts.csv
+15a. delta_Y ($19.99->$39.99),independent_numerical,0.622615859847,0.622615859847,0.0000e+00,PASS,price_contrasts.csv
+15b. ratio_1p ($19.99->$39.99),independent_numerical,1.86379710268,1.86379710268,0.0000e+00,PASS,price_contrasts.csv
+15c. ratio_ci_low ($19.99->$39.99),independent_numerical,1.78055233179,1.78055233179,0.0000e+00,PASS,price_contrasts.csv
+15d. ratio_ci_high ($19.99->$39.99),independent_numerical,1.95093375126,1.95093375126,2.2204e-16,PASS,price_contrasts.csv
+16a. H3 Non-Indie slope,independent_numerical,1.22714543214,1.22714543214,2.2204e-16,PASS,heterogeneity_h3.csv
+16b. H3 Indie slope,independent_numerical,0.91657150383,0.91657150383,1.1102e-16,PASS,heterogeneity_h3.csv
+16c. H3 Contrast (Indie - Non-Indie),independent_numerical,-0.310573928314,-0.310573928314,0.0000e+00,PASS,heterogeneity_h3.csv
+16d. H3 Contrast SE,independent_numerical,0.0761849331106,0.0761849331106,0.0000e+00,PASS,heterogeneity_h3.csv
+16e. H3 Contrast p-value,independent_numerical,4.61151012013e-05,4.61151012013e-05,0.0000e+00,PASS,heterogeneity_h3.csv
+17_set. Унікальність spec_id у robustness_checks.csv,structural_validation,TRUE,TRUE,0,PASS,robustness_checks.csv
+17_exact. Повна множина 10 унікальних H2 spec_id (setequal),structural_validation,TRUE,TRUE,0,PASS,robustness_checks.csv
+17_scale. R6 scale_comparable_ols == FALSE; інші 9 == TRUE,structural_validation,TRUE,TRUE,0,PASS,robustness_checks.csv
+17_R1 N,independent_numerical,8598,8598,0.0000e+00,PASS,robustness_checks.csv
+17_R1 estimate,independent_numerical,0.710420383367,0.710420383367,0.0000e+00,PASS,robustness_checks.csv
+17_R1 SE,independent_numerical,0.0334999167401,0.0334999167401,6.9389e-18,PASS,robustness_checks.csv
+17_R1 CI low,independent_numerical,0.644761753071,0.644761753071,0.0000e+00,PASS,robustness_checks.csv
+17_R1 CI high,independent_numerical,0.776079013663,0.776079013663,0.0000e+00,PASS,robustness_checks.csv
+17_R1 exec_status,independent_numerical,SUCCESS,SUCCESS,0,PASS,robustness_checks.csv
+17_R3 N,independent_numerical,8512,8512,0.0000e+00,PASS,robustness_checks.csv
+17_R3 estimate,independent_numerical,0.827808397279,0.827808397279,0.0000e+00,PASS,robustness_checks.csv
+17_R3 SE,independent_numerical,0.032597364595,0.032597364595,0.0000e+00,PASS,robustness_checks.csv
+17_R3 CI low,independent_numerical,0.763918736682,0.763918736682,0.0000e+00,PASS,robustness_checks.csv
+17_R3 CI high,independent_numerical,0.891698057876,0.891698057876,0.0000e+00,PASS,robustness_checks.csv
+17_R3 exec_status,independent_numerical,SUCCESS,SUCCESS,0,PASS,robustness_checks.csv
+17_R4a N,independent_numerical,8598,8598,0.0000e+00,PASS,robustness_checks.csv
+17_R4a estimate,independent_numerical,0.939637378738,0.939637378738,0.0000e+00,PASS,robustness_checks.csv
+17_R4a SE,independent_numerical,0.0347074017093,0.0347074017093,0.0000e+00,PASS,robustness_checks.csv
+17_R4a CI low,independent_numerical,0.871612121391,0.871612121391,0.0000e+00,PASS,robustness_checks.csv
+17_R4a CI high,independent_numerical,1.00766263609,1.00766263609,0.0000e+00,PASS,robustness_checks.csv
+17_R4a exec_status,independent_numerical,SUCCESS,SUCCESS,0,PASS,robustness_checks.csv
+17_R4b N,independent_numerical,8598,8598,0.0000e+00,PASS,robustness_checks.csv
+17_R4b estimate,independent_numerical,0.921129239817,0.921129239817,1.1102e-16,PASS,robustness_checks.csv
+17_R4b SE,independent_numerical,0.034891809781,0.034891809781,6.9389e-18,PASS,robustness_checks.csv
+17_R4b CI low,independent_numerical,0.852742549291,0.852742549291,0.0000e+00,PASS,robustness_checks.csv
+17_R4b CI high,independent_numerical,0.989515930344,0.989515930344,0.0000e+00,PASS,robustness_checks.csv
+17_R4b exec_status,independent_numerical,SUCCESS,SUCCESS,0,PASS,robustness_checks.csv
+17_R4c N,independent_numerical,8598,8598,0.0000e+00,PASS,robustness_checks.csv
+17_R4c estimate,independent_numerical,0.930274322649,0.930274322649,1.1102e-16,PASS,robustness_checks.csv
+17_R4c SE,independent_numerical,0.0348325492259,0.0348325492259,0.0000e+00,PASS,robustness_checks.csv
+17_R4c CI low,independent_numerical,0.862003780677,0.862003780677,0.0000e+00,PASS,robustness_checks.csv
+17_R4c CI high,independent_numerical,0.998544864622,0.998544864622,0.0000e+00,PASS,robustness_checks.csv
+17_R4c exec_status,independent_numerical,SUCCESS,SUCCESS,0,PASS,robustness_checks.csv
+17_R5a N,independent_numerical,8598,8598,0.0000e+00,PASS,robustness_checks.csv
+17_R5a estimate,independent_numerical,1.01810716887,1.01810716887,0.0000e+00,PASS,robustness_checks.csv
+17_R5a SE,independent_numerical,0.0338807016792,0.0338807016792,0.0000e+00,PASS,robustness_checks.csv
+17_R5a CI low,independent_numerical,0.951702213807,0.951702213807,1.1102e-16,PASS,robustness_checks.csv
+17_R5a CI high,independent_numerical,1.08451212393,1.08451212393,0.0000e+00,PASS,robustness_checks.csv
+17_R5a exec_status,independent_numerical,SUCCESS,SUCCESS,0,PASS,robustness_checks.csv
+17_R5b N,independent_numerical,8598,8598,0.0000e+00,PASS,robustness_checks.csv
+17_R5b estimate,independent_numerical,1.03373136415,1.03373136415,2.2204e-16,PASS,robustness_checks.csv
+17_R5b SE,independent_numerical,0.0341678152386,0.0341678152386,6.9389e-18,PASS,robustness_checks.csv
+17_R5b CI low,independent_numerical,0.966763676848,0.966763676848,1.1102e-16,PASS,robustness_checks.csv
+17_R5b CI high,independent_numerical,1.10069905144,1.10069905144,0.0000e+00,PASS,robustness_checks.csv
+17_R5b exec_status,independent_numerical,SUCCESS,SUCCESS,0,PASS,robustness_checks.csv
+17_R5c N,independent_numerical,8598,8598,0.0000e+00,PASS,robustness_checks.csv
+17_R5c estimate,independent_numerical,1.01446823199,1.01446823199,0.0000e+00,PASS,robustness_checks.csv
+17_R5c SE,independent_numerical,0.0341179767841,0.0341179767841,0.0000e+00,PASS,robustness_checks.csv
+17_R5c CI low,independent_numerical,0.947598226271,0.947598226271,0.0000e+00,PASS,robustness_checks.csv
+17_R5c CI high,independent_numerical,1.08133823772,1.08133823772,0.0000e+00,PASS,robustness_checks.csv
+17_R5c exec_status,independent_numerical,SUCCESS,SUCCESS,0,PASS,robustness_checks.csv
+17_R6 N,independent_numerical,8598,8598,0.0000e+00,PASS,robustness_checks.csv
+17_R6 estimate,independent_numerical,1.43905840113,1.43905840113,0.0000e+00,PASS,robustness_checks.csv
+17_R6 SE,independent_numerical,0.102571944686,0.102571944686,1.3878e-17,PASS,robustness_checks.csv
+17_R6 CI low,independent_numerical,1.23802108373,1.23802108373,0.0000e+00,PASS,robustness_checks.csv
+17_R6 CI high,independent_numerical,1.64009571854,1.64009571854,0.0000e+00,PASS,robustness_checks.csv
+17_R6 exec_status,independent_numerical,SUCCESS,SUCCESS,0,PASS,robustness_checks.csv
+17_R9 N,independent_numerical,8598,8598,0.0000e+00,PASS,robustness_checks.csv
+17_R9 estimate,independent_numerical,0.930274322649,0.930274322649,1.1102e-16,PASS,robustness_checks.csv
+17_R9 SE,independent_numerical,0.0409649623131,0.0409649623131,6.9389e-18,PASS,robustness_checks.csv
+17_R9 CI low,independent_numerical,0.849984471888,0.849984471888,0.0000e+00,PASS,robustness_checks.csv
+17_R9 CI high,independent_numerical,1.01056417341,1.01056417341,0.0000e+00,PASS,robustness_checks.csv
+17_R9 exec_status,independent_numerical,SUCCESS,SUCCESS,0,PASS,robustness_checks.csv
+18a. Вердикт H1 (повна матриця рішень v1.0.2),independent_numerical,Невизначене,Невизначене,0,PASS,hypotheses_verdicts.csv
+18b. Вердикт H2 (повна матриця рішень v1.0.2),independent_numerical,Підтверджена,Підтверджена,0,PASS,hypotheses_verdicts.csv
+18c. Вердикт H3 (повна матриця рішень v1.0.2),independent_numerical,Підтверджена (неоднорідність виявлена),Підтверджена (неоднорідність виявлена),0,PASS,hypotheses_verdicts.csv
+19a. Parity n_paid_regression (key_results vs M3 & loss),cross_artifact_parity,8598,8598,0.0000e+00,PASS,cross_artifact:key_results/loss
+19b. Parity n_all_m3f (key_results vs M3F & loss),cross_artifact_parity,9953,9953,0.0000e+00,PASS,cross_artifact:key_results/loss
+19c. Parity M3 estimate (key_results vs regression_models),cross_artifact_parity,0.930274322649,0.930274322649,2.2204e-16,PASS,cross_artifact:key_results/regression_models
+19d. Parity H1 verdict (key_results vs verdicts CSV),cross_artifact_parity,Невизначене,Невизначене,0,PASS,cross_artifact
+19e. Parity H2 verdict (key_results vs verdicts CSV),cross_artifact_parity,Підтверджена,Підтверджена,0,PASS,cross_artifact
+19f. Повнота реєстру post-hoc spec_tests (5 очікуваних перевірок),structural_validation,TRUE,TRUE,0,PASS,posthoc_spec_tests.csv
