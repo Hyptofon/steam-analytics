@@ -21,6 +21,7 @@ renv/cellar/
 reports/Report.html
 reports/Test_Report.html
 presentation/*.html
+presentation/assets/charts/
 outputs/research/
 outputs/published_research.json
 outputs/published_research.json.bak
