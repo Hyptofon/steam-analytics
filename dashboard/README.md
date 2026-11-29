@@ -22,7 +22,8 @@ Rscript scripts/steam_analytics.R --stage=dashboard
 - **Game Explorer** — пошук довільних ігор Steam за назвою, `AppID` або Steam URL, пагінація та вибір ігор для аналізу/порівняння.
 - **Game Intelligence** — детальний профіль гри (`Overview`, `Players`, `Prices`, `Reviews`, `Events`, `Market Benchmark`).
 - **Comparison Lab** — мультиігрове порівняння (`2–5` ігор, абсолютні криві / індекс `100` / фасети, детерміноване резюме).
-- **Research Lab** — опубліковане університетське дослідження (`snapshot_20261128_a7799fb0`, `20261128T195336Z_d3a272`, протокол `v1.0.2`).
+
+*(Наукові результати `H1–H3`, моделі та діагностика представлені окремо у `reports/Report.html` і `presentation/presentation.html`.)*
 
 ## Зовнішні провайдери та ключі
 
