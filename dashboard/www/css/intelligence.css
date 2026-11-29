@@ -301,6 +301,35 @@ body {
   background: rgba(232, 113, 85, 0.08);
 }
 
+.si-chart-desc {
+  font-size: 0.80rem;
+  color: var(--si-muted);
+  line-height: 1.42;
+  margin-bottom: 10px;
+}
+
+.si-active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  font-size: 0.82rem;
+  color: var(--si-muted);
+}
+
+.si-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(121, 85, 232, 0.16);
+  border: 1px solid rgba(121, 85, 232, 0.45);
+  color: var(--si-text);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
 .si-attribution {
   font-size: 0.78rem;
   color: var(--si-muted);
