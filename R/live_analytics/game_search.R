@@ -70,12 +70,12 @@ search_steam_catalog <- function(runtime, query, snapshot_games = NULL, catalog_
 
   rows_list <- list()
 
-  # 1. Якщо введено порожній запит -> показуємо топові/популярні ігри з нашої вибірки як швидкий старт
+  # 1. Якщо введено порожній запит -> показуємо стартовий набір відповідно до scope_filter
   if (identical(parsed$kind, "empty")) {
-    if (!is.null(snapshot_games) && nrow(snapshot_games) > 0L) {
+    if (!identical(scope_filter, "outside_only") && !is.null(snapshot_games) && nrow(snapshot_games) > 0L) {
       ord <- snapshot_games[order(-ifelse(is.na(snapshot_games$total_reviews), -1, snapshot_games$total_reviews)), , drop = FALSE]
       top_n <- utils::head(ord, min(120L, nrow(ord)))
-      rows_list[[1L]] <- data.frame(
+      rows_list[[length(rows_list) + 1L]] <- data.frame(
         appid = as.integer(top_n$appid),
         name = as.character(top_n$name),
         type = as.character(top_n$type %||% "game"),
@@ -92,6 +92,64 @@ search_steam_catalog <- function(runtime, query, snapshot_games = NULL, catalog_
         source = "research_sample",
         stringsAsFactors = FALSE
       )
+    }
+
+    if (identical(scope_filter, "outside_only")) {
+      # Для "Лише поза вибіркою" при порожньому пошуку підтягуємо відомі ігри поза 10k-вибіркою (1 batch-запит Steam Index + локальний каталог)
+      featured_ids <- c(
+        730L, 570L, 1091500L, 1245620L, 271590L, 377160L, 1086940L, 1172470L,
+        252490L, 413150L, 292030L, 1145360L, 367520L, 105600L, 892970L, 2358720L,
+        1623730L, 553850L, 230410L, 440L
+      )
+      ext_ids <- utils::head(setdiff(featured_ids, base_ids), 15L)
+      if (length(ext_ids) > 0L) {
+        b_res <- steamidx_batch_apps(runtime, ext_ids, currency = currency)
+        api_status$used_remote <- TRUE
+        api_status$source <- "steamidx"
+        api_status$status <- b_res$status
+        api_status$message <- b_res$message
+        if (isTRUE(b_res$ok) && nrow(b_res$df) > 0L) {
+          bd <- b_res$df
+          rows_list[[length(rows_list) + 1L]] <- data.frame(
+            appid = as.integer(bd$appid),
+            name = as.character(bd$name),
+            type = as.character(bd$type %||% "game"),
+            developer = "",
+            release_year = NA_integer_,
+            current_players = suppressWarnings(as.numeric(bd$current_players)),
+            currency = as.character(bd$currency %||% toupper(currency)),
+            initial_price = suppressWarnings(as.numeric(bd$initial_price)),
+            final_price = suppressWarnings(as.numeric(bd$final_price)),
+            discount_percent = suppressWarnings(as.integer(bd$discount_percent %||% 0L)),
+            price_state = as.character(bd$price_state %||% "unknown"),
+            in_research_sample = FALSE,
+            source = "steamidx",
+            stringsAsFactors = FALSE
+          )
+        }
+      }
+      if (!is.null(catalog_df) && nrow(catalog_df) > 0L) {
+        out_cat <- catalog_df[!(catalog_df$in_research_sample %in% TRUE), , drop = FALSE]
+        if (nrow(out_cat) > 0L) {
+          sub_c <- utils::head(out_cat, 100L)
+          rows_list[[length(rows_list) + 1L]] <- data.frame(
+            appid = as.integer(sub_c$appid),
+            name = as.character(sub_c$name),
+            type = "unknown",
+            developer = "",
+            release_year = NA_integer_,
+            current_players = NA_real_,
+            currency = toupper(currency),
+            initial_price = NA_real_,
+            final_price = NA_real_,
+            discount_percent = NA_integer_,
+            price_state = "unknown",
+            in_research_sample = FALSE,
+            source = "local_catalog",
+            stringsAsFactors = FALSE
+          )
+        }
+      }
     }
   } else if (identical(parsed$kind, "appid")) {
     # 2. Прямий пошук за AppID або URL: спочатку локально, далі Steam Index / Steam API
@@ -170,8 +228,8 @@ search_steam_catalog <- function(runtime, query, snapshot_games = NULL, catalog_
       }
     }
 
-    # Зіставлення з 10k snapshot
-    if (!is.null(snapshot_games) && nrow(snapshot_games) > 0L) {
+    # Зіставлення з 10k snapshot (пропускаємо, якщо обрано "Лише поза вибіркою")
+    if (!identical(scope_filter, "outside_only") && !is.null(snapshot_games) && nrow(snapshot_games) > 0L) {
       idx_s <- which(grepl(q_txt, snapshot_games$name, ignore.case = TRUE, fixed = FALSE))
       if (length(idx_s)) {
         sub_s <- utils::head(snapshot_games[idx_s, , drop = FALSE], 60L)
@@ -197,9 +255,12 @@ search_steam_catalog <- function(runtime, query, snapshot_games = NULL, catalog_
 
     # Додатковий локальний пошук по повному каталогу AppID (якщо офлайн або потрібні рідкісні ігри поза вибіркою)
     if (!identical(scope_filter, "research_only") && !is.null(catalog_df) && nrow(catalog_df) > 0L) {
-      idx_c <- which(grepl(q_txt, catalog_df$name, ignore.case = TRUE))
+      pool_cat <- if (identical(scope_filter, "outside_only")) {
+        catalog_df[!(catalog_df$in_research_sample %in% TRUE), , drop = FALSE]
+      } else catalog_df
+      idx_c <- which(grepl(q_txt, pool_cat$name, ignore.case = TRUE))
       if (length(idx_c)) {
-        sub_c <- utils::head(catalog_df[idx_c, , drop = FALSE], 60L)
+        sub_c <- utils::head(pool_cat[idx_c, , drop = FALSE], 60L)
         rows_list[[length(rows_list) + 1L]] <- data.frame(
           appid = as.integer(sub_c$appid),
           name = as.character(sub_c$name),
