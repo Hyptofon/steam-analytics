@@ -3,6 +3,9 @@
 
 load_intel_for_tests <- function() {
   root <- project_root()
+  if (file.exists(file.path(root, "R", "chart_theme.R"))) {
+    source(file.path(root, "R", "chart_theme.R"), encoding = "UTF-8")
+  }
   source(file.path(root, "dashboard", "R", "helpers.R"), encoding = "UTF-8")
   for (sd in c("storage", "providers", "live_analytics")) {
     fs <- sort(list.files(file.path(root, "R", sd), pattern = "\\.R$", full.names = TRUE))
@@ -326,4 +329,33 @@ test_that("Dashboard V2: Research Context ізольований від живи
 
   ge_txt <- paste(readLines(file.path(root, "dashboard", "modules", "game_explorer.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
   expect_true(grepl("order = list()", ge_txt, fixed = TRUE))
+
+  # Перевірка динамічного приховування порожніх колонок Розробник / Рік та підтримки DLC/Demo/Tool
+  source(file.path(root, "dashboard", "modules", "game_explorer.R"), encoding = "UTF-8")
+  df_no_meta <- data.frame(
+    appid = 1L, name = "DemoApp", type = "game", in_research_sample = FALSE,
+    developer = "", release_year = NA_integer_, currency = "USD",
+    final_price = 9.99, discount_percent = 0L, price_state = "paid",
+    current_players = 500, source = "steamidx", stringsAsFactors = FALSE
+  )
+  t_hide <- format_explorer_table_df(df_no_meta)
+  expect_false("Розробник" %in% names(t_hide))
+  expect_false("Рік" %in% names(t_hide))
+
+  df_with_meta <- df_no_meta
+  df_with_meta$developer <- "Valve"
+  df_with_meta$release_year <- 2023L
+  t_show <- format_explorer_table_df(df_with_meta)
+  expect_true("Розробник" %in% names(t_show))
+  expect_true("Рік" %in% names(t_show))
+
+  dlc_k <- intel_cache_key("steamidx", "/v1/search", list(q = "Soundtrack", currency = "USD", limit = 40L))
+  intel_cache_set(dlc_k, list(data = list(
+    list(appId = 99001L, name = "Game OST Soundtrack", type = "dlc", developer = "StudioX",
+         releaseYear = 2024L, currentPlayers = 10, price = list(currency = "USD", initialPrice = 999, finalPrice = 499, discountPercent = 50))
+  )), provider = "steamidx", endpoint = "/v1/search", cache_dir = rt_off$cache_dir)
+  res_dlc <- search_steam_catalog(rt_off, "", snapshot_games = snap_mini, catalog_df = cat_mini, type_filter = "dlc", scope_filter = "all")
+  expect_equal(res_dlc$total_matches, 1L)
+  expect_equal(res_dlc$items$type[1], "dlc")
+  expect_equal(res_dlc$items$developer[1], "StudioX")
 })
