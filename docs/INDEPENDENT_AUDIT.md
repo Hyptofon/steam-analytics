@@ -79,3 +79,21 @@
 | RES-P1-04 | P1 | `scripts/execute_notebooks.R` | `--out-dir` міг вказувати на `notebooks/`, `data/`, `reports/` або чужий запуск | Валідація нормалізованих шляхів блокує небезпечні `--out-dir` і перезапис; виконання суворо обмежено списком `EXPECTED_CANONICAL_NOTEBOOKS` | `FIXED` & `VERIFIED` |
 | RES-P1-05 | P1 | `docs/VALIDATION.md` | Тест чистого CRAN охопив лише 4 пакети, а не всі 142 | Чесно зафіксовано точні межі перевірки (`renv::status()` на `.libPaths()[1]` + 4 базові пакети у чистій CRAN-бібліотеці) без хибних узагальнень | `FIXED` & `VERIFIED` |
 | RES-P2-01 | P2 | `notebooks/02_eda.ipynb`, `R/chart_theme.R`, `dashboard/app.R` | Підписи знаменників жанрів, меж `P98`/`P99`, обрізаний `Non-Indie / single` і таблиця на `1280px` | Уточнено підписи в `02_eda.ipynb`, увімкнено `automargin = TRUE` у `plotly_steam_dark()`, додано `overflow-x: auto` для `res_verdicts_dt` | `FIXED` & `VERIFIED` |
+
+
+---
+
+## V2 Final Scientific Audit & Presentation Redesign (`6c4824e` -> PR #3 HEAD)
+
+| ID | Scope | Виявлена проблема / Вимога | Виправлення та верифікація | Статус |
+| :--- | :--- | :--- | :--- | :--- |
+| `J1–J3` | `scripts/verify_empirical_results.R` | Тавтологічні звірки (`x vs x`), неповна переоцінка 10 specs H2 та перевірка лише кінцевого рядка рішень H1–H3 | Повний незалежний перерахунок усіх 10 обов'язкових спеків `R1–R9`, прямі незалежні матриці рішень `eval_h1/h2/h3_independent()` і типізований аудит **`256/256 PASS`** (`FAIL=0`, `max_num_diff = 2.2204e-16`) | `FIXED` & `VERIFIED` |
+| `J4–J5, J12` | `docs/REQUIREMENTS.md`, `reports/report.qmd`, `docs/*.md` | Застаріле `M3F = 9 981` (до complete-case фільтрації замість фактичного `9 953`) і одрук по батькові автора у старій чернетці | Виправлено `M3F N = 9 953` (`8 598` платних + `1 355` F2P) та скрізь уніфіковано **`Войтюк Назарій Ігорович`** | `FIXED` & `VERIFIED` |
+| `J6–J9` | `R/analysis_regression.R`, `R/research_context.R`, `scripts/run_analysis.R` | Post-hoc файли не запечатувались у manifest (`require_posthoc`), помилки `waldtest` могли губитися, відсутній явний check-реєстр і перевірка профілю сплайна | Додано `ANALYSIS_POSTHOC_TABLES` + `verify_posthoc_artifacts()`, явний 5-рядковий реєстр `posthoc_spec_tests.csv` (`SUCCESS/FAILED/NOT_APPLICABLE`), `predict()` сплайна (`MAX_DIFF = 0`) та задокументований збіг профілю (`166/8 598`) у `20261128T195336Z_d3a272` | `FIXED` & `VERIFIED` |
+| `J10–J11` | `tests/testthat/test-v2-audit-and-presentation.R`, `presentation/` | Слабка термінологія (`ефект` → асоціація), відсутні таргетовані негативні тести на аудит, post-hoc tampering і provenance презентації | Уточнено наукові формулювання; додано 5 контрактних груп у `test-v2-audit-and-presentation.R` (**91 тест / 496 перевірок / 0 помилок / 0 попереджень**) | `FIXED` & `VERIFIED` |
+| `V2 Deck` | `presentation/*` (`presentation.qmd`, `presentation_metrics.R`, `presentation_charts.R`, `defense_script_source.R`, `theme.css`, `motion.css`, `presentation.js`) | Старий текстовий макет V1 і сирі `kable` таблиці | Повний редакційний редизайн «BEYOND THE NUMBERS» (16 основних у 4 актах + 14 візуальних резервних слайдів `B01–B12b`, інтерактивний `S09` перемикач, `<aside class="notes">`, 0 зовнішніх запитів, `verify_presentation_provenance() = TRUE`, перевірено у Chromium на `1280×720`, `1366×768`, `1920×1080`, `2560×1440`) | `FIXED` & `VERIFIED` |
+
+### Чесні межі готовності
+- **`OWNER ACCEPTANCE`:** `PENDING_ACCEPTANCE` (чекає перегляду нового V2 deck та Q&A Owner'ом).
+- **`INDEPENDENT REVIEW ACCEPTANCE`:** `PENDING_ACCEPTANCE` (PR #3 оновлено без merge; чекає незалежного рев'ю).
+- **`renv` clean-OS caveat:** чисте CRAN-тестування в ізольованій бібліотеці раніше охоплювало 4 базові пакети; повне відновлення всіх `142` пакетів із нуля на новій машині не запускалось.

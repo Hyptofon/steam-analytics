@@ -197,3 +197,30 @@ summarize_replication_verdict <- function(tab) {
     )
   )
 }
+
+# Post-hoc розвідувальний опис частки безкоштовних ігор та медіан відгуків у 6 групах H1 (B5).
+compute_h1_f2p_breakdown <- function(games) {
+  df <- prepare_replication_sample(games, "A_all")
+  rows <- lapply(seq_len(nrow(RIZANI_TABLE4)), function(i) {
+    il <- RIZANI_TABLE4$indie_label[i]
+    mg <- RIZANI_TABLE4$mode_group[i]
+    g <- df[df$indie_label == il & df$mode_group == mg, , drop = FALSE]
+    f2p <- g[g$price_usd == 0, , drop = FALSE]
+    pd  <- g[g$price_usd > 0, , drop = FALSE]
+    data.frame(
+      indie_label = il,
+      mode_group = mg,
+      n_all = nrow(g),
+      n_f2p = nrow(f2p),
+      share_f2p = if (nrow(g) > 0L) nrow(f2p) / nrow(g) else NA_real_,
+      median_reviews_f2p = if (nrow(f2p) > 0L) stats::median(f2p$total_reviews, na.rm = TRUE) else NA_real_,
+      q75_reviews_f2p = if (nrow(f2p) > 0L) as.numeric(stats::quantile(f2p$total_reviews, 0.75, names = FALSE, na.rm = TRUE)) else NA_real_,
+      n_paid = nrow(pd),
+      share_paid = if (nrow(g) > 0L) nrow(pd) / nrow(g) else NA_real_,
+      median_reviews_paid = if (nrow(pd) > 0L) stats::median(pd$total_reviews, na.rm = TRUE) else NA_real_,
+      q75_reviews_paid = if (nrow(pd) > 0L) as.numeric(stats::quantile(pd$total_reviews, 0.75, names = FALSE, na.rm = TRUE)) else NA_real_,
+      stringsAsFactors = FALSE
+    )
+  })
+  do.call(rbind, rows)
+}

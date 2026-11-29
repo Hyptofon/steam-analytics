@@ -317,6 +317,14 @@ ANALYSIS_REQUIRED_TABLES <- c(
   "metadata/key_results.json"
 )
 
+ANALYSIS_POSTHOC_TABLES <- c(
+  "tables/posthoc_spec_tests.csv",
+  "tables/posthoc_price_curve.csv",
+  "tables/posthoc_cluster_summary.csv",
+  "tables/posthoc_influential_games.csv",
+  "tables/posthoc_f2p_breakdown.csv"
+)
+
 EXPECTED_CANONICAL_NOTEBOOKS <- c(
   "00_data_collection.ipynb",
   "01_data_quality.ipynb",
@@ -371,6 +379,46 @@ verify_sealed_manifest_files <- function(analysis_dir, mf) {
   list(ok = TRUE, reason = "OK", missing = character(), corrupted = character(), rels = rels, verified_entries = mf$files)
 }
 
+# Перевірка повноти й схем post-hoc артефактів для нових запусків або коли require_posthoc=TRUE (J7).
+verify_posthoc_artifacts <- function(analysis_dir, mf, rels) {
+  posthoc_st <- mf$stage_status$posthoc %||% NULL
+  if (!is.null(posthoc_st) && !identical(posthoc_st, "PASSED")) {
+    return(list(ok = FALSE, reason = sprintf("Етап post-hoc діагностик не має статусу PASSED (фактично: %s).", as.character(posthoc_st))))
+  }
+  miss_ph <- setdiff(ANALYSIS_POSTHOC_TABLES, rels)
+  if (length(miss_ph) > 0L) {
+    return(list(ok = FALSE, missing = miss_ph,
+                reason = paste("У analysis_manifest.json / директорії run бракує post-hoc артефактів:", paste(miss_ph, collapse = ", "))))
+  }
+  schemas <- list(
+    "tables/posthoc_spec_tests.csv" = c("check", "se_type", "status", "p_value"),
+    "tables/posthoc_price_curve.csv" = c("P", "price_usd", "y_linear", "y_spline"),
+    "tables/posthoc_cluster_summary.csv" = c("n_obs", "n_clusters", "n_named_developers", "n_na_developer_apps"),
+    "tables/posthoc_influential_games.csv" = c("appid", "cooks_d", "ratio_to_4n"),
+    "tables/posthoc_f2p_breakdown.csv" = c("indie_label", "mode_group", "share_f2p", "median_reviews_f2p", "median_reviews_paid")
+  )
+  for (rel in names(schemas)) {
+    fp <- file.path(analysis_dir, rel)
+    if (!file.exists(fp) || file.size(fp) <= 0) {
+      return(list(ok = FALSE, missing = rel, reason = paste("Порожній або відсутній post-hoc файл:", rel)))
+    }
+    df_ph <- tryCatch(readr::read_csv(fp, show_col_types = FALSE), error = function(e) NULL)
+    if (is.null(df_ph)) {
+      return(list(ok = FALSE, corrupted = rel, reason = paste("Пошкоджений post-hoc файл:", rel)))
+    }
+    must_have_rows <- !isTRUE(mf$is_test_mode) || !(rel %in% c("tables/posthoc_price_curve.csv", "tables/posthoc_influential_games.csv"))
+    if (must_have_rows && nrow(df_ph) == 0L) {
+      return(list(ok = FALSE, corrupted = rel, reason = paste("Порожній за рядками post-hoc файл:", rel)))
+    }
+    miss_cols <- setdiff(schemas[[rel]], names(df_ph))
+    if (length(miss_cols) > 0L) {
+      return(list(ok = FALSE, corrupted = rel,
+                  reason = sprintf("У post-hoc таблиці %s бракує колонок: %s", rel, paste(miss_cols, collapse = ", "))))
+    }
+  }
+  list(ok = TRUE, reason = "OK")
+}
+
 # Єдиний спільний контракт перевірки analysis bundle (B2).
 verify_analysis_bundle <- function(analysis_dir,
                                    root = project_root(),
@@ -380,7 +428,8 @@ verify_analysis_bundle <- function(analysis_dir,
                                    require_notebooks = FALSE,
                                    require_report = FALSE,
                                    require_stats_passed = NULL,
-                                   verify_snapshot_chain = TRUE) {
+                                   verify_snapshot_chain = TRUE,
+                                   require_posthoc = NULL) {
   fail_res <- function(reason, missing = character(), corrupted = character(), mf = NULL) {
     list(ok = FALSE, reason = reason, missing = missing, corrupted = corrupted, manifest = mf)
   }
@@ -516,6 +565,14 @@ verify_analysis_bundle <- function(analysis_dir,
       if (!is.null(snap_chk)) {
         return(fail_res(paste("Ланцюг походження snapshot порушено:", snap_chk), mf = mf))
       }
+    }
+  }
+
+  if (isTRUE(require_posthoc) || !is.null(mf$stage_status$posthoc)) {
+    ph_chk <- verify_posthoc_artifacts(analysis_dir, mf, rels)
+    if (!isTRUE(ph_chk$ok)) {
+      return(fail_res(ph_chk$reason, missing = ph_chk$missing %||% character(),
+                      corrupted = ph_chk$corrupted %||% character(), mf = mf))
     }
   }
 
@@ -789,7 +846,7 @@ resolve_analysis_dir <- function(root = project_root(), analysis_dir = NULL, sna
 
 load_published_analysis <- function(root = project_root(), snapshot_id = NULL, analysis_dir = NULL,
                                     source_mode = NULL, verify_snapshot_chain = TRUE,
-                                    require_notebooks = NULL) {
+                                    require_notebooks = NULL, require_posthoc = NULL) {
   if (is.null(source_mode)) {
     has_explicit <- (!is.null(analysis_dir) && nzchar(analysis_dir)) || nzchar(Sys.getenv("STEAM_ANALYSIS_DIR", ""))
     source_mode <- if (identical(Sys.getenv("STEAM_TEST_MODE", ""), "1")) {
@@ -814,7 +871,8 @@ load_published_analysis <- function(root = project_root(), snapshot_id = NULL, a
     expected_snapshot_id = snapshot_id,
     expected_mode = exp_mode,
     require_notebooks = req_nb,
-    verify_snapshot_chain = verify_snapshot_chain
+    verify_snapshot_chain = verify_snapshot_chain,
+    require_posthoc = require_posthoc
   )
   if (!isTRUE(vb$ok)) {
     stop("Перевірка результатів аналізу не пройдена: ", vb$reason, call. = FALSE)
@@ -835,6 +893,11 @@ load_published_analysis <- function(root = project_root(), snapshot_id = NULL, a
   }
 
   tbl <- function(nm) readr::read_csv(file.path(adir, "tables", nm), show_col_types = FALSE)
+  opt_tbl <- function(nm) {
+    p <- file.path(adir, "tables", nm)
+    if (file.exists(p)) readr::read_csv(p, show_col_types = FALSE) else data.frame()
+  }
+  ph_tbl <- if (isTRUE(require_posthoc) || !is.null(vb$manifest$stage_status$posthoc)) tbl else opt_tbl
   kr <- jsonlite::fromJSON(file.path(adir, "metadata", "key_results.json"), simplifyVector = TRUE)
   list(
     analysis_dir = adir,
@@ -854,6 +917,11 @@ load_published_analysis <- function(root = project_root(), snapshot_id = NULL, a
     verdicts = tbl("hypotheses_verdicts.csv"),
     original_vs_us = tbl("original_vs_us.csv"),
     sample_funnel = tbl("sample_funnel.csv"),
-    missingness = tbl("missingness.csv")
+    missingness = tbl("missingness.csv"),
+    posthoc_spec_tests = ph_tbl("posthoc_spec_tests.csv"),
+    posthoc_price_curve = ph_tbl("posthoc_price_curve.csv"),
+    posthoc_cluster_summary = ph_tbl("posthoc_cluster_summary.csv"),
+    posthoc_influential = ph_tbl("posthoc_influential_games.csv"),
+    posthoc_f2p_breakdown = ph_tbl("posthoc_f2p_breakdown.csv")
   )
 }

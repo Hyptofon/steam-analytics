@@ -1,55 +1,52 @@
 # Інструкція запуску (Windows, PowerShell)
 
-Усі команди виконуються з **кореня проєкту** (`e:\steam-analytics`). Скрипт `scripts/run.ps1` автоматично знаходить `Rscript.exe` (навіть якщо R не додано до `PATH`) та передає керування в єдину точку входу `scripts/steam_analytics.R`.
+Усі команди виконуються з **кореня проєкту** (`E:\steam-analytics`). Скрипт `scripts/run.ps1` автоматично знаходить `Rscript.exe` (навіть якщо R не додано до `PATH`) та передає керування в єдину точку входу `scripts/steam_analytics.R`.
 
-## 1. Єдиний інтерфейс запуску
+## 1. Автономне відтворення на вже зібраному snapshot (без запитів до Steam API)
 
 ```powershell
-# 1. Перевірка середовища (R, пакети, Quarto, STEAM_API_KEY, протокол, snapshot)
+# 1. Діагностика R, пакетів, Quarto, Python nbclient+IRkernel, протоколу v1.0.2 і snapshot
 .\scripts\run.ps1 --stage=doctor
 
-# 2. Реальна перевірка API (з ключем перевіряє також каталог + 88 випадкових ігор)
-.\scripts\run.ps1 --stage=probe
+# 2. Перевірка SHA-256 контрольних сум запечатаного snapshot
+Rscript scripts/verify_snapshot.R --snapshot=data/snapshots/snapshot_20261128_a7799fb0
 
-# 3. Поетапний збір із resume: каталог -> пілот (1 000) -> огляд пілоту -> основний збір -> snapshot
-.\scripts\run.ps1 --stage=collect --max-minutes=240
+# 3. Запуск статистичного аналізу + виконання копій Notebook 00..05 у чистому ядрі R
+.\scripts\run.ps1 --stage=analyze --snapshot=data/snapshots/snapshot_20261128_a7799fb0
 
-# 4. Повний статистичний аналіз і ізольовані Notebook 00-05 (створює candidate run NOTEBOOKS_COMPLETED; --only-stats не публікує)
-.\scripts\run.ps1 --stage=analyze
+# 4. Рендеринг звіту Quarto Report.html, презентації Reveal.js (якщо є) та публікація bundle
+.\scripts\run.ps1 --stage=render --analysis-dir=outputs/research/snapshot_20261128_a7799fb0/<analysis_run_id>
 
-# 5. Рендеринг звіту Quarto та публікація в outputs/published_research.json після перевірки повного циклу
-.\scripts\run.ps1 --stage=render --analysis-dir=outputs/research/<snapshot_id>/<analysis_run_id>
+# 5. Незалежна числова перевірка всіх первинних показників (створює outputs/metadata/independent_verification.csv)
+Rscript scripts/verify_empirical_results.R
 
-# (Альтернативно: явна публікація candidate run після завершених Notebook і згенерованого HTML-звіту)
-.\scripts\run.ps1 --stage=publish --analysis-dir=outputs/research/<snapshot_id>/<analysis_run_id>
-
-# 6. Запуск інтерактивного Shiny Dashboard (Research Mode читає виключно published_research.json)
+# 6. Запуск інтерактивного Shiny Dashboard (Research Mode читає виключно outputs/published_research.json)
 .\scripts\run.ps1 --stage=dashboard
 ```
 
-## 2. Налаштування ключа `STEAM_API_KEY` (потрібно для каталогу)
-
-1. Отримайте ключ на <https://steamcommunity.com/dev/apikey> (потрібен акаунт Steam; домен будь-який, наприклад `localhost`).
-2. Скопіюйте шаблон і вставте ключ (32 шістнадцяткові символи без лапок і пробілів):
+Для окремого ручного рендерингу презентації Reveal.js (після `--stage=render`):
 
 ```powershell
-Copy-Item .Renviron.example .Renviron
-notepad .Renviron
+quarto render presentation/presentation.qmd
+```
+
+## 2. Повний цикл збору нових даних Steam (потребує `STEAM_API_KEY`)
+
+```powershell
+Copy-Item .Renviron.example .Renviron   # вставте 32-символьний ключ без лапок і пробілів
+.\scripts\run.ps1 --stage=probe
+.\scripts\run.ps1 --stage=collect --max-minutes=240
 ```
 
 `.Renviron` ігнорується Git (`.gitignore`). Ніколи не вставляйте ключ у чат, коміти або звіти.
 
-## 3. Низькорівневі скрипти (збережено для ручного контролю)
+## 3. Низькорівневі скрипти та перевірки
 
 - `Rscript scripts/check_environment.R` — діагностика R і пакетів
-- `Rscript scripts/run_tests.R` — усі тести `testthat`
-- `Rscript scripts/probe_api.R [--quick]` — зондування API
-- `Rscript scripts/collect_catalog.R` — фіксація каталогу й перестановки
-- `Rscript scripts/collect_games.R --stage=pilot|main [--retry-schema] [--retry-forbidden]` — збір із resume
-- `Rscript scripts/review_pilot.R` — технічний звіт пілоту
-- `Rscript scripts/create_snapshot.R` — запечатування snapshot
-- `Rscript scripts/recheck_collection.R` — пост-збірна перевірка суворої валідності (`coming_soon = FALSE`) і план детермінованого дозбору
-- `Rscript scripts/verify_snapshot.R data/snapshots/<id>` — перевірка SHA-256
-- `Rscript scripts/run_analysis.R` — ізольований розрахунок таблиць (`STATS_COMPLETED`, без оновлення `published_research.json`)
-- `Rscript scripts/execute_notebooks.R` — ізольоване виконання копій `notebooks/00..05.ipynb` (`NOTEBOOKS_COMPLETED`, без зміни вихідних `.ipynb`)
-- `Rscript scripts/run_e2e_qa.R` — канонічний відтворюваний E2E прогін у тимчасову або передану через `--out-dir=` директорію
+- `Rscript scripts/run_tests.R` — усі тести `testthat` (`91` тест, `496` перевірок)
+- `Rscript scripts/verify_empirical_results.R` — незалежний перерахунок емпіричних результатів
+- `Rscript scripts/recheck_collection.R --collection=main` — пост-збірна перевірка валідності сирого збору
+- `Rscript scripts/verify_snapshot.R --snapshot=data/snapshots/<id>` — перевірка SHA-256 snapshot
+- `Rscript scripts/run_analysis.R` — ізольований розрахунок таблиць (`STATS_COMPLETED`)
+- `Rscript scripts/execute_notebooks.R` — ізольоване виконання копій `notebooks/00..05.ipynb` (`NOTEBOOKS_COMPLETED`)
+- `Rscript scripts/run_e2e_qa.R` — канонічний відтворюваний E2E прогін у тестовому режимі

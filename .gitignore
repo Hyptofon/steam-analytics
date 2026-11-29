@@ -14,10 +14,17 @@ renv/library/
 renv/staging/
 renv/local/
 renv/cellar/
-# --- Quarto / Jupyter ---
+# --- Quarto / Jupyter / локальні згенеровані HTML та запуски ---
 .quarto/
 *_files/
 .ipynb_checkpoints/
+reports/Report.html
+reports/Test_Report.html
+presentation/*.html
+presentation/assets/charts/
+outputs/research/
+outputs/published_research.json
+outputs/published_research.json.bak
 # --- дані Steam: не публікуємо (див. docs/DATA_PROVENANCE.md, умови Steam Web API) ---
 data/raw/*
 data/processed/*

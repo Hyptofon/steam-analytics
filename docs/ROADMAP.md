@@ -1,7 +1,7 @@
 # Roadmap
 
 Статуси: `PENDING` · `IN_PROGRESS` · `BLOCKED` · `PENDING_ACCEPTANCE` · `COMPLETED`.
-Оновлено: **2026-11-28** (після фінального аналізу, публікації звіту та браузерного QA на реальному 10 000-ігровому snapshot на гілці `feat/real-data-analysis-report`; очікує лише погодження плану презентації G5).
+Оновлено: **2026-11-28** (фінальний науковий рев'ю-аудит, незалежна перевірка `167/167`, оновлення звіту/ноутбуків `20261128T175918Z_31d74f`, генерація презентації та браузерне QA на гілці `feat/final-scientific-review-presentation`; залишено для фінального прийняття PR незалежним рев'ювером).
 
 ## Шлюзи (точки, де потрібна дія користувача або погодження)
 
@@ -11,7 +11,7 @@
 | G2 | Заморозка `docs/REPLICATION_PROTOCOL.md` v1.0–v1.0.2 датованим git-комітом **до** перегляду результатів основного snapshot — **CLOSED** | виконавець / власник | основний збір і аналіз |
 | G3 | Пілот (1 000 AppID): технічний огляд доступності полів і швидкості — **CLOSED** | авто-етап (`--stage=collect`) | основний збір |
 | G4 | Основний збір (10 000 ігор) і sealed snapshot `snapshot_20261128_a7799fb0` — **CLOSED** | авто-етап (`--stage=collect` / `create_snapshot.R`) | фінальний аналіз на реальних даних |
-| G5 | План слайдів (`docs/PRESENTATION_PLAN.md`) із фактичними заголовками-твердженнями погоджено користувачем — **OPEN** | користувач | генерація фінальної презентації (`M7`) |
+| G5 | План слайдів (`docs/PRESENTATION_PLAN.md`, 12 основних + 10 backup) погоджено й реалізовано — **CLOSED** | користувач / фінальний етап | генерація фінальної презентації (`M7`) |
 
 ## M0 — Requirements & Research Foundation — `COMPLETED`
 
@@ -49,17 +49,17 @@
 
 - [x] `COMPLETED`: `05_robustness.ipynb` (`H2`: `Підтверджена`, `10/10` обов'язкових `SUCCESS` & `CI > 0`, `R6 NB = 1.439`, плацебо `p = 0.0010` на 1 000 ітераціях) виконано та запечатано.
 
-## M7 — Report & Presentation — `IN_PROGRESS` (звіт `PUBLISHED`, презентація чекає `G5`)
+## M7 — Report & Presentation — `COMPLETED`
 
-- [x] `COMPLETED`: офіційний `reports/Report.html` (`2 451 276` B, SHA-256 `35c324f3cd...`) згенеровано на `snapshot_20261128_a7799fb0`, опубліковано в `outputs/published_research.json` (`20261128T173251Z_0ae4a3`, `PUBLISHED`) і перевірено в браузері (`1280×720`, `1920×1080`).
-- [x] `COMPLETED`: підготовлено детальний план 11-слайдової презентації в [`docs/PRESENTATION_PLAN.md`](PRESENTATION_PLAN.md) із реальними цифрами.
-- [ ] `BLOCKED` (`G5`): очікує схвалення плану `docs/PRESENTATION_PLAN.md` користувачем перед генерацією `presentation/presentation.qmd` + `presentation/defense_notes.md`.
+- [x] `COMPLETED`: офіційний `reports/Report.html` (`2 552 393` B, SHA-256 `90d3ea221c87...`) згенеровано на `snapshot_20261128_a7799fb0` (`20261128T195336Z_d3a272`, `PUBLISHED`), доповнено запечатаною post-hoc діагностикою (`7 600` кластерів, F2P breakdown, `ns(P, df=3)` із `predict()`, явний 5-позиційний реєстр `posthoc_spec_tests.csv`, Cook's `ratio_4n`) і перевірено в браузері (`1280×720`).
+- [x] `COMPLETED`: погоджено й оновлено план презентації V2 (16 основних слайдів у 4 актах + 14 візуальних backup) у [`docs/PRESENTATION_PLAN.md`](PRESENTATION_PLAN.md) (`G5` / V2 закрито).
+- [x] `COMPLETED`: згенеровано [`presentation/presentation.qmd`](../presentation/presentation.qmd) → `presentation/presentation.html` (`30` секцій = `16` основних + `14` візуальних backup, `0` зовнішніх запитів), [`presentation/defense_notes.md`](../presentation/defense_notes.md) (`1 452` слів тексту доповіді), [`presentation/defense_qa.md`](../presentation/defense_qa.md) та [`outputs/metadata/presentation_sources.csv`](../outputs/metadata/presentation_sources.csv) (`80` записів), перевірено у браузері (`1280×720`, `1366×768`, `1920×1080`, `2560×1440`).
 
 ## M8 — Interactive Dashboard — `COMPLETED`
 
-- [x] `COMPLETED`: `dashboard/app.R` у `Research Mode` (`outputs/published_research.json`, `snapshot_20261128_a7799fb0`, `N = 10 000`, `M3 N = 8 598`) перевірено в безголовому браузері на `1280×720` та `1920×1080` (`0` помилок консолі/мережі, усунено обрізання на 1280px).
+- [x] `COMPLETED`: `dashboard/app.R` у `Research Mode` (`outputs/published_research.json`, `20261128T195336Z_d3a272`, `N = 10 000`, `M3 N = 8 598`) перевірено в безголовому браузері на `1280×720` (`0` помилок консолі/мережі).
 
-## M9 — Final Validation & Delivery — `IN_PROGRESS`
+## M9 — Final Validation & Delivery — `PENDING_ACCEPTANCE`
 
-- [x] `COMPLETED`: реальний цикл `--stage=analyze` → `--stage=render`, верифікація `verify_analysis_bundle()`, HTML-перевірка звіту, ноутбуків і Dashboard.
-- [ ] `PENDING`: генерація фінальної презентації Reveal.js після схвалення шлюзу `G5`.
+- [x] `COMPLETED`: реальний цикл `--stage=analyze` → `--stage=render` (`20261128T195336Z_d3a272`, бітова еквівалентність `10/10` первинних таблиць із `20261128T175918Z_31d74f`), незалежний перерахунок [`scripts/verify_empirical_results.R`](../scripts/verify_empirical_results.R) (`256/256 PASS`), `91` автотест (`496` перевірок), браузерне QA звіту, Dashboard і V2 презентації.
+- [ ] `PENDING_ACCEPTANCE`: відкритий PR #3 (`feat/final-scientific-review-presentation` → `main`) на остаточне прийняття Owner та незалежним рев'ювером.
