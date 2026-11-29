@@ -35,16 +35,30 @@
   text-align: left;
   height: 100%;
   box-sizing: border-box;
-  padding: 20px 36px 18px 36px;
+  padding: 18px 36px 14px 36px;
 }
 
-/* Вертикальне балансування полотна 1280x720 без порожніх дір унизу */
+.reveal .slides section:not([hidden]):not([style*="display: none"]) {
+  display: flex !important;
+  flex-direction: column;
+  height: 720px;
+  gap: 6px;
+}
+
+.reveal .slides section > h2 {
+  flex: 0 0 auto;
+  margin: 0 0 4px 0;
+}
+
+/* Гнучке вертикальне балансування полотна 1280x720 під 1- і 2-рядкові заголовки без фіксованої висоти та overflow:hidden */
 .slide-shell {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  height: 676px;
-  gap: 10px;
+  gap: 8px;
   position: relative;
   z-index: 2;
 }
@@ -63,7 +77,7 @@
 
 .slide-bottom {
   flex: 0 0 auto;
-  padding-top: 8px;
+  padding-top: 6px;
   border-top: 1px solid;
 }
 
@@ -87,10 +101,10 @@
 .reveal h2 {
   font-family: var(--font-display);
   font-size: 42px;
-  line-height: 1.1;
+  line-height: 1.08;
   font-weight: 700;
   padding-left: 16px;
-  margin: 2px 0 8px 0;
+  margin: 0 0 6px 0;
   letter-spacing: -0.01em;
   text-transform: none;
 }
@@ -315,7 +329,15 @@
 
 .chart-frame {
   width: 100%;
-  min-height: 390px;
+  min-height: 360px;
+}
+
+.chart-wide {
+  width: 100%;
+  max-height: 420px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .chart-frame img,
@@ -323,7 +345,7 @@
 .chart-wide img,
 .chart-wide svg {
   width: 100%;
-  max-height: 440px;
+  max-height: 415px;
   height: auto;
   display: block;
   object-fit: contain;
