@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-11-29T18:01:31Z",
+  "generated_utc": "2026-11-29T19:33:30Z",
   "snapshot_id": "snapshot_20261128_a7799fb0",
   "analysis_run_id": "20261128T195336Z_d3a272",
   "analysis_manifest_sha256": "840684c7c26d5481419ce514aa18c7392c20a6be6f4c5e713b6870e2e1147f5c",
@@ -7,8 +7,8 @@
   "protocol_version": "1.0.2",
   "protocol_sha256": "c0cb6f3710fe2018a3526cd2316bf8de1cd99c36af55e341d0e30f7d907513d7",
   "analysis_code_commit": "6c0e04ab14d8c7bd29c54ba5b7667e4f5c41d8b6",
-  "source_commit": "770220d0b46963a335a09c83c73798e7b553f547",
-  "presentation_commit": "770220d0b46963a335a09c83c73798e7b553f547",
+  "source_commit": "1064f82017ce42d82f9353273f3c0adb0a86af75",
+  "presentation_commit": "1064f82017ce42d82f9353273f3c0adb0a86af75",
   "git_dirty": false,
   "sources_csv": "outputs/metadata/presentation_sources.csv",
   "sources_sha256": "e5a24b5bb727c5714e9a9f68b99b76d4483fd4298c4185b6a135f679b8ea7b69",
