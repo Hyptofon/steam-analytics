@@ -108,7 +108,7 @@
 
 | ID | Вимога | Артефакт | Етап | Статус |
 |---|---|---|---|---|
-| R-601 | Dashboard V2 («STEAM INTELLIGENCE PLATFORM»): 5 просторів (Market Overview, Game Explorer, Game Intelligence, Comparison Lab, Research Lab); фільтри; ізоляція зафіксованого дослідження; Steam Index + Steam API + TTL-кеш; атрибуція; без зміни дослідницького snapshot. | `dashboard/app.R` (`dashboard/modules/*.R`, `R/providers/*.R`, `R/live_analytics/*.R`, `tests/testthat/test-dashboard-v2.R`, `docs/DASHBOARD_V2.md`) | M8 | COMPLETED |
+| R-601 | Dashboard V2 («STEAM INTELLIGENCE PLATFORM»): 4 простори (Market Overview, Game Explorer, Game Intelligence, Comparison Lab); фільтри; ізоляція зафіксованого дослідження; Steam Index + Steam API + TTL-кеш; атрибуція; без зміни дослідницького snapshot (наукові моделі й H1–H3 винесено в `Report.html` і `presentation.html`). | `dashboard/app.R` (`dashboard/modules/*.R`, `R/providers/*.R`, `R/live_analytics/*.R`, `tests/testthat/test-dashboard-v2.R`, `docs/DASHBOARD_V2.md`) | M8 | COMPLETED |
 
 ## 8. Відтворюваність, тести, Git, аудит, README (§35–§40)
 
