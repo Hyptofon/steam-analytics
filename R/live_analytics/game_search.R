@@ -186,7 +186,44 @@ search_steam_catalog <- function(runtime, query, snapshot_games = NULL, catalog_
       ))
     }
 
-    if (identical(scope_filter, "outside_only")) {
+    if (identical(scope_filter, "outside_only") || (!identical(scope_filter, "research_only") && type_filter %in% c("dlc", "demo", "tool"))) {
+      if (type_filter %in% c("dlc", "demo", "tool")) {
+        hint_q <- switch(type_filter, dlc = "Soundtrack", demo = "Demo", tool = "Dedicated Server", type_filter)
+        s_res <- steamidx_search(runtime, hint_q, currency = currency, limit = 40L)
+        api_status$used_remote <- TRUE
+        api_status$source <- s_res$source %||% "steamidx"
+        api_status$status <- s_res$status
+        api_status$message <- s_res$message
+        feat_df <- if (isTRUE(s_res$ok) && nrow(s_res$items) > 0L) {
+          it <- s_res$items
+          it$in_research_sample <- it$appid %in% base_ids
+          it <- it[tolower(it$type) == tolower(type_filter), , drop = FALSE]
+          if (identical(scope_filter, "outside_only")) {
+            it <- it[!(it$in_research_sample %in% TRUE), , drop = FALSE]
+          }
+          it <- it[order(-ifelse(is.na(it$current_players), -1, it$current_players)), , drop = FALSE]
+          it[, c(
+            "appid", "name", "type", "developer", "release_year", "current_players",
+            "currency", "initial_price", "final_price", "discount_percent",
+            "price_state", "in_research_sample", "source"
+          ), drop = FALSE]
+        } else data.frame()
+
+        total_n <- nrow(feat_df)
+        n_pages <- max(1L, as.integer(ceiling(total_n / psize)))
+        cur_page <- max(1L, min(as.integer(page), n_pages))
+        page_df <- if (total_n > 0L) {
+          i1 <- (cur_page - 1L) * psize + 1L
+          i2 <- min(total_n, cur_page * psize)
+          feat_df[i1:i2, , drop = FALSE]
+        } else data.frame()
+
+        return(list(
+          query_kind = parsed$kind, total_matches = total_n, page = cur_page, total_pages = n_pages,
+          items = page_df, all_items = feat_df, api = api_status
+        ))
+      }
+
       featured_ids <- c(
         730L, 570L, 1091500L, 1245620L, 271590L, 377160L, 1086940L, 1172470L,
         252490L, 413150L, 292030L, 1145360L, 367520L, 105600L, 892970L, 2358720L,
