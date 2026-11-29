@@ -253,10 +253,11 @@ test_that("Dashboard V2: Research Context ізольований від живи
   expect_equal(ctx$snapshot_id, "snapshot_20261128_a7799fb0")
   expect_equal(nrow(ctx$games), 10000L)
 
-  # Перевірка відсутності старого перемикача Live Mode / Research Mode у коді dashboard
+  # Перевірка відсутності старого перемикача Live Mode / Research Mode та видаленої вкладки Research Lab
   dash_files <- list.files(file.path(root, "dashboard"), pattern = "\\.R$", recursive = TRUE, full.names = TRUE)
   all_code <- unlist(lapply(dash_files, readLines, warn = FALSE, encoding = "UTF-8"))
-  expect_false(any(grepl("\\bapp_mode\\b|\\blive_status\\b|\\brefresh_snapshots\\b", all_code)))
+  expect_false(any(grepl("\\bapp_mode\\b|\\blive_status\\b|\\brefresh_snapshots\\b|research_lab", all_code)))
+  expect_false(file.exists(file.path(root, "dashboard", "modules", "research_lab.R")))
 
   # Перевірка глобального фіксу випадаючих списків (dropdownParent="body" + overflow:visible у CSS)
   sel_html <- as.character(si_select_input("test_sel", "Валюта:", choices = c("USD", "UAH"), selected = "USD"))
