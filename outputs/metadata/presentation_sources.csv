@@ -1,81 +1,90 @@
-slide_id,metric,raw_value,displayed_value,source_file,source_key,snapshot_id,analysis_run_id
-S01,top_1pct_reviews_share,0.653586,65.4%,snapshot:games.csv,top_1pct_sum / total_reviews_sum,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S01,n_top1_games,100,100,snapshot:games.csv,n_top1_rank,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S01,n_analysis_base,10000,10 000,metadata/key_results.json,n_analysis_base,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S02,n_paid_base,8623,8 623,snapshot:games.csv,price_status=='paid',snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S02,n_free_base,1358,1 358,snapshot:games.csv,is_free==TRUE,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S03,catalog_total_appid,202669,202 669,snapshot:manifest.json,catalog_size,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S03,prefix_ranks,14429,14 429,metadata/key_results.json,n_snapshot_rows,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S03,excluded_no_data,16,16,tables/sample_funnel.csv,details_no_data,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S03,excluded_coming_soon,4413,4 413,tables/sample_funnel.csv,coming_soon,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S04,example_game_appid,233610,233610,snapshot:games.csv,appid==233610,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S04,example_game_price_usd,24.99,$24.99,snapshot:games.csv,233610:price_usd,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S04,example_game_reviews,7630,7 630,snapshot:games.csv,233610:total_reviews,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S04,example_game_age_years,8.2,8.2 р.,snapshot:games.csv,233610:age_years,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S04,example_game_pos_share,0.9239,92.4%,snapshot:games.csv,233610:positive_share,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S05,median_reviews_base,17,17,snapshot:games.csv,median(total_reviews),snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S05,zero_reviews_count,728,728,snapshot:games.csv,sum(total_reviews==0),snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S05,q90_reviews_base,545,545,snapshot:games.csv,"quantile(total_reviews, 0.90)",snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S05,max_reviews_base,362534,362 534,snapshot:games.csv,max(total_reviews),snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S06,median_price_paid_usd,5.99,$5.99,snapshot:games.csv,median(price_usd|paid),snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S06,q75_price_paid_usd,9.99,$9.99,snapshot:games.csv,q75(price_usd|paid),snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S06,n_paid_no_price,19,19,snapshot:games.csv,paid_without_price,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S06,pct_discount_paid,0.1219,12.2%,snapshot:games.csv,mean(discount_percent>0),snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S07,n_paid_regression,8598,8 598,metadata/key_results.json,n_paid_regression,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S08,rizani_min_r,0.33,0.33,tables/original_vs_us.csv,min(original_r),snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S08,rizani_max_r,0.44,0.44,tables/original_vs_us.csv,max(original_r),snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S09,h1_overall_verdict,Невизначене,Невизначене,tables/hypotheses_verdicts.csv,H1:verdict,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S09,h1_confirmed_a,4,4 / 6,metadata/key_results.json,replication_A:n_confirmed,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S09,a_indie_multi_spearman,-0.217943,-0.218,tables/replication_table4.csv,A_all:Indie:multi:v1_spearman,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S09,a_indie_multi_p_holm,0.000501337203908974,0.0005,tables/replication_table4.csv,A_all:Indie:multi:v1_p_holm,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S09,a_non_indie_multi_n,123,123,tables/replication_table4.csv,A_all:Non-Indie:multi:n,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S10,f2p_share_indie_multi,0.4209,42.1%,tables/posthoc_f2p_breakdown.csv,Indie:multi:share_f2p,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S10,f2p_med_indie_multi,52,52,tables/posthoc_f2p_breakdown.csv,Indie:multi:median_reviews_f2p,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S10,paid_med_indie_multi,6,6,tables/posthoc_f2p_breakdown.csv,Indie:multi:median_reviews_paid,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S10,b_indie_multi_spearman,0.340911,0.341,tables/replication_table4.csv,B_paid:Indie:multi:v1_spearman,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S10,b_paid_min_spearman,0.261812,0.262,tables/replication_table4.csv,B_paid:min(v1_spearman),snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S10,b_paid_max_spearman,0.587363,0.587,tables/replication_table4.csv,B_paid:max(v1_spearman),snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S11,m1_p_est,1.03113,1.0311,tables/regression_models.csv,M1:P:estimate,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S11,m1_r2,0.125053,12.5%,tables/regression_models.csv,M1:r2,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S11,m2_p_est,1.014468,1.0145,tables/regression_models.csv,M2:P:estimate,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S11,m2_r2,0.269885,27.0%,tables/regression_models.csv,M2:r2,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S11,m3_p_est,0.930274,0.9303,tables/regression_models.csv,M3:P:estimate,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S11,m3_p_ci_low,0.862004,0.8620,tables/regression_models.csv,M3:P:ci_low,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S11,m3_p_ci_high,0.998545,0.9985,tables/regression_models.csv,M3:P:ci_high,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S11,m3_r2,0.300259,30.03%,tables/regression_models.csv,M3:r2,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S12,ratio_1p_4.99_to_9.99,1.758706,1.759×,tables/price_contrasts.csv,4.99->9.99:ratio_1p,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S12,ratio_1p_9.99_to_19.99,1.825664,1.826×,tables/price_contrasts.csv,9.99->19.99:ratio_1p,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S12,ratio_1p_19.99_to_39.99,1.863797,1.864×,tables/price_contrasts.csv,19.99->39.99:ratio_1p,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S13,h2_mandatory_passed,10,10 / 10,tables/robustness_checks.csv,h2_mandatory:passed,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S13,r1_est,0.71042,0.7104,tables/robustness_checks.csv,R1:estimate,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S13,r3_est,0.827808,0.8278,tables/robustness_checks.csv,R3:estimate,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S13,r6_nb_est,1.439058,1.4391,tables/robustness_checks.csv,R6:estimate,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S13,r9_cl_se,0.040965,0.0410,tables/robustness_checks.csv,R9:std_error,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S13,placebo_p,0.000999,0.0010,metadata/key_results.json,placebo:empirical_p,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S14,h3_non_indie_slope,1.227145,1.2271,tables/heterogeneity_h3.csv,Non-Indie slope:estimate,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S14,h3_indie_slope,0.916572,0.9166,tables/heterogeneity_h3.csv,Indie slope:estimate,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S14,h3_contrast,-0.310574,-0.3106,tables/heterogeneity_h3.csv,Contrast (Indie - Non-Indie):estimate,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S14,h3_contrast_ci_low,-0.459894,-0.4599,tables/heterogeneity_h3.csv,Contrast:ci_low,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S14,h3_contrast_ci_high,-0.161254,-0.1613,tables/heterogeneity_h3.csv,Contrast:ci_high,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S15,min_subgroup_protocol,200,200,protocol:v1.0.2,replication_min_n,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S15,a_indie_multi_n,278,278,tables/replication_table4.csv,A_all:Indie:multi:n,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S15,b_indie_multi_n,161,161,tables/replication_table4.csv,B_paid:Indie:multi:n,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S15,b_non_indie_multi_n,54,54,tables/replication_table4.csv,B_paid:Non-Indie:multi:n,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S15,planning_37k_heuristic,37000,37 000,computed:b_non_indie_multi_freq,"round(200/(54/10000),-3)",snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S16,h1_verdict,Невизначене,Невизначене,tables/hypotheses_verdicts.csv,H1:verdict,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S16,h2_verdict,Підтверджена,Підтверджена,tables/hypotheses_verdicts.csv,H2:verdict,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-S16,h3_verdict,Підтверджена (неоднорідність виявлена),Підтверджена (неоднорідність виявлена),tables/hypotheses_verdicts.csv,H3:verdict,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-B03,m3f_n,9953,9 953,tables/regression_models.csv,M3F:n,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-B03,m3f_p_est,0.929268,0.9293,tables/regression_models.csv,M3F:P:estimate,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-B03,m3f_is_free_est,2.725339,2.7253,tables/regression_models.csv,M3F:is_free_num:estimate,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-B05,placebo_obs_beta,1.014468,1.0145,metadata/key_results.json,placebo:observed_beta,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-B06,hc3_price_spline_f,108.2048,108.20,tables/posthoc_spec_tests.csv,Price nonlinearity HC3:f_stat,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-B06,cl_price_spline_f,86.8439,86.84,tables/posthoc_spec_tests.csv,Price nonlinearity Cluster:f_stat,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-B06,hc3_reset_f,33.7228,33.72,tables/posthoc_spec_tests.csv,RESET HC3:f_stat,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-B07,n_developer_clusters,7600,7 600,tables/posthoc_cluster_summary.csv,n_clusters,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-B07,n_named_developers,7590,7 590,tables/posthoc_cluster_summary.csv,n_named_developers,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-B07,n_na_developer_apps,10,10,tables/posthoc_cluster_summary.csv,n_na_developer_apps,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-B07,cooks_gt_4n,492,492,tables/diagnostics_summary.csv,Cook's D > 4/n,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-B07,max_cooks_d,0.01289,0.01289,tables/posthoc_influential_games.csv,row1:cooks_d,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-B07,max_cooks_ratio_4n,27.71,27.7×,tables/posthoc_influential_games.csv,row1:ratio_to_4n,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
-B07,max_gvif_scaled,1.0781,1.078,tables/diagnostics_gvif.csv,max(gvif_scaled),snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+slide_id,metric,raw_value,displayed_value,rounding_format,source_file,source_key,n,model_or_group,unit,snapshot_id,analysis_run_id
+S01,top_1pct_reviews_share,0.653586,65.4%,%.1f%%,snapshot:games.csv,top_1pct_sum / total_reviews_sum,10000,analysis_base,%,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S01,n_top1_games,100,100,int,snapshot:games.csv,n_top1_rank,10000,analysis_base,games,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S01,n_analysis_base,10000,10 000,int,metadata/key_results.json,n_analysis_base,10000,analysis_base,games,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S02,n_paid_base,8623,8 623,int,snapshot:games.csv,price_status=='paid',8623,paid_base,games,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S02,n_free_base,1358,1 358,int,snapshot:games.csv,is_free==TRUE,1358,free_base,games,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S03,rizani_min_r,0.33,0.33,%.2f,tables/original_vs_us.csv,min(original_r),,Rizani2023_Table4,corr,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S03,rizani_max_r,0.44,0.44,%.2f,tables/original_vs_us.csv,max(original_r),,Rizani2023_Table4,corr,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S03,n_literature_verified,9,9,int,outputs/tables/literature_review.csv,nrow(literature_review),9,literature,sources,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S04,catalog_total_appid,202669,202 669,int,snapshot:manifest.json,catalog_size,202669,selection_frame,appid,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S04,prefix_ranks,14429,14 429,int,metadata/key_results.json,n_snapshot_rows,14429,prefix,appid,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S04,excluded_no_data,16,16,int,tables/sample_funnel.csv,details_no_data,16,excluded,appid,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S04,excluded_coming_soon,4413,4 413,int,tables/sample_funnel.csv,coming_soon,4413,excluded,appid,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S04,n_paid_regression,8598,8 598,int,metadata/key_results.json,n_paid_regression,8598,M1_M3_paid,games,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S05,median_reviews_base,17,17,int,snapshot:games.csv,median(total_reviews),10000,analysis_base,reviews,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S05,zero_reviews_count,728,728,int,snapshot:games.csv,sum(total_reviews==0),10000,analysis_base,games,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S05,q90_reviews_base,545,545,int,snapshot:games.csv,"quantile(total_reviews, 0.90)",10000,analysis_base,reviews,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S05,max_reviews_base,362534,362 534,int,snapshot:games.csv,max(total_reviews),10000,analysis_base,reviews,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S05,median_price_paid_usd,5.99,$5.99,$%.2f,snapshot:games.csv,median(price_usd|paid),8623,paid_base,USD,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S05,n_paid_no_price,19,19,int,snapshot:games.csv,paid_without_price,10000,analysis_base,games,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S06,n_paid_regression_m,8598,8 598,int,metadata/key_results.json,n_paid_regression,8598,M1_M3,games,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S06,n_m3f,9953,9 953,int,tables/regression_models.csv,M3F:n,9953,M3F,games,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S07,h1_overall_verdict,Невизначене,Невизначене,text,tables/hypotheses_verdicts.csv,H1:verdict,10000,H1_A_all,verdict,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S07,h1_confirmed_a,4,4 / 6,int/6,metadata/key_results.json,replication_A:n_confirmed,10000,H1_A_all,groups,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S07,a_indie_multi_spearman,-0.217943,-0.218,%.3f,tables/replication_table4.csv,A_all:Indie:multi:v1_spearman,278,A_all:Indie:multi,spearman_rho,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S07,a_indie_multi_p_holm,0.000501337203908974,0.0005,p_val,tables/replication_table4.csv,A_all:Indie:multi:v1_p_holm,278,A_all:Indie:multi,p_value,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S07,a_non_indie_multi_n,123,123,int,tables/replication_table4.csv,A_all:Non-Indie:multi:n,123,A_all:Non-Indie:multi,games,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S07,b_paid_min_spearman,0.261812,0.262,%.3f,tables/replication_table4.csv,B_paid:min(v1_spearman),8598,B_paid,spearman_rho,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S07,b_paid_max_spearman,0.587363,0.587,%.3f,tables/replication_table4.csv,B_paid:max(v1_spearman),8598,B_paid,spearman_rho,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S08,f2p_share_indie_multi,0.4209,42.1%,%.1f%%,tables/posthoc_f2p_breakdown.csv,Indie:multi:share_f2p,278,Indie:multi,%,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S08,f2p_med_indie_multi,52,52,int,tables/posthoc_f2p_breakdown.csv,Indie:multi:median_reviews_f2p,117,Indie:multi:F2P,reviews,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S08,paid_med_indie_multi,6,6,int,tables/posthoc_f2p_breakdown.csv,Indie:multi:median_reviews_paid,161,Indie:multi:paid,reviews,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S08,f2p_share_non_indie_multi,0.561,56.1%,%.1f%%,tables/posthoc_f2p_breakdown.csv,Non-Indie:multi:share_f2p,123,Non-Indie:multi,%,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S08,b_indie_multi_spearman,0.340911,0.341,%.3f,tables/replication_table4.csv,B_paid:Indie:multi:v1_spearman,161,B_paid:Indie:multi,spearman_rho,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S08,b_indie_multi_n,161,161,int,tables/replication_table4.csv,B_paid:Indie:multi:n,161,B_paid:Indie:multi,games,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S08,b_non_indie_multi_n,54,54,int,tables/replication_table4.csv,B_paid:Non-Indie:multi:n,54,B_paid:Non-Indie:multi,games,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S09,m1_p_est,1.03113,1.0311,%.4f,tables/regression_models.csv,M1:P:estimate,8598,M1,log1p_slope,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S09,m1_r2,0.125053,12.5%,%.1f%%,tables/regression_models.csv,M1:r2,8598,M1,%,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S09,m2_p_est,1.014468,1.0145,%.4f,tables/regression_models.csv,M2:P:estimate,8598,M2,log1p_slope,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S09,m2_r2,0.269885,27.0%,%.1f%%,tables/regression_models.csv,M2:r2,8598,M2,%,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S09,m3_p_est,0.930274,0.9303,%.4f,tables/regression_models.csv,M3:P:estimate,8598,M3_HC3,log1p_slope,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S09,m3_p_ci_low,0.862004,0.8620,%.4f,tables/regression_models.csv,M3:P:ci_low,8598,M3_HC3,log1p_slope,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S09,m3_p_ci_high,0.998545,0.9985,%.4f,tables/regression_models.csv,M3:P:ci_high,8598,M3_HC3,log1p_slope,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S09,m3_r2,0.300259,30.03%,%.2f%%,tables/regression_models.csv,M3:r2,8598,M3_HC3,%,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S10,ratio_1p_4.99_to_9.99,1.758706,1.759×,%.3fx,tables/price_contrasts.csv,4.99->9.99:ratio_1p,8598,M3_HC3,geom_ratio,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S10,ratio_ci_4.99_to_9.99,1.687;1.833,[1.69; 1.83],[%.2f; %.2f],tables/price_contrasts.csv,4.99->9.99:ratio_ci,8598,M3_HC3,geom_ratio,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S10,ratio_1p_9.99_to_19.99,1.825664,1.826×,%.3fx,tables/price_contrasts.csv,9.99->19.99:ratio_1p,8598,M3_HC3,geom_ratio,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S10,ratio_ci_9.99_to_19.99,1.747;1.908,[1.75; 1.91],[%.2f; %.2f],tables/price_contrasts.csv,9.99->19.99:ratio_ci,8598,M3_HC3,geom_ratio,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S10,ratio_1p_19.99_to_39.99,1.863797,1.864×,%.3fx,tables/price_contrasts.csv,19.99->39.99:ratio_1p,8598,M3_HC3,geom_ratio,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S10,ratio_ci_19.99_to_39.99,1.781;1.951,[1.78; 1.95],[%.2f; %.2f],tables/price_contrasts.csv,19.99->39.99:ratio_ci,8598,M3_HC3,geom_ratio,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S11,h2_mandatory_passed,10,10 / 10,int/10,tables/robustness_checks.csv,h2_mandatory:passed,8598,H2_mandatory,specs,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S11,r1_est,0.71042,0.7104,%.4f,tables/robustness_checks.csv,R1:estimate,8598,R1,log1p_slope,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S11,r3_est,0.827808,0.8278,%.4f,tables/robustness_checks.csv,R3:estimate,8512,R3,log1p_slope,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S11,r6_nb_est,1.439058,1.4391,%.4f,tables/robustness_checks.csv,R6:estimate,8598,R6_NB,nb_log_mean,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S11,r6_nb_ci,1.2380;1.6401,[1.24; 1.64],[%.2f; %.2f],tables/robustness_checks.csv,R6:ci,8598,R6_NB,nb_log_mean,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S11,r9_cl_se,0.040965,0.0410,%.4f,tables/robustness_checks.csv,R9:std_error,8598,R9_CL,se,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S12,placebo_obs_beta,1.014468,1.0145,%.4f,metadata/key_results.json,placebo:observed_beta,8598,M2_placebo,log1p_slope,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S12,placebo_perm_mean,-0.002955,-0.0030,%.4f,metadata/key_results.json,placebo:perm_mean,1000,M2_placebo,log1p_slope,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S12,placebo_n_iter,1000,1 000,int,metadata/key_results.json,placebo:n_valid_iters,1000,M2_placebo,iterations,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S12,placebo_p,0.000999,0.0010,%.4f,metadata/key_results.json,placebo:empirical_p,1000,M2_placebo,p_value,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S13,h3_non_indie_slope,1.227145,1.2271,%.4f,tables/heterogeneity_h3.csv,Non-Indie slope:estimate,8598,H3:Non-Indie,log1p_slope,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S13,h3_indie_slope,0.916572,0.9166,%.4f,tables/heterogeneity_h3.csv,Indie slope:estimate,8598,H3:Indie,log1p_slope,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S13,h3_contrast,-0.310574,-0.3106,%.4f,tables/heterogeneity_h3.csv,Contrast (Indie - Non-Indie):estimate,8598,H3:Contrast,log1p_diff,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S13,h3_contrast_ci_low,-0.459894,-0.4599,%.4f,tables/heterogeneity_h3.csv,Contrast:ci_low,8598,H3:Contrast,log1p_diff,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S13,h3_contrast_ci_high,-0.161254,-0.1613,%.4f,tables/heterogeneity_h3.csv,Contrast:ci_high,8598,H3:Contrast,log1p_diff,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S14,h1_verdict,Невизначене,Невизначене,text,tables/hypotheses_verdicts.csv,H1:verdict,10000,H1,verdict,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S14,h2_verdict,Підтверджена,Підтверджена,text,tables/hypotheses_verdicts.csv,H2:verdict,8598,H2,verdict,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S14,h3_verdict,Підтверджена (неоднорідність виявлена),Підтверджена (неоднорідність виявлена),text,tables/hypotheses_verdicts.csv,H3:verdict,8598,H3,verdict,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S14,min_subgroup_protocol,200,200,int,protocol:v1.0.2,replication_min_n,200,H1_protocol,games,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+S14,planning_37k_heuristic,37000,37 000,round(-3),computed:b_non_indie_multi_freq,"round(200/(n_b_non_m/n_base),-3)",10000,planning,games,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+B01,b01_n_groups,12,6×2,int,tables/replication_table4.csv,A_all+B_paid:6_groups,10000,H1,groups,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+B02,b02_f2p_non_indie_med,72,72,int,tables/posthoc_f2p_breakdown.csv,Non-Indie:multi:median_reviews_f2p,69,Non-Indie:multi:F2P,reviews,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+B03,m3f_n,9953,9 953,int,tables/regression_models.csv,M3F:n,9953,M3F,games,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+B03,m3f_p_est,0.929268,0.9293,%.4f,tables/regression_models.csv,M3F:P:estimate,9953,M3F,log1p_slope,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+B03,m3f_is_free_est,2.725339,2.7253,%.4f,tables/regression_models.csv,M3F:is_free_num:estimate,9953,M3F,log1p_shift,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+B04,r5e_est,0.839752,0.8398,%.4f,tables/robustness_checks.csv,R5e:estimate,8594,R5e,log1p_slope,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+B04,m3_on_r5e_est,0.930332,0.9303,%.4f,tables/robustness_checks.csv,M3_on_R5e_sample:estimate,8594,M3_on_R5e,log1p_slope,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+B05,max_gvif_scaled,1.0781,1.078,%.3f,tables/diagnostics_gvif.csv,max(gvif_scaled),8598,M3,gvif,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+B05,cooks_gt_4n,492,492,int,tables/diagnostics_summary.csv,Cook's D > 4/n,8598,M3,games,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+B06,hc3_price_spline_f,108.2048,108.20,%.2f,tables/posthoc_spec_tests.csv,Price nonlinearity HC3:f_stat,8598,M3_spline,F_stat,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+B06,hc3_reset_f,33.7228,33.72,%.2f,tables/posthoc_spec_tests.csv,RESET HC3:f_stat,8598,M3_RESET,F_stat,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+B06,max_cooks_d,0.01289,0.01289,%.5f,tables/posthoc_influential_games.csv,row1:cooks_d,8598,M3_Cook,cooks_d,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+B06,max_cooks_ratio_4n,27.71,27.7×,%.1fx,tables/posthoc_influential_games.csv,row1:ratio_to_4n,8598,M3_Cook,ratio,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+B07,n_developer_clusters,7600,7 600,int,tables/posthoc_cluster_summary.csv,n_clusters,8598,M3_CL,clusters,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+B07,n_named_developers,7590,7 590,int,tables/posthoc_cluster_summary.csv,n_named_developers,8598,M3_CL,developers,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+B07,n_na_developer_apps,10,10,int,tables/posthoc_cluster_summary.csv,n_na_developer_apps,8598,M3_CL,games,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+B07,mde_m3_80pct,0.0976,±0.098,%.3f,metadata/key_results.json,mde_80pct(M3:std_error),8598,M3_HC3,log1p_slope,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+B07,n_players_ok,9999,9 999,int,snapshot:games.csv,players_status=='ok',10000,analysis_base,games,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+B07,n_legacy_details,14413,14 413,int,snapshot:games.csv,boolean_types_legacy_unverified,14429,legacy,records,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
+B08,n_lit_total,9,9,int,outputs/tables/literature_review.csv,nrow(literature_review),9,literature,sources,snapshot_20261128_a7799fb0,20261128T195336Z_d3a272
