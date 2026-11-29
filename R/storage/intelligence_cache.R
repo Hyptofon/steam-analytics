@@ -43,6 +43,8 @@ intel_cache_get <- function(key, cache_dir = intel_cache_root(), ttl_seconds = 3
   if (!is_fresh && !isTRUE(allow_stale)) {
     return(list(hit = FALSE, fresh = FALSE, stale = FALSE, data = NULL, fetched_utc = rec$fetched_utc %||% NA_character_))
   }
+  # Оновлення часу доступу (mtime) забезпечує коректний LRU-порядок при чищенні кешу
+  tryCatch(Sys.setFileTime(fp, Sys.time()), error = function(e) NULL)
   list(
     hit = TRUE,
     fresh = is_fresh,
@@ -61,6 +63,7 @@ intel_cache_set <- function(key, data, provider = "unknown", endpoint = "",
   ensure_dir(cache_dir)
   fp <- intel_cache_path(cache_dir, key)
   tmp <- paste0(fp, ".tmp.", Sys.getpid())
+  on.exit(if (file.exists(tmp)) unlink(tmp, force = TRUE), add = TRUE)
   rec <- list(
     key = key,
     provider = provider,
@@ -72,10 +75,7 @@ intel_cache_set <- function(key, data, provider = "unknown", endpoint = "",
   ok <- tryCatch({
     saveRDS(rec, tmp)
     file.rename(tmp, fp)
-  }, error = function(e) {
-    if (file.exists(tmp)) unlink(tmp, force = TRUE)
-    FALSE
-  })
+  }, error = function(e) FALSE)
   if (isTRUE(ok)) {
     intel_cache_prune(cache_dir = cache_dir, max_files = max_files, max_bytes = max_bytes)
   }
@@ -85,7 +85,7 @@ intel_cache_set <- function(key, data, provider = "unknown", endpoint = "",
 intel_cache_prune <- function(cache_dir = intel_cache_root(), max_files = 500L, max_bytes = 64 * 1024^2) {
   if (!dir.exists(cache_dir)) return(invisible(0L))
   files <- list.files(cache_dir, pattern = "\\.rds$", full.names = TRUE)
-  if (length(files) <= 10L) return(invisible(0L))
+  if (!length(files)) return(invisible(0L))
   info <- file.info(files)
   info$path <- rownames(info)
   info <- info[!is.na(info$size), , drop = FALSE]
@@ -95,6 +95,7 @@ intel_cache_prune <- function(cache_dir = intel_cache_root(), max_files = 500L, 
   removed <- 0L
   for (i in seq_len(nrow(ord))) {
     if ((nrow(ord) - removed) <= max_files && total_b <= max_bytes) break
+    if ((nrow(ord) - removed) <= 1L && total_b <= max_bytes) break
     if (unlink(ord$path[i], force = TRUE) == 0L) {
       total_b <- total_b - ord$size[i]
       removed <- removed + 1L
