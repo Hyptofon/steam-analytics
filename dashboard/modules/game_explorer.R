@@ -1,6 +1,6 @@
 # Робочий простір 02: Game Explorer — універсальний пошук будь-якої доступної гри Steam.
 
-# Формує таблицю результатів пошуку, приховуючи колонки Розробник/Рік, якщо для поточної сторінки вони всі порожні.
+# Формує таблицю результатів пошуку, автоматично приховуючи колонки Розробник/Рік, якщо вони відсутні у >50% рядків сторінки.
 format_explorer_table_df <- function(df) {
   out <- data.frame(
     AppID = df$appid,
@@ -10,13 +10,13 @@ format_explorer_table_df <- function(df) {
     stringsAsFactors = FALSE,
     check.names = FALSE
   )
-  has_dev <- "developer" %in% names(df) && any(!is.na(df$developer) & nzchar(trimws(as.character(df$developer))))
-  has_yr  <- "release_year" %in% names(df) && any(is.finite(df$release_year))
-  if (has_dev) {
-    out[["Розробник"]] <- ifelse(!is.na(df$developer) & nzchar(trimws(df$developer)), df$developer, "—")
+  dev_ok <- if ("developer" %in% names(df)) !is.na(df$developer) & nzchar(trimws(as.character(df$developer))) else rep(FALSE, nrow(df))
+  yr_ok  <- if ("release_year" %in% names(df)) is.finite(df$release_year) else rep(FALSE, nrow(df))
+  if (mean(dev_ok) >= 0.5) {
+    out[["Розробник"]] <- ifelse(dev_ok, df$developer, "—")
   }
-  if (has_yr) {
-    out[["Рік"]] <- ifelse(is.na(df$release_year), "—", as.character(df$release_year))
+  if (mean(yr_ok) >= 0.5) {
+    out[["Рік"]] <- ifelse(yr_ok, as.character(df$release_year), "—")
   }
   out[["Ціна"]] <- vapply(seq_len(nrow(df)), function(i) fmt_currency_val(df$final_price[i], df$currency[i], df$price_state[i]), character(1))
   out[["Знижка"]] <- ifelse(is.na(df$discount_percent) | df$discount_percent == 0L, "—", paste0("-", df$discount_percent, "%"))
