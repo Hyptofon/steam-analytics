@@ -342,6 +342,13 @@ test_that("Dashboard V2: Research Context ізольований від живи
   expect_false("Розробник" %in% names(t_hide))
   expect_false("Рік" %in% names(t_hide))
 
+  df_sparse <- rbind(df_no_meta, df_no_meta, df_no_meta)
+  df_sparse$developer[1] <- "Valve"
+  df_sparse$release_year[1] <- 2012L
+  t_sparse <- format_explorer_table_df(df_sparse)
+  expect_false("Розробник" %in% names(t_sparse))
+  expect_false("Рік" %in% names(t_sparse))
+
   df_with_meta <- df_no_meta
   df_with_meta$developer <- "Valve"
   df_with_meta$release_year <- 2023L
