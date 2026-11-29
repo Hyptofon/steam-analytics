@@ -60,31 +60,92 @@ load_local_catalog_index <- function(root = project_root(), snapshot_dir = NULL,
   cat_df
 }
 
-# Дотягує тип, ціну, знижку та онлайн для видимих рядків local_catalog поточної сторінки (1 batch-запит).
+project_snapshot_search_rows <- function(df) {
+  if (is.null(df) || nrow(df) == 0L) return(data.frame())
+  data.frame(
+    appid = as.integer(df$appid),
+    name = as.character(df$name),
+    type = as.character(df$type %||% "game"),
+    developer = as.character(df$developer_main %||% ""),
+    release_year = suppressWarnings(as.integer(format(df$release_date, "%Y"))),
+    current_players = suppressWarnings(as.numeric(df$current_players)),
+    currency = "USD",
+    initial_price = suppressWarnings(as.numeric(df$price_usd)),
+    final_price = suppressWarnings(as.numeric(df$price_final_usd)),
+    discount_percent = suppressWarnings(as.integer(df$discount_percent %||% 0L)),
+    price_state = ifelse(df$is_free %in% TRUE, "free_to_play",
+                         ifelse(is.na(df$price_usd), "missing_price", "paid")),
+    in_research_sample = TRUE,
+    source = "research_sample",
+    stringsAsFactors = FALSE
+  )
+}
+
+project_catalog_placeholder_rows <- function(df, currency = "USD") {
+  if (is.null(df) || nrow(df) == 0L) return(data.frame())
+  data.frame(
+    appid = as.integer(df$appid),
+    name = as.character(df$name),
+    type = "unknown",
+    developer = "",
+    release_year = NA_integer_,
+    current_players = NA_real_,
+    currency = toupper(currency),
+    initial_price = NA_real_,
+    final_price = NA_real_,
+    discount_percent = NA_integer_,
+    price_state = "unknown",
+    in_research_sample = isTRUE(df$in_research_sample) | (df$in_research_sample %in% TRUE),
+    source = "local_catalog",
+    stringsAsFactors = FALSE
+  )
+}
+
+# Дотягує тип, ціну, знижку та онлайн для видимих рядків local_catalog (1 batch-запит)
+# та підставляє розробника/рік із локального кешу /v1/apps/{id}, якщо гра вже відкривалась (0 мережевих запитів).
 enrich_search_page_steamidx <- function(runtime, page_df, currency = "USD") {
   if (is.null(page_df) || nrow(page_df) == 0L) return(page_df)
+
   loc_idx <- which(page_df$source == "local_catalog" & !is.na(page_df$appid) & page_df$appid > 0L)
-  if (!length(loc_idx)) return(page_df)
-
-  need_ids <- utils::head(unique(as.integer(page_df$appid[loc_idx])), 20L)
-  b_res <- steamidx_batch_apps(runtime, need_ids, currency = currency)
-  if (!isTRUE(b_res$ok) || is.null(b_res$df) || nrow(b_res$df) == 0L) return(page_df)
-
-  bd <- b_res$df
-  for (k in seq_len(nrow(bd))) {
-    aid <- bd$appid[k]
-    m <- which(page_df$appid == aid)
-    if (!length(m)) next
-    if (nzchar(bd$name[k])) page_df$name[m] <- bd$name[k]
-    if (nzchar(bd$type[k])) page_df$type[m] <- bd$type[k]
-    page_df$current_players[m] <- bd$current_players[k]
-    page_df$currency[m] <- bd$currency[k]
-    page_df$initial_price[m] <- bd$initial_price[k]
-    page_df$final_price[m] <- bd$final_price[k]
-    page_df$discount_percent[m] <- bd$discount_percent[k]
-    page_df$price_state[m] <- bd$price_state[k]
-    page_df$source[m] <- "steamidx"
+  if (length(loc_idx)) {
+    need_ids <- utils::head(unique(as.integer(page_df$appid[loc_idx])), 20L)
+    b_res <- steamidx_batch_apps(runtime, need_ids, currency = currency)
+    if (isTRUE(b_res$ok) && !is.null(b_res$df) && nrow(b_res$df) > 0L) {
+      bd <- b_res$df
+      for (k in seq_len(nrow(bd))) {
+        aid <- bd$appid[k]
+        m <- which(page_df$appid == aid)
+        if (!length(m)) next
+        if (nzchar(bd$name[k])) page_df$name[m] <- bd$name[k]
+        if (nzchar(bd$type[k])) page_df$type[m] <- bd$type[k]
+        page_df$current_players[m] <- bd$current_players[k]
+        page_df$currency[m] <- bd$currency[k]
+        page_df$initial_price[m] <- bd$initial_price[k]
+        page_df$final_price[m] <- bd$final_price[k]
+        page_df$discount_percent[m] <- bd$discount_percent[k]
+        page_df$price_state[m] <- bd$price_state[k]
+        page_df$source[m] <- "steamidx"
+      }
+    }
   }
+
+  # Дотягуємо developer / release_year із вже закешованих /v1/apps/{id} профілів без зайвих HTTP-запитів
+  miss_idx <- which((is.na(page_df$developer) | !nzchar(page_df$developer) | is.na(page_df$release_year)) & !is.na(page_df$appid))
+  for (i in miss_idx) {
+    aid <- page_df$appid[i]
+    ck <- intel_cache_key("steamidx", sprintf("/v1/apps/%d", aid), list())
+    hit <- intel_cache_get(ck, cache_dir = runtime$cache_dir, ttl_seconds = INTEL_CACHE_TTLS[["app"]], allow_stale = TRUE)
+    if (isTRUE(hit$hit) && !is.null(hit$data$data)) {
+      d <- hit$data$data
+      if ((!nzchar(page_df$developer[i]) || is.na(page_df$developer[i])) && length(d$developers)) {
+        page_df$developer[i] <- paste(as.character(unlist(d$developers)), collapse = ", ")
+      }
+      if (is.na(page_df$release_year[i]) && !is.null(d$releaseDate) && nzchar(as.character(d$releaseDate))) {
+        page_df$release_year[i] <- suppressWarnings(as.integer(substr(as.character(d$releaseDate), 1L, 4L)))
+      }
+    }
+  }
+
   page_df
 }
 
@@ -98,38 +159,41 @@ search_steam_catalog <- function(runtime, query, snapshot_games = NULL, catalog_
 
   rows_list <- list()
 
-  # 1. Якщо введено порожній запит -> показуємо стартовий набір відповідно до scope_filter
+  # 1. Якщо введено порожній запит -> показуємо ПОВНУ вибірку / каталог без штучних обмежень у 100–120 рядків,
+  # матеріалізуючи та збагачуючи лише 20 рядків поточної сторінки.
   if (identical(parsed$kind, "empty")) {
-    if (!identical(scope_filter, "outside_only") && !is.null(snapshot_games) && nrow(snapshot_games) > 0L) {
-      ord <- snapshot_games[order(-ifelse(is.na(snapshot_games$total_reviews), -1, snapshot_games$total_reviews)), , drop = FALSE]
-      top_n <- utils::head(ord, min(120L, nrow(ord)))
-      rows_list[[length(rows_list) + 1L]] <- data.frame(
-        appid = as.integer(top_n$appid),
-        name = as.character(top_n$name),
-        type = as.character(top_n$type %||% "game"),
-        developer = as.character(top_n$developer_main %||% ""),
-        release_year = suppressWarnings(as.integer(format(top_n$release_date, "%Y"))),
-        current_players = suppressWarnings(as.numeric(top_n$current_players)),
-        currency = "USD",
-        initial_price = suppressWarnings(as.numeric(top_n$price_usd)),
-        final_price = suppressWarnings(as.numeric(top_n$price_final_usd)),
-        discount_percent = suppressWarnings(as.integer(top_n$discount_percent %||% 0L)),
-        price_state = ifelse(top_n$is_free %in% TRUE, "free_to_play",
-                             ifelse(is.na(top_n$price_usd), "missing_price", "paid")),
-        in_research_sample = TRUE,
-        source = "research_sample",
-        stringsAsFactors = FALSE
-      )
+    psize <- max(1L, as.integer(page_size))
+    snap_ord <- if (!is.null(snapshot_games) && nrow(snapshot_games) > 0L) {
+      s <- snapshot_games[order(-ifelse(is.na(snapshot_games$total_reviews), -1, snapshot_games$total_reviews)), , drop = FALSE]
+      if (!identical(type_filter, "all")) {
+        s <- s[tolower(as.character(s$type %||% "game")) == tolower(type_filter), , drop = FALSE]
+      }
+      s
+    } else data.frame()
+
+    if (identical(scope_filter, "research_only")) {
+      total_n <- nrow(snap_ord)
+      n_pages <- max(1L, as.integer(ceiling(total_n / psize)))
+      cur_page <- max(1L, min(as.integer(page), n_pages))
+      page_df <- if (total_n > 0L) {
+        i1 <- (cur_page - 1L) * psize + 1L
+        i2 <- min(total_n, cur_page * psize)
+        project_snapshot_search_rows(snap_ord[i1:i2, , drop = FALSE])
+      } else data.frame()
+      return(list(
+        query_kind = parsed$kind, total_matches = total_n, page = cur_page, total_pages = n_pages,
+        items = page_df, all_items = page_df, api = api_status
+      ))
     }
 
     if (identical(scope_filter, "outside_only")) {
-      # Для "Лише поза вибіркою" при порожньому пошуку підтягуємо відомі ігри поза 10k-вибіркою (1 batch-запит Steam Index + локальний каталог)
       featured_ids <- c(
         730L, 570L, 1091500L, 1245620L, 271590L, 377160L, 1086940L, 1172470L,
         252490L, 413150L, 292030L, 1145360L, 367520L, 105600L, 892970L, 2358720L,
         1623730L, 553850L, 230410L, 440L, 550L, 620L, 400L, 220L, 240L
       )
       ext_ids <- utils::head(setdiff(featured_ids, base_ids), 20L)
+      feat_df <- data.frame()
       if (length(ext_ids) > 0L) {
         b_res <- steamidx_batch_apps(runtime, ext_ids, currency = currency)
         api_status$used_remote <- TRUE
@@ -138,7 +202,7 @@ search_steam_catalog <- function(runtime, query, snapshot_games = NULL, catalog_
         api_status$message <- b_res$message
         if (isTRUE(b_res$ok) && nrow(b_res$df) > 0L) {
           bd <- b_res$df
-          rows_list[[length(rows_list) + 1L]] <- data.frame(
+          feat_df <- data.frame(
             appid = as.integer(bd$appid),
             name = as.character(bd$name),
             type = as.character(bd$type %||% "game"),
@@ -154,31 +218,76 @@ search_steam_catalog <- function(runtime, query, snapshot_games = NULL, catalog_
             source = "steamidx",
             stringsAsFactors = FALSE
           )
+          feat_df <- feat_df[order(-ifelse(is.na(feat_df$current_players), -1, feat_df$current_players)), , drop = FALSE]
+          if (!identical(type_filter, "all")) {
+            feat_df <- feat_df[tolower(feat_df$type) == tolower(type_filter), , drop = FALSE]
+          }
         }
       }
-      if (!is.null(catalog_df) && nrow(catalog_df) > 0L) {
-        out_cat <- catalog_df[!(catalog_df$in_research_sample %in% TRUE), , drop = FALSE]
-        if (nrow(out_cat) > 0L) {
-          sub_c <- utils::head(out_cat, 100L)
-          rows_list[[length(rows_list) + 1L]] <- data.frame(
-            appid = as.integer(sub_c$appid),
-            name = as.character(sub_c$name),
-            type = "unknown",
-            developer = "",
-            release_year = NA_integer_,
-            current_players = NA_real_,
-            currency = toupper(currency),
-            initial_price = NA_real_,
-            final_price = NA_real_,
-            discount_percent = NA_integer_,
-            price_state = "unknown",
-            in_research_sample = FALSE,
-            source = "local_catalog",
-            stringsAsFactors = FALSE
-          )
+      out_cat <- if (!is.null(catalog_df) && nrow(catalog_df) > 0L && identical(type_filter, "all")) {
+        used_f <- if (nrow(feat_df)) feat_df$appid else integer(0)
+        catalog_df[!(catalog_df$in_research_sample %in% TRUE) & !(catalog_df$appid %in% used_f), , drop = FALSE]
+      } else data.frame()
+
+      n_feat <- nrow(feat_df)
+      total_n <- n_feat + nrow(out_cat)
+      n_pages <- max(1L, as.integer(ceiling(total_n / psize)))
+      cur_page <- max(1L, min(as.integer(page), n_pages))
+      page_df <- if (total_n > 0L) {
+        i1 <- (cur_page - 1L) * psize + 1L
+        i2 <- min(total_n, cur_page * psize)
+        parts <- list()
+        if (i1 <= n_feat && n_feat > 0L) {
+          parts[[length(parts) + 1L]] <- feat_df[i1:min(i2, n_feat), , drop = FALSE]
         }
-      }
+        if (i2 > n_feat && nrow(out_cat) > 0L) {
+          c1 <- max(1L, i1 - n_feat)
+          c2 <- i2 - n_feat
+          parts[[length(parts) + 1L]] <- project_catalog_placeholder_rows(out_cat[c1:c2, , drop = FALSE], currency = currency)
+        }
+        res_p <- do.call(rbind, parts)
+        rownames(res_p) <- NULL
+        enrich_search_page_steamidx(runtime, res_p, currency = currency)
+      } else data.frame()
+
+      return(list(
+        query_kind = parsed$kind, total_matches = total_n, page = cur_page, total_pages = n_pages,
+        items = page_df, all_items = page_df, api = api_status
+      ))
     }
+
+    # scope_filter == "all": уся 10k-вибірка впорядкована за відгуками + увесь зовнішній каталог Steam
+    out_cat <- if (!is.null(catalog_df) && nrow(catalog_df) > 0L && identical(type_filter, "all")) {
+      catalog_df[!(catalog_df$in_research_sample %in% TRUE), , drop = FALSE]
+    } else data.frame()
+    n_snap <- nrow(snap_ord)
+    total_n <- n_snap + nrow(out_cat)
+    n_pages <- max(1L, as.integer(ceiling(total_n / psize)))
+    cur_page <- max(1L, min(as.integer(page), n_pages))
+    page_df <- if (total_n > 0L) {
+      i1 <- (cur_page - 1L) * psize + 1L
+      i2 <- min(total_n, cur_page * psize)
+      parts <- list()
+      if (i1 <= n_snap && n_snap > 0L) {
+        parts[[length(parts) + 1L]] <- project_snapshot_search_rows(snap_ord[i1:min(i2, n_snap), , drop = FALSE])
+      }
+      if (i2 > n_snap && nrow(out_cat) > 0L) {
+        c1 <- max(1L, i1 - n_snap)
+        c2 <- i2 - n_snap
+        parts[[length(parts) + 1L]] <- project_catalog_placeholder_rows(out_cat[c1:c2, , drop = FALSE], currency = currency)
+      }
+      res_p <- do.call(rbind, parts)
+      rownames(res_p) <- NULL
+      if (any(res_p$source == "local_catalog")) {
+        res_p <- enrich_search_page_steamidx(runtime, res_p, currency = currency)
+      }
+      res_p
+    } else data.frame()
+
+    return(list(
+      query_kind = parsed$kind, total_matches = total_n, page = cur_page, total_pages = n_pages,
+      items = page_df, all_items = page_df, api = api_status
+    ))
   } else if (identical(parsed$kind, "appid")) {
     # 2. Прямий пошук за AppID або URL: спочатку локально, далі Steam Index / Steam API
     aid <- parsed$appid
@@ -336,7 +445,7 @@ search_steam_catalog <- function(runtime, query, snapshot_games = NULL, catalog_
     combined[i1:i2, , drop = FALSE]
   } else combined
 
-  if (nrow(page_df) > 0L && any(page_df$source == "local_catalog")) {
+  if (nrow(page_df) > 0L) {
     page_df <- enrich_search_page_steamidx(runtime, page_df, currency = currency)
   }
 
