@@ -39,7 +39,7 @@ game_explorer_ui <- function(id) {
       ),
       div(
         class = "si-attribution",
-        span("Пошук поза вибіркою використовує локальний індекс і ", tags$a(href = "https://steamidx.com", target = "_blank", "Data from Steam Index")),
+        span("Пошук поза вибіркою використовує локальний індекс і ", tags$a(href = "https://steamidx.com", target = "_blank", "Data from Steam Index"), " · Повні «Розробник / Рік» для batch-ігор відкриваються у профілі Game Intelligence."),
         textOutput(ns("provider_note"), inline = TRUE)
       )
     )
@@ -137,7 +137,7 @@ game_explorer_server <- function(id, runtime, ctx_rv, catalog_rv, external_query
         stringsAsFactors = FALSE
       )
       DT::datatable(disp, selection = "single", class = "compact stripe hover",
-                    options = list(dom = "t", paging = FALSE, scrollX = TRUE), rownames = FALSE)
+                    options = list(dom = "t", paging = FALSE, scrollX = TRUE, order = list()), rownames = FALSE)
     })
 
     selected_appid <- reactive({
