@@ -175,49 +175,138 @@ enrich_search_page_steamidx <- function(runtime, page_df, currency = "USD") {
   hydrate_page_from_app_cache(runtime, page_df)
 }
 
-# Підтримка послідовної віддаленої пагінації /v1/search із використанням cursor у межах runtime-сесії.
-fetch_remote_search_pages <- function(runtime, query_text, currency = "USD", target_min_items = 50L, max_extra_pages = 1L) {
+# Повертає компактний індекс фактично закешованих поза-вибіркових елементів (без ліміту 500 і без сканування 200k).
+list_cached_outside_by_type <- function(runtime, base_ids, type_filter = "all", currency = "USD") {
+  cdir <- runtime$cache_dir
+  if (is.null(cdir) || !dir.exists(cdir)) return(data.frame())
+  files <- list.files(cdir, pattern = "\\.rds$", full.names = TRUE)
+  if (!length(files)) return(data.frame())
+
+  rows <- list()
+  for (fp in files) {
+    rec <- tryCatch(readRDS(fp), error = function(e) NULL)
+    if (is.null(rec) || !is.list(rec) || is.null(rec$data)) next
+    ep <- as.character(rec$endpoint %||% "")
+    if (identical(rec$provider, "steamidx") && grepl("^/v1/apps/[0-9]+$", ep)) {
+      d <- rec$data$data
+      if (is.null(d) || is.null(d$appId)) next
+      aid <- suppressWarnings(as.integer(d$appId))
+      if (is.na(aid) || aid <= 0L || (aid %in% base_ids)) next
+      tp <- as.character(d$type %||% "unknown")
+      if (!identical(type_filter, "all") && !identical(tolower(tp), tolower(type_filter))) next
+      pl <- d$players %||% list()
+      rows[[length(rows) + 1L]] <- data.frame(
+        appid = aid,
+        name = as.character(d$name %||% paste("App", aid)),
+        type = tp,
+        developer = if (length(d$developers)) paste(as.character(unlist(d$developers)), collapse = ", ") else "",
+        release_year = if (!is.null(d$releaseDate) && nzchar(as.character(d$releaseDate))) suppressWarnings(as.integer(substr(as.character(d$releaseDate), 1L, 4L))) else NA_integer_,
+        current_players = suppressWarnings(as.numeric(pl$current %||% NA_real_)),
+        currency = if (isTRUE(d$isFree)) toupper(currency) else NA_character_,
+        initial_price = if (isTRUE(d$isFree)) 0 else NA_real_,
+        final_price = if (isTRUE(d$isFree)) 0 else NA_real_,
+        discount_percent = if (isTRUE(d$isFree)) 0L else NA_integer_,
+        price_state = if (isTRUE(d$isFree)) "free_to_play" else "unknown",
+        in_research_sample = FALSE,
+        source = "steamidx",
+        fetched_utc = as.character(rec$fetched_utc %||% NA_character_),
+        is_stale = FALSE,
+        stringsAsFactors = FALSE
+      )
+    }
+  }
+  out <- if (length(rows)) do.call(rbind, rows) else data.frame()
+  if (nrow(out) > 0L) {
+    out <- out[order(-ifelse(is.na(out$current_players), -1, out$current_players), out$appid), , drop = FALSE]
+    out <- out[!duplicated(out$appid), , drop = FALSE]
+    rownames(out) <- NULL
+  }
+  out
+}
+
+# Підтримка послідовної віддаленої пагінації /v1/search із TTL, обмеженням числа сесій та відновленням після помилки.
+fetch_remote_search_pages <- function(runtime, query_text, currency = "USD", target_min_items = 50L,
+                                      max_extra_pages = 1L, session_ttl_sec = 600, max_sessions = 40L) {
   if (is.null(runtime$search_sessions)) runtime$search_sessions <- new.env(parent = emptyenv())
   skey <- sha256_text(paste(query_text, toupper(currency), sep = "::"))
+  now_ep <- as.numeric(Sys.time())
+
   st <- if (exists(skey, envir = runtime$search_sessions, inherits = FALSE)) {
-    get(skey, envir = runtime$search_sessions, inherits = FALSE)
+    cand <- get(skey, envir = runtime$search_sessions, inherits = FALSE)
+    if (is.finite(cand$fetched_epoch %||% NA_real_) && (now_ep - cand$fetched_epoch) <= session_ttl_sec) cand else NULL
+  } else NULL
+
+  if (is.null(st)) {
+    st <- list(
+      items = data.frame(), next_cursor = NULL, seen_cursors = character(0),
+      initialized = FALSE, source = "steamidx", status = "ok", message = NULL,
+      fetched_utc = NA_character_, fetched_epoch = now_ep, last_access_epoch = now_ep, is_stale = FALSE
+    )
   } else {
-    list(items = data.frame(), next_cursor = NULL, initialized = FALSE, source = "steamidx",
-         status = "ok", message = NULL, fetched_utc = NA_character_, is_stale = FALSE)
+    st$last_access_epoch <- now_ep
   }
 
   if (!isTRUE(st$initialized)) {
     r1 <- steamidx_search(runtime, query_text, currency = currency, limit = 50L, cursor = NULL)
-    st$initialized <- TRUE
     st$source <- r1$source %||% "steamidx"
     st$status <- r1$status
     st$message <- r1$message
     st$fetched_utc <- r1$fetched_utc
+    st$fetched_epoch <- now_ep
     st$is_stale <- isTRUE(r1$is_stale)
     if (isTRUE(r1$ok)) {
-      st$items <- r1$items
+      # Лише успішний запит переводить сесію в initialized = TRUE; при помилці повтор дозволений!
+      st$initialized <- TRUE
+      st$items <- r1$items[!duplicated(r1$items$appid), , drop = FALSE]
       st$next_cursor <- r1$next_cursor
     }
   } else {
     pulls <- 0L
     while (nrow(st$items) < target_min_items && !is.null(st$next_cursor) && nzchar(st$next_cursor) && pulls < max_extra_pages) {
+      cur_tok <- st$next_cursor
+      if (cur_tok %in% st$seen_cursors) {
+        st$next_cursor <- NULL
+        break
+      }
+      st$seen_cursors <- c(st$seen_cursors, cur_tok)
       pulls <- pulls + 1L
-      rk <- steamidx_search(runtime, query_text, currency = currency, limit = 50L, cursor = st$next_cursor)
+
+      rk <- steamidx_search(runtime, query_text, currency = currency, limit = 50L, cursor = cur_tok)
       st$status <- rk$status
       st$message <- rk$message
-      st$fetched_utc <- rk$fetched_utc
+      st$fetched_utc <- rk$fetched_utc %||% st$fetched_utc
       st$is_stale <- st$is_stale || isTRUE(rk$is_stale)
-      if (!isTRUE(rk$ok)) break
-      if (nrow(rk$items) > 0L) {
-        st$items <- rbind(st$items, rk$items)
-        st$items <- st$items[!duplicated(st$items$appid), , drop = FALSE]
+      if (!isTRUE(rk$ok)) {
+        # Зберігаємо вже отримані сторінки і не зациклюємо cursor при тимчасовій помилці
+        break
       }
-      st$next_cursor <- rk$next_cursor
+      if (nrow(rk$items) > 0L) {
+        new_rows <- rk$items[!(rk$items$appid %in% st$items$appid), , drop = FALSE]
+        if (nrow(new_rows) > 0L) st$items <- rbind(st$items, new_rows)
+      }
+      nxt <- rk$next_cursor
+      if (is.null(nxt) || !nzchar(nxt) || identical(nxt, cur_tok) || (nxt %in% st$seen_cursors)) {
+        st$next_cursor <- NULL
+        break
+      }
+      st$next_cursor <- nxt
       if (nrow(rk$items) == 0L) break
     }
   }
 
   assign(skey, st, envir = runtime$search_sessions)
+
+  # Обмежуємо кількість активних пошукових сесій у пам'яті (видаляємо найдавнішу)
+  skeys <- ls(runtime$search_sessions, all.names = TRUE)
+  if (length(skeys) > max_sessions) {
+    acc <- vapply(skeys, function(k) {
+      rec <- get(k, envir = runtime$search_sessions, inherits = FALSE)
+      as.numeric(rec$last_access_epoch %||% rec$fetched_epoch %||% 0)
+    }, numeric(1))
+    rm_k <- names(sort(acc))[seq_len(length(skeys) - max_sessions)]
+    rm(list = rm_k, envir = runtime$search_sessions)
+  }
+
   st
 }
 
@@ -265,22 +354,18 @@ search_steam_catalog <- function(runtime, query, snapshot_games = NULL, catalog_
 
     if (identical(scope_filter, "outside_only")) {
       if (!identical(type_filter, "all")) {
+        cand_df <- list_cached_outside_by_type(runtime, base_ids, type_filter = type_filter, currency = currency)
         api_status$coverage_note <- sprintf(
-          "Локальний індекс каталогу (%s позицій поза вибіркою) не містить поля типу (type = unknown) до індивідуального запиту. Для пошуку '%s' за API введіть назву в поле пошуку.",
-          format(nrow(out_cat), big.mark = " ", trim = TRUE), type_filter
+          "Локальний індекс каталогу (%s позицій поза вибіркою) не містить поля типу (type = unknown). Показано %d фактично закешованих позицій із типом '%s'; для пошуку по всьому Steam введіть назву.",
+          format(nrow(out_cat), big.mark = " ", trim = TRUE), nrow(cand_df), type_filter
         )
-        # Перевіряємо лише вже закешовані метадані (0 мережевих запитів)
-        cand_df <- if (nrow(out_cat) > 0L) hydrate_page_from_app_cache(runtime, project_catalog_placeholder_rows(utils::head(out_cat, 500L))) else data.frame()
-        if (nrow(cand_df) > 0L) {
-          cand_df <- cand_df[tolower(cand_df$type) == tolower(type_filter), , drop = FALSE]
-        }
         total_n <- nrow(cand_df)
         n_pages <- max(1L, as.integer(ceiling(total_n / psize)))
         cur_page <- min(cur_page_req, n_pages)
         page_df <- if (total_n > 0L) {
           i1 <- (cur_page - 1L) * psize + 1L
           i2 <- min(total_n, cur_page * psize)
-          enrich_search_page_steamidx(runtime, cand_df[i1:i2, , drop = FALSE], currency = currency)
+          cand_df[i1:i2, , drop = FALSE]
         } else data.frame()
         return(list(
           query_kind = parsed$kind, total_matches = total_n, page = cur_page, total_pages = n_pages,
@@ -306,19 +391,24 @@ search_steam_catalog <- function(runtime, query, snapshot_games = NULL, catalog_
     }
 
     # scope_filter == "all" при порожньому запиті:
-    # Не ховаємо зовнішній каталог мовчки при type_filter = "game", чесно пояснюємо обмеження catalog.csv
+    # Усі релевантні позиції вибірки + або увесь зовнішній каталог (type=all), або фактично закешовані зовнішні записи (type!=all)
+    cached_ext <- if (!identical(type_filter, "all")) {
+      list_cached_outside_by_type(runtime, base_ids, type_filter = type_filter, currency = currency)
+    } else data.frame()
+
     if (!identical(type_filter, "all") && nrow(out_cat) > 0L) {
       api_status$coverage_note <- sprintf(
-        "Для зовнішнього каталогу (%s позицій поза 10k) тип застосунку невідомий без пошукового запиту до API; у цьому вигляді показані ігри наукової вибірки (%s позицій) та закешовані зовнішні записи. Введіть текст запиту для пошуку '%s' по всьому Steam.",
+        "Для неперевіреного зовнішнього каталогу (%s позицій поза 10k) тип застосунку невідомий (type = unknown). Показано: %s з наукової вибірки та %d із кешу із типом '%s'. Введіть текст запиту для пошуку по всьому Steam.",
         format(nrow(out_cat), big.mark = " ", trim = TRUE),
         format(nrow(snap_ord), big.mark = " ", trim = TRUE),
-        type_filter
+        nrow(cached_ext), type_filter
       )
     }
 
     n_snap <- nrow(snap_ord)
-    use_out <- identical(type_filter, "all") && nrow(out_cat) > 0L
-    total_n <- n_snap + if (use_out) nrow(out_cat) else 0L
+    use_raw_out <- identical(type_filter, "all") && nrow(out_cat) > 0L
+    ext_n <- if (use_raw_out) nrow(out_cat) else nrow(cached_ext)
+    total_n <- n_snap + ext_n
     n_pages <- max(1L, as.integer(ceiling(total_n / psize)))
     cur_page <- min(cur_page_req, n_pages)
     page_df <- if (total_n > 0L) {
@@ -328,10 +418,14 @@ search_steam_catalog <- function(runtime, query, snapshot_games = NULL, catalog_
       if (i1 <= n_snap && n_snap > 0L) {
         parts[[length(parts) + 1L]] <- project_snapshot_search_rows(snap_ord[i1:min(i2, n_snap), , drop = FALSE])
       }
-      if (use_out && i2 > n_snap) {
+      if (ext_n > 0L && i2 > n_snap) {
         c1 <- max(1L, i1 - n_snap)
         c2 <- i2 - n_snap
-        parts[[length(parts) + 1L]] <- project_catalog_placeholder_rows(out_cat[c1:c2, , drop = FALSE])
+        if (use_raw_out) {
+          parts[[length(parts) + 1L]] <- project_catalog_placeholder_rows(out_cat[c1:c2, , drop = FALSE])
+        } else {
+          parts[[length(parts) + 1L]] <- cached_ext[c1:c2, , drop = FALSE]
+        }
       }
       res_p <- do.call(rbind, parts)
       rownames(res_p) <- NULL
