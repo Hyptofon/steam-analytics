@@ -92,8 +92,8 @@ Rscript scripts/verify_snapshot.R --snapshot=data/snapshots/snapshot_20261128_a7
 # 3. Незалежний перерахунок 256 показників із першоджерела без функцій pipeline
 Rscript scripts/verify_empirical_results.R
 
-# 4. Офлайн-виконання 6 ноутбуків (read-only проти запечатаного bundle)
-Rscript scripts/execute_notebooks.R --read-only-bundle --snapshot=data/snapshots/snapshot_20261128_a7799fb0 --analysis-dir=outputs/research/snapshot_20261128_a7799fb0/20261128T195336Z_d3a272 --out-dir=outputs/delivery/executed_notebooks
+# 4. Офлайн-виконання 6 ноутбуків у нову порожню підпапку (read-only проти запечатаного bundle; не перезаписує поточні результати в outputs/delivery/executed_notebooks/)
+Rscript scripts/execute_notebooks.R --read-only-bundle --snapshot=data/snapshots/snapshot_20261128_a7799fb0 --analysis-dir=outputs/research/snapshot_20261128_a7799fb0/20261128T195336Z_d3a272 --out-dir=outputs/delivery/repro_run
 
 # 5. Повторне збирання Report.html і Reveal.js презентації (читають published_research.json read-only)
 quarto render reports/report.qmd
@@ -119,7 +119,10 @@ Copy-Item .Renviron.example .Renviron   # вставте 32-символьний
 
 ## Відтворюваність, тестування та Data Availability
 
-- **Тестування:** базовий набір після мерджу PR #3/#4 (`scripts/run_tests.R`) мав `91` тест (`496` перевірок, `0` помилок); на фінальній релізній гілці пройдено цільовий набір [`tests/testthat/test-v2-audit-and-presentation.R`](tests/testthat/test-v2-audit-and-presentation.R) (`38/38 PASS`) + статичний/структурний аудит артефактів (детально в [`docs/VALIDATION.md`](docs/VALIDATION.md)).
+- **Тестування:** базовий набір після мерджу PR #3/#4 (`scripts/run_tests.R`) мав `91` тест (`496` перевірок, `0` помилок); на фінальній релізній гілці пройдено цільовий набір [`tests/testthat/test-v2-audit-and-presentation.R`](tests/testthat/test-v2-audit-and-presentation.R) (`55/55 PASS`, включно з повною звіркою provenance і read-only захистом ноутбуків) + статичний/структурний аудит артефактів (детально в [`docs/VALIDATION.md`](docs/VALIDATION.md)).
 - **Незалежний перерахунок (`scripts/verify_empirical_results.R`):** **256 / 256 перевірок `PASS`** (`FAIL = 0`, максимальна числова різниця `2.22e-16`), таблиця: [`outputs/metadata/independent_verification.csv`](outputs/metadata/independent_verification.csv).
-- **Середовище:** `R 4.6.1`, `renv.lock` (`142` пакети; для відтворення на чистій машині потрібен ручний запуск `renv::restore()`, оскільки автоматичний `.Rprofile` навмисно відсутній — чесне обмеження повної інсталяції з нуля описано у [`docs/VALIDATION.md`](docs/VALIDATION.md)), `seed = 20261126`.
-- **Data Availability:** сирі та оброблені дані Steam (`data/`) не публікуються у відкритому Git-репозиторії відповідно до Умов Steam Web API і не мають ліцензії CC BY/MIT ([`docs/DATA_PROVENANCE.md`](docs/DATA_PROVENANCE.md)). Запечатаний snapshot (`data/snapshots/snapshot_20261128_a7799fb0/`) надається для академічної перевірки локально/приватно разом із `scripts/verify_snapshot.R`.
+- **Середовище та сторонні ліцензії:** `R 4.6.1`, `renv.lock` (`142` пакети; для відтворення на чистій машині потрібен ручний запуск `renv::restore()`, оскільки автоматичний `.Rprofile` навмисно відсутній — чесне обмеження повної інсталяції з нуля описано у [`docs/VALIDATION.md`](docs/VALIDATION.md)), `seed = 20261126`. Вендорений офлайн-скрипт [`presentation/assets/mathjax/tex-svg-full.js`](presentation/assets/mathjax/tex-svg-full.js) (MathJax v3 + mhchemParser 4.1.1) постачається під ліцензією **Apache-2.0** ([`presentation/assets/mathjax/LICENSE`](presentation/assets/mathjax/LICENSE)).
+- **GitHub vs локальні файли та передача Steam-даних викладачу:**
+  - *Доступно через GitHub:* увесь код (`R/`, `scripts/`, `dashboard/`, `tests/`), канонічні `notebooks/00..05*.ipynb`, вихідні файли звіту й презентації (`reports/report.qmd`, `presentation/`), документація (`docs/`, `README.md`), `renv.lock` та метадані (`outputs/metadata/*.{csv,json}`, `outputs/tables/literature_review.csv`).
+  - *Існує лише локально (поза Git за `.gitignore`):* `.Renviron` (ключ API — ніколи не передається), `data/snapshots/snapshot_20261128_a7799fb0/`, `outputs/research/.../20261128T195336Z_d3a272/`, `outputs/published_research.json`, виконані копії `outputs/delivery/executed_notebooks/*.ipynb`, а також локально зібрані автономні `reports/Report.html` і `presentation/presentation.html`.
+  - *Допустимий спосіб передачі Steam-даних викладачу:* згідно з Умовами Steam Web API ([`docs/DATA_PROVENANCE.md`](docs/DATA_PROVENANCE.md)) сирі й запечатані дані Steam не публікуються у відкритому GitHub і не отримують ліцензії CC BY/MIT; запечатаний snapshot (`snapshot_20261128_a7799fb0`) разом із локальними HTML-результатами й виконаними ноутбуками передається викладачу **приватним навчальним каналом (LMS / приватний архів курсу)** та перевіряється локально командою `scripts/verify_snapshot.R`.
