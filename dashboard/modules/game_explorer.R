@@ -19,9 +19,12 @@ format_explorer_table_df <- function(df) {
     out[["Рік"]] <- ifelse(yr_ok, as.character(df$release_year), "—")
   }
   out[["Ціна"]] <- vapply(seq_len(nrow(df)), function(i) fmt_currency_val(df$final_price[i], df$currency[i], df$price_state[i]), character(1))
-  out[["Знижка"]] <- ifelse(is.na(df$discount_percent) | df$discount_percent == 0L, "—", paste0("-", df$discount_percent, "%"))
+  out[["Знижка"]] <- ifelse(is.na(df$discount_percent), "—", ifelse(df$discount_percent == 0L, "0%", paste0("-", df$discount_percent, "%")))
   out[["Онлайн"]] <- ifelse(is.na(df$current_players), "—", fmt_int(df$current_players))
   out[["Джерело"]] <- df$source
+  f_vec <- if ("fetched_utc" %in% names(df)) as.character(df$fetched_utc) else rep(NA_character_, nrow(df))
+  st_vec <- if ("is_stale" %in% names(df)) isTRUE(df$is_stale) | (df$is_stale %in% TRUE) else rep(FALSE, nrow(df))
+  out[["Свіжість"]] <- ifelse(st_vec, "stale кеш", ifelse(!is.na(f_vec) & nzchar(f_vec), substr(f_vec, 1L, 16L), "—"))
   out
 }
 
@@ -131,22 +134,36 @@ game_explorer_server <- function(id, runtime, ctx_rv, catalog_rv, external_query
 
     output$search_meta <- renderUI({
       r <- search_res()
+      banners <- list()
       if (isTRUE(r$api$used_remote) && !identical(r$api$status, "ok") && !identical(r$api$status, "cache_hit") && !identical(r$api$status, "stale_cache")) {
-        return(div(class = "si-scope-banner warn",
-                   sprintf("Дистанційний пошук обмежено (%s): %s. Показано локальні збіги з вибірки та каталогу.",
-                           r$api$status %||% "offline", r$api$message %||% "офлайн")))
+        banners[[length(banners) + 1L]] <- div(
+          class = "si-scope-banner warn",
+          sprintf("Дистанційний пошук обмежено (%s): %s. Показано доступні локальні/кешовані дані.",
+                  r$api$status %||% "offline", r$api$message %||% "офлайн")
+        )
       }
-      NULL
+      if (!is.null(r$api$coverage_note) && nzchar(r$api$coverage_note)) {
+        banners[[length(banners) + 1L]] <- div(class = "si-scope-banner", r$api$coverage_note)
+      }
+      if (length(banners)) tagList(banners) else NULL
     })
 
     output$res_title <- renderText({
       r <- search_res()
-      sprintf("Знайдено позицій: %s", fmt_int(r$total_matches))
+      if (isTRUE(r$has_more_remote)) {
+        sprintf("Знайдено позицій: %s+ (доступні наступні сторінки API)", fmt_int(r$total_matches))
+      } else {
+        sprintf("Знайдено позицій: %s", fmt_int(r$total_matches))
+      }
     })
 
     output$page_info <- renderText({
       r <- search_res()
-      sprintf("Сторінка %d з %d", r$page, r$total_pages)
+      if (isTRUE(r$has_more_remote)) {
+        sprintf("Сторінка %d з %d+", r$page, r$total_pages)
+      } else {
+        sprintf("Сторінка %d з %d", r$page, r$total_pages)
+      }
     })
 
     output$provider_note <- renderText({
