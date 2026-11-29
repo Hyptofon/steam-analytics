@@ -11,7 +11,7 @@
 | **Сценарій доповіді для захисту** | `presentation/defense_notes.md` | Зв'язний текст ≈ 12.4-хвилинного усного виступу (`745` с планово), узгоджений зі speaker notes слайдів `S01–S14` та резерву `B01–B08` |
 | **Банк запитань і термінів для захисту** | `presentation/defense_qa.md` | Детальні відповіді на 30 запитань викладача, прив'язані до слайдів `S01–S14` та `B01–B08` |
 | **Канонічні ноутбуки (`00–05`)** | `notebooks/00_data_collection.ipynb` … `notebooks/05_robustness.ipynb` | Вихідний дослідницький код у 6 послідовних етапах (`IRkernel`, динамічні підсумки без хардкоду) |
-| **Виконані ноутбуки (`executed_notebooks`)** | `outputs/delivery/executed_notebooks/*.ipynb` (плюс запечатана копія в `outputs/research/snapshot_20261128_a7799fb0/20261128T195336Z_d3a272/executed_notebooks/`) | Ноутбуки з реальними збереженими виводами й графіками (`NOTEBOOKS_COMPLETED`, виконані у read-only режимі) |
+| **Виконані ноутбуки (`executed_notebooks`)** | `outputs/delivery/executed_notebooks/*.ipynb` (плюс запечатана архівна копія в `outputs/research/snapshot_20261128_a7799fb0/20261128T195336Z_d3a272/executed_notebooks/`) | Копії канонічних `notebooks/00..05*.ipynb`, виконані через `--read-only-bundle` поверх `snapshot_20261128_a7799fb0` та `20261128T195336Z_d3a272` без зміни запечатаного пакета (`0` помилок) |
 | **Інтерактивний Dashboard V2** | `dashboard/app.R` (`--stage=dashboard`) | **STEAM INTELLIGENCE PLATFORM**: `Market Overview`, `Game Explorer`, `Game Intelligence`, `Comparison Lab` (читає `outputs/published_research.json` read-only + Steam Index / Steam API on-demand) |
 | **Незалежний перерахунок чисел** | `outputs/metadata/independent_verification.csv` | Машинозчитувана звірка (256 перевірок, `238` числових `max diff 2.22e-16`) за першоджерелом без функцій pipeline |
 | **Реєстр чисел презентації** | `outputs/metadata/presentation_sources.csv` | 12-колонкове трасування кожного числа презентації (слайди `S01–S14` і `B01–B08`) до конкретного файлу, ключа і `analysis_run_id` |
@@ -34,8 +34,8 @@ Rscript -e "testthat::test_file('tests/testthat/test-v2-audit-and-presentation.R
 # Незалежна числова перевірка опублікованого запуску (256 перевірок)
 Rscript scripts/verify_empirical_results.R
 
-# Повторне автономне виконання 6 ноутбуків без зміни запечатаного bundle
-Rscript scripts/execute_notebooks.R --read-only-bundle --snapshot=data/snapshots/snapshot_20261128_a7799fb0 --analysis-dir=outputs/research/snapshot_20261128_a7799fb0/20261128T195336Z_d3a272 --out-dir=outputs/delivery/executed_notebooks
+# Повторне автономне виконання 6 ноутбуків у нову порожню директорію (не перезаписує чинні результати доставки!)
+Rscript scripts/execute_notebooks.R --read-only-bundle --snapshot=data/snapshots/snapshot_20261128_a7799fb0 --analysis-dir=outputs/research/snapshot_20261128_a7799fb0/20261128T195336Z_d3a272 --out-dir=outputs/delivery/repro_run
 
 # Повторний read-only рендеринг фінальних HTML (Report + Presentation)
 quarto render reports/report.qmd
@@ -52,8 +52,11 @@ quarto render presentation/presentation.qmd
 .\scripts\run.ps1 --stage=render --analysis-dir=outputs/research/snapshot_20261128_a7799fb0/<новий_run_id>
 ```
 
-## 3. Що НЕ входить у публічний Git-репозиторій
+## 3. GitHub vs локальні файли та передача Steam-даних викладачу
 
-- **`.Renviron` та API-ключі:** містять персональний `STEAM_API_KEY`; виключені через `.gitignore`.
-- **`data/raw/` і `data/snapshots/`:** вихідні й запечатані файли даних Steam передаються для академічного оцінювання лише локально/приватно згідно з умовами використання Steam Web API ([`docs/DATA_PROVENANCE.md`](DATA_PROVENANCE.md)).
-- **Великі згенеровані HTML (`reports/Report.html`, `presentation/presentation.html`) і локальні логи:** відтворюються локально однією командою `--stage=render` / `quarto render`.
+- **У публічному GitHub (`feat/final-academic-release` / PR #5):** код (`R/`, `scripts/`, `dashboard/`, `tests/`), канонічні ноутбуки (`notebooks/00..05*.ipynb`), джерела звіту й презентації (`reports/report.qmd`, `reports/references.bib`, `presentation/` включно з Apache-2.0 вендореним `assets/mathjax/`), уся документація (`docs/`, `README.md`), `renv.lock` та агреговані метадані (`outputs/tables/literature_review.csv`, `outputs/metadata/{independent_verification.csv,presentation_sources.csv,presentation_manifest.json,delivery_manifest.json}`).
+- **Лише локально (поза Git згідно `.gitignore`):**
+  - `.Renviron` (`STEAM_API_KEY`) — конфіденційний, нікуди не передається;
+  - `data/snapshots/snapshot_20261128_a7799fb0/` та `outputs/research/snapshot_20261128_a7799fb0/20261128T195336Z_d3a272/` (+ `outputs/published_research.json`);
+  - автономні HTML (`reports/Report.html`, `presentation/presentation.html`), векторні діаграми резерву (`presentation/assets/charts/`) та виконані локально `outputs/delivery/executed_notebooks/*.ipynb`.
+- **Допустимий спосіб передачі Steam-даних викладачу:** згідно з Умовами Steam Web API ([`docs/DATA_PROVENANCE.md`](DATA_PROVENANCE.md)) сирі й запечатані файли даних Steam **не публікуються** у відкритому GitHub; для академічного оцінювання запечатаний snapshot разом із локальними HTML і виконаними ноутбуками передається викладачу **приватно (LMS / приватний архів курсу)** та верифікується через `scripts/verify_snapshot.R`.
