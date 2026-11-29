@@ -22,21 +22,28 @@ dashboard_filter_games <- function(df, genre = "all", price_range = c(0, Inf), y
                                    indie = "all", biz = "all", mode = "all", plat = "all",
                                    include_na = FALSE) {
   if (is.null(df) || nrow(df) == 0L) return(df)
-  if (!identical(genre, "all") && genre %in% names(df)) {
+  if (!is.null(genre) && !identical(genre, "all") && genre %in% names(df)) {
     df <- df[df[[genre]] %in% TRUE, , drop = FALSE]
   }
-  p_ok <- !is.na(df$price_usd) & df$price_usd >= price_range[1] & df$price_usd <= price_range[2]
-  if (isTRUE(include_na)) p_ok <- p_ok | is.na(df$price_usd)
-  df <- df[p_ok, , drop = FALSE]
-
-  y_ok <- !is.na(df$release_year) & df$release_year >= year_range[1] & df$release_year <= year_range[2]
-  if (isTRUE(include_na)) y_ok <- y_ok | is.na(df$release_year)
-  df <- df[y_ok, , drop = FALSE]
-
+  if (!is.null(price_range) && length(price_range) == 2L && all(is.finite(price_range))) {
+    p_ok <- !is.na(df$price_usd) & df$price_usd >= price_range[1] & df$price_usd <= price_range[2]
+    if (isTRUE(include_na)) p_ok <- p_ok | is.na(df$price_usd)
+    df <- df[p_ok, , drop = FALSE]
+  }
+  if (!is.null(year_range) && length(year_range) == 2L && all(is.finite(year_range))) {
+    y_ok <- !is.na(df$release_year) & df$release_year >= year_range[1] & df$release_year <= year_range[2]
+    if (isTRUE(include_na)) y_ok <- y_ok | is.na(df$release_year)
+    df <- df[y_ok, , drop = FALSE]
+  }
   if (identical(indie, "indie")) df <- df[df$genre_indie %in% TRUE, , drop = FALSE]
   if (identical(indie, "non_indie")) df <- df[df$genre_indie %in% FALSE, , drop = FALSE]
-  if (!identical(biz, "all")) df <- df[df$price_status %in% biz, , drop = FALSE]
-  if (!identical(mode, "all")) df <- df[df$mode_group %in% mode, , drop = FALSE]
+  if (identical(biz, "paid")) {
+    paid_st <- if (isTRUE(include_na)) c("paid", "paid_no_price") else "paid"
+    df <- df[df$price_status %in% paid_st, , drop = FALSE]
+  } else if (identical(biz, "free")) {
+    df <- df[df$price_status %in% "free" | (df$is_free %in% TRUE), , drop = FALSE]
+  }
+  if (!is.null(mode) && !identical(mode, "all")) df <- df[df$mode_group %in% mode, , drop = FALSE]
   if (identical(plat, "windows")) df <- df[df$platform_windows %in% TRUE, , drop = FALSE]
   if (identical(plat, "mac")) df <- df[df$platform_mac %in% TRUE, , drop = FALSE]
   if (identical(plat, "linux")) df <- df[df$platform_linux %in% TRUE, , drop = FALSE]
