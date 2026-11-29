@@ -17,6 +17,7 @@ load_intelligence_modules(root)
 ui <- bslib::page_navbar(
   id = "main_nav",
   title = HTML("STEAM <span class='si-accent-dot'>//</span> INTELLIGENCE PLATFORM"),
+  window_title = "STEAM // INTELLIGENCE PLATFORM",
   fillable = FALSE,
   theme = bslib::bs_theme(
     version = 5,
