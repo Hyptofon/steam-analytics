@@ -7,7 +7,7 @@ game_intelligence_ui <- function(id) {
       fill = FALSE,
       class = "mb-3",
       div(
-        class = "d-flex justify-content-between align-items-center flex-wrap gap-2",
+        class = "d-flex justify-content-between align-items-center flex-wrap gap-2 si-filter-row",
         div(
           class = "d-flex align-items-center gap-2 flex-wrap",
           numericInput(ns("appid_input"), NULL, value = NA_integer_, min = 1L, width = "140px"),
@@ -16,11 +16,11 @@ game_intelligence_ui <- function(id) {
           actionButton(ns("add_cmp_btn"), "+ До Comparison Lab", class = "btn btn-sm", style = "background:#7955E8;color:#fff;font-weight:600;")
         ),
         div(
-          class = "d-flex align-items-center gap-2",
-          selectInput(ns("currency"), NULL, choices = c("USD ($)" = "USD", "UAH (₴)" = "UAH", "EUR (€)" = "EUR"), selected = "USD", width = "125px"),
-          selectInput(ns("player_range"), NULL,
-                      choices = c("24 год" = "24h", "7 днів" = "7d", "30 днів" = "30d", "90 днів" = "90d", "1 рік" = "1y", "Уся історія" = "all"),
-                      selected = "30d", width = "145px")
+          class = "d-flex align-items-center gap-2 si-filter-row",
+          si_select_input(ns("currency"), NULL, choices = c("USD ($)" = "USD", "UAH (₴)" = "UAH", "EUR (€)" = "EUR"), selected = "USD", width = "125px"),
+          si_select_input(ns("player_range"), NULL,
+                          choices = c("24 год" = "24h", "7 днів" = "7d", "30 днів" = "30d", "90 днів" = "90d", "1 рік" = "1y", "Уся історія" = "all"),
+                          selected = "30d", width = "145px")
         )
       )
     ),
@@ -87,12 +87,12 @@ game_intelligence_ui <- function(id) {
           fill = FALSE, class = "mb-3",
           bslib::card_header("Налаштування групи подібних ігор (Peer Group)"),
           div(
-            class = "row g-2",
-            div(class = "col-md-3", selectInput(ns("bm_genre"), "Жанр:", choices = c("Усі жанри" = "all"))),
-            div(class = "col-md-2", selectInput(ns("bm_age"), "Вік:", choices = c("Будь-який" = "all", "< 2 років" = "lt2", "2–5 років" = "2_5", "5–10 років" = "5_10", "10+ років" = "gt10"))),
-            div(class = "col-md-2", selectInput(ns("bm_indie"), "Indie:", choices = c("Усі" = "all", "Indie" = "indie", "Non-Indie" = "non_indie"))),
-            div(class = "col-md-2", selectInput(ns("bm_mode"), "Режим:", choices = c("Усі" = "all", "single", "multi", "both"))),
-            div(class = "col-md-3", selectInput(ns("bm_biz"), "Модель:", choices = c("Усі" = "all", "Платні (paid)" = "paid", "Безкоштовні (free)" = "free")))
+            class = "row g-2 si-filter-row",
+            div(class = "col-md-3", si_select_input(ns("bm_genre"), "Жанр:", choices = c("Усі жанри" = "all"))),
+            div(class = "col-md-2", si_select_input(ns("bm_age"), "Вік:", choices = c("Будь-який" = "all", "< 2 років" = "lt2", "2–5 років" = "2_5", "5–10 років" = "5_10", "10+ років" = "gt10"))),
+            div(class = "col-md-2", si_select_input(ns("bm_indie"), "Indie:", choices = c("Усі" = "all", "Indie" = "indie", "Non-Indie" = "non_indie"))),
+            div(class = "col-md-2", si_select_input(ns("bm_mode"), "Режим:", choices = c("Усі" = "all", "single", "multi", "both"))),
+            div(class = "col-md-3", si_select_input(ns("bm_biz"), "Модель:", choices = c("Усі" = "all", "Платні (paid)" = "paid", "Безкоштовні (free)" = "free")))
           )
         ),
         bslib::card(
