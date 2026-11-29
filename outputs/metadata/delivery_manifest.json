@@ -1,0 +1,120 @@
+{
+  "schema_version": "delivery_manifest_v1",
+  "generated_utc": "2026-11-29T16:59:48Z",
+  "project": "STEAM ANALYTICS",
+  "author": "Войтюк Назарій Васильович",
+  "group": "КН-41",
+  "git_branch": "feat/final-academic-release",
+  "render_commit": "e79cf6970e1aaabfb1c08f3ac87734a36ba00705",
+  "r_version": "4.6.1",
+  "quarto_version": "1.11.9",
+  "sealed_research": {
+    "snapshot_id": "snapshot_20261128_a7799fb0",
+    "analysis_run_id": "20261128T195336Z_d3a272",
+    "protocol_version": "1.0.2",
+    "protocol_sha256": "c0cb6f3710fe2018a3526cd2316bf8de1cd99c36af55e341d0e30f7d907513d7",
+    "snapshot_manifest_sha256": "aad1080bd191f31cb8b89db57007df89e0512747b9e73c8a88d2db9108b664fb",
+    "published_research_sha256": "c48d9ded6ef3bdbae375df8ea2e404adf119198da0d8033d2210c246698fc5fb",
+    "analysis_manifest_sha256": "840684c7c26d5481419ce514aa18c7392c20a6be6f4c5e713b6870e2e1147f5c"
+  },
+  "presentation": {
+    "main_slides": 14,
+    "backup_slides": 8,
+    "total_slides": 22,
+    "sources_rows": 89,
+    "mathjax_mode": "offline_vendored_svg",
+    "browser_visual_qa_status": "DEFERRED_TO_OWNER"
+  },
+  "verification": {
+    "independent_verification": "256/256 PASS (238 numeric max diff 2.22e-16)",
+    "targeted_tests": "test-v2-audit-and-presentation.R: 38/38 PASS",
+    "clean_os_renv_restore": "NOT_RUN"
+  },
+  "deliverables": [
+    {
+      "path": "reports/Report.html",
+      "bytes": 2560228,
+      "sha256": "12b06aead98856a4db2a77fb325fea2db30a444092d649ea0113d08eb35b64c7"
+    },
+    {
+      "path": "presentation/presentation.html",
+      "bytes": 8622020,
+      "sha256": "a4f73a7f212014c7f3e7d442676ec589b3c77fbe93a66d00e377801d69bfe35c"
+    },
+    {
+      "path": "presentation/defense_notes.md",
+      "bytes": 46342,
+      "sha256": "c1c678986184fdea75ffc78d9352336885a0f0a1f3c4c6403b059781dc2f6e7a"
+    },
+    {
+      "path": "presentation/defense_qa.md",
+      "bytes": 26676,
+      "sha256": "5d327f3e13ee3abf419ffe5137ea23a4890efb0948500288eb6799e15c0b0ce9"
+    },
+    {
+      "path": "outputs/metadata/presentation_sources.csv",
+      "bytes": 14551,
+      "sha256": "e5a24b5bb727c5714e9a9f68b99b76d4483fd4298c4185b6a135f679b8ea7b69"
+    },
+    {
+      "path": "outputs/metadata/presentation_manifest.json",
+      "bytes": 804,
+      "sha256": "3f805cca9b51d0c4d654f2ebbc3f42e1f822aab10e1879acf0a19f3a36ead8ee"
+    },
+    {
+      "path": "outputs/metadata/independent_verification.csv",
+      "bytes": 31169,
+      "sha256": "ccba7297d389c5c18cbe06fd1a843e712913fa855f8899934cc2dd5ab88d9de3"
+    },
+    {
+      "path": "outputs/tables/literature_review.csv",
+      "bytes": 10382,
+      "sha256": "7303401f8510b89d5677f1f2761ebe9eefa127d17c33ccd76814e5ec10270157"
+    },
+    {
+      "path": "docs/REQUIREMENTS.md",
+      "bytes": 35431,
+      "sha256": "c7d8b024f737e7edfd7bbcd9dad763d5c53ed7bb699a45e60ab0f80db753ff3f"
+    },
+    {
+      "path": "docs/VALIDATION.md",
+      "bytes": 5075,
+      "sha256": "f656577b95c5bdf962c050cd9defd14cbaa1875ad173103b1172a60f22cfb560"
+    },
+    {
+      "path": "README.md",
+      "bytes": 15904,
+      "sha256": "7bd6bcc3ee112f252ac87be889eca22517e5d6ed054f7106a24f606e16225c4b"
+    },
+    {
+      "path": "outputs/delivery/executed_notebooks/00_data_collection.ipynb",
+      "bytes": 37256,
+      "sha256": "d36428bc55e5b9aa5b93f7f9c177fb525c6571e38f058e50b09a82d554d8d0c8"
+    },
+    {
+      "path": "outputs/delivery/executed_notebooks/01_data_quality.ipynb",
+      "bytes": 96043,
+      "sha256": "e2acad86758c4e06614a370a81d887dc3ba243ed911ded28ae956440bf75638f"
+    },
+    {
+      "path": "outputs/delivery/executed_notebooks/02_eda.ipynb",
+      "bytes": 873313,
+      "sha256": "286590833c49288903be462c97826160da212dc00cc5565db9cbef273ec1f788"
+    },
+    {
+      "path": "outputs/delivery/executed_notebooks/03_replication.ipynb",
+      "bytes": 107583,
+      "sha256": "b4df818d1fd6d7b81c7fdb887672137d97912f611ce8f6375b201ef61a88d069"
+    },
+    {
+      "path": "outputs/delivery/executed_notebooks/04_regression.ipynb",
+      "bytes": 263834,
+      "sha256": "9403c33ffc3a854022acb33dffcb812b4f29427a773ffec6c557af515ef76e02"
+    },
+    {
+      "path": "outputs/delivery/executed_notebooks/05_robustness.ipynb",
+      "bytes": 116383,
+      "sha256": "182ec5ecfccba8ed3a1ef1afc9df1c97752eb70645a0bda79472a74dd7b5fc52"
+    }
+  ]
+}
