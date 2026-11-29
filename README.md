@@ -96,7 +96,7 @@ Rscript scripts/verify_empirical_results.R
 Rscript scripts/execute_notebooks.R --read-only-bundle --snapshot=data/snapshots/snapshot_20261128_a7799fb0 --analysis-dir=outputs/research/snapshot_20261128_a7799fb0/20261128T195336Z_d3a272 --out-dir=outputs/delivery/executed_notebooks
 
 # 5. Повторне збирання Report.html і Reveal.js презентації (читають published_research.json read-only)
-quarto render reports/report.qmd --output Report.html
+quarto render reports/report.qmd
 quarto render presentation/presentation.qmd
 
 # 6. Запуск інтерактивного Dashboard V2 (STEAM INTELLIGENCE PLATFORM)
