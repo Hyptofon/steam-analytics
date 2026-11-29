@@ -302,7 +302,7 @@ test_that("lockfile, rolling 24h на межі вікна, захист від �
 
 # --- 5. Dashboard Helpers -------------------------------------------------------------------------
 
-test_that("Dashboard: не підмішує NA ціни та не підставляє технічний snapshot у Research Mode", {
+test_that("Dashboard: не підмішує NA ціни та ізолює Research Context (без Live Mode)", {
   source(file.path(project_root(), "dashboard", "R", "helpers.R"), encoding = "UTF-8")
   g <- make_reg_df(10L, seed = 3L)
   g$release_year <- 2020L
@@ -311,5 +311,6 @@ test_that("Dashboard: не підмішує NA ціни та не підстав
   expect_false(1L %in% f_no_na$appid)
   f_with_na <- dashboard_filter_games(g, price_range = c(0, 100), year_range = c(2000, 2026), include_na = TRUE)
   expect_true(1L %in% f_with_na$appid)
-  expect_false(dashboard_load_matched_research(project_root(), "nonexistent_snap")$ok)
+  expect_false(dashboard_load_published_context(tempfile("missing_root_"))$ok)
+  expect_false(exists("dashboard_load_matched_research", inherits = FALSE))
 })

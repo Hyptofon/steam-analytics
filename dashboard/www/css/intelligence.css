@@ -1,0 +1,395 @@
+/* STEAM INTELLIGENCE PLATFORM — Editorial Analytics Workspace */
+:root {
+  --si-carbon: #141414;
+  --si-surface: #1C1C21;
+  --si-surface-2: #24242B;
+  --si-border: #2E2E38;
+  --si-paper: #F4F0E8;
+  --si-text: #F5F2EB;
+  --si-muted: #A1A1AA;
+  --si-lime: #C9F54A;
+  --si-uv: #7955E8;
+  --si-coral: #E87155;
+  --si-cyan: #38BDF8;
+  --si-amber: #F59E0B;
+  --si-stone: #92928C;
+}
+
+body {
+  background-color: var(--si-carbon) !important;
+  color: var(--si-text) !important;
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+.navbar {
+  background-color: #101013 !important;
+  border-bottom: 1px solid var(--si-border) !important;
+  padding-top: 0.45rem;
+  padding-bottom: 0.45rem;
+}
+
+.navbar-brand {
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: var(--si-text) !important;
+  font-size: 1.05rem;
+}
+
+.navbar-brand .si-accent-dot {
+  color: var(--si-lime);
+}
+
+.si-topbar-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.si-global-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.si-global-search-wrap .form-group {
+  margin-bottom: 0 !important;
+}
+
+.si-global-search-wrap input {
+  background-color: var(--si-surface) !important;
+  border: 1px solid var(--si-border) !important;
+  color: var(--si-text) !important;
+  font-size: 0.85rem;
+  height: 34px;
+  width: 250px;
+  border-radius: 6px;
+}
+
+.si-provider-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  background: var(--si-surface);
+  border: 1px solid var(--si-border);
+  color: var(--si-muted);
+}
+
+.si-provider-pill.ok {
+  border-color: rgba(201, 245, 74, 0.45);
+  color: var(--si-lime);
+}
+
+.si-provider-pill.warn {
+  border-color: rgba(232, 113, 85, 0.5);
+  color: var(--si-coral);
+}
+
+/* Cards & surfaces */
+.card, .si-panel {
+  background-color: var(--si-surface) !important;
+  border: 1px solid var(--si-border) !important;
+  border-radius: 10px !important;
+  color: var(--si-text) !important;
+}
+
+.card,
+.bslib-card,
+.bslib-card > .card-body,
+.card-body,
+.bslib-sidebar-layout > .sidebar,
+.bslib-sidebar-layout > .sidebar > .sidebar-content,
+.tab-content,
+.tab-pane {
+  overflow: visible !important;
+}
+
+.card-header {
+  background-color: rgba(255, 255, 255, 0.02) !important;
+  border-bottom: 1px solid var(--si-border) !important;
+  border-radius: 9px 9px 0 0 !important;
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: var(--si-text) !important;
+}
+
+.si-filter-row .form-group {
+  margin-bottom: 0 !important;
+}
+
+/* Dark theme Selectize & native <select> dropdowns (unclipped, high-contrast) */
+.selectize-control {
+  position: relative;
+}
+
+.selectize-control.single .selectize-input,
+.selectize-control.single .selectize-input.input-active {
+  background-color: var(--si-surface-2) !important;
+  background-image: none !important;
+  border: 1px solid var(--si-border) !important;
+  color: var(--si-text) !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+  min-height: 38px;
+  padding: 6px 30px 6px 10px !important;
+  display: flex;
+  align-items: center;
+}
+
+.selectize-control.single .selectize-input.focus {
+  border-color: var(--si-lime) !important;
+  box-shadow: 0 0 0 2px rgba(201, 245, 74, 0.18) !important;
+}
+
+.selectize-control.single .selectize-input > input {
+  color: var(--si-text) !important;
+}
+
+.selectize-control.single .selectize-input::after {
+  border-color: var(--si-muted) transparent transparent transparent !important;
+}
+
+.selectize-control.single .selectize-input.dropdown-active::after {
+  border-color: transparent transparent var(--si-lime) transparent !important;
+}
+
+.selectize-dropdown {
+  background-color: var(--si-surface) !important;
+  border: 1px solid #3A3A48 !important;
+  border-radius: 8px !important;
+  color: var(--si-text) !important;
+  z-index: 10050 !important;
+  margin-top: 4px !important;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.72) !important;
+}
+
+.selectize-dropdown-content {
+  max-height: 280px !important;
+  overflow-y: auto !important;
+  padding: 4px !important;
+  background-color: var(--si-surface) !important;
+}
+
+.selectize-dropdown .option,
+.selectize-dropdown [data-selectable] {
+  color: var(--si-text) !important;
+  background-color: transparent !important;
+  border-radius: 6px !important;
+  padding: 7px 10px !important;
+  cursor: pointer;
+}
+
+.selectize-dropdown .option:hover,
+.selectize-dropdown .active,
+.selectize-dropdown [data-selectable].active {
+  background-color: rgba(121, 85, 232, 0.30) !important;
+  color: var(--si-lime) !important;
+}
+
+.selectize-dropdown .selected {
+  background-color: rgba(201, 245, 74, 0.14) !important;
+  color: var(--si-lime) !important;
+  font-weight: 600;
+}
+
+.form-select {
+  background-color: var(--si-surface-2) !important;
+  border: 1px solid var(--si-border) !important;
+  color: var(--si-text) !important;
+}
+
+/* KPI Editorial tiles (high contrast, zero Bootstrap value-box wash) */
+.si-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.si-kpi-tile {
+  background: var(--si-surface);
+  border: 1px solid var(--si-border);
+  border-top: 3px solid var(--si-uv);
+  border-radius: 8px;
+  padding: 12px 14px;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.si-kpi-tile.lime { border-top-color: var(--si-lime); }
+.si-kpi-tile.coral { border-top-color: var(--si-coral); }
+.si-kpi-tile.cyan { border-top-color: var(--si-cyan); }
+.si-kpi-tile.amber { border-top-color: var(--si-amber); }
+
+.si-kpi-label {
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--si-muted);
+  margin-bottom: 4px;
+}
+
+.si-kpi-val {
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: var(--si-text);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.si-kpi-sub {
+  font-size: 0.76rem;
+  color: var(--si-muted);
+  margin-top: 4px;
+}
+
+/* Hero header for Game Intelligence */
+.si-game-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--si-border);
+  background: linear-gradient(125deg, #1A1A22 0%, #141418 70%);
+  padding: 20px 22px;
+  margin-bottom: 16px;
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 20px;
+  align-items: center;
+}
+
+.si-game-cover {
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid var(--si-border);
+  object-fit: cover;
+  background: #101013;
+}
+
+.si-badge {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  margin-right: 6px;
+  margin-bottom: 4px;
+  background: var(--si-surface-2);
+  border: 1px solid var(--si-border);
+  color: var(--si-text);
+}
+
+.si-badge.sample { border-color: var(--si-lime); color: var(--si-lime); }
+.si-badge.external { border-color: var(--si-cyan); color: var(--si-cyan); }
+.si-badge.sale { border-color: var(--si-coral); color: var(--si-coral); background: rgba(232,113,85,0.12); }
+
+.si-scope-banner {
+  border-left: 4px solid var(--si-lime);
+  background: rgba(201, 245, 74, 0.06);
+  padding: 10px 14px;
+  border-radius: 0 8px 8px 0;
+  font-size: 0.88rem;
+  color: var(--si-text);
+  margin-bottom: 14px;
+}
+
+.si-scope-banner.warn {
+  border-left-color: var(--si-coral);
+  background: rgba(232, 113, 85, 0.08);
+}
+
+.si-chart-desc {
+  font-size: 0.80rem;
+  color: var(--si-muted);
+  line-height: 1.42;
+  margin-bottom: 10px;
+}
+
+.si-active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  font-size: 0.82rem;
+  color: var(--si-muted);
+}
+
+.si-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(121, 85, 232, 0.16);
+  border: 1px solid rgba(121, 85, 232, 0.45);
+  color: var(--si-text);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.si-attribution {
+  font-size: 0.78rem;
+  color: var(--si-muted);
+  border-top: 1px solid var(--si-border);
+  padding-top: 8px;
+  margin-top: 14px;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.si-attribution a {
+  color: var(--si-cyan);
+  text-decoration: none;
+}
+
+.si-cmp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--si-surface-2);
+  border: 1px solid var(--si-border);
+  margin: 4px 6px 4px 0;
+  font-size: 0.84rem;
+}
+
+.si-color-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+/* Dark DataTables harmonization */
+table.dataTable {
+  color: var(--si-text) !important;
+  font-size: 0.86rem;
+}
+
+.dataTables_wrapper .dataTables_filter input,
+.dataTables_wrapper .dataTables_length select {
+  background: var(--si-surface-2) !important;
+  color: var(--si-text) !important;
+  border: 1px solid var(--si-border) !important;
+}
+
+.dataTables_wrapper .dataTables_info,
+.dataTables_wrapper .dataTables_paginate {
+  color: var(--si-muted) !important;
+}
+
+/* Responsive narrow layout */
+@media (max-width: 900px) {
+  .si-game-hero {
+    grid-template-columns: 1fr;
+  }
+  .si-global-search-wrap input {
+    width: 170px;
+  }
+}

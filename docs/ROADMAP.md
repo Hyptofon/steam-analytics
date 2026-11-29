@@ -57,7 +57,8 @@
 
 ## M8 — Interactive Dashboard — `COMPLETED`
 
-- [x] `COMPLETED`: `dashboard/app.R` у `Research Mode` (`outputs/published_research.json`, `20261128T195336Z_d3a272`, `N = 10 000`, `M3 N = 8 598`) перевірено в безголовому браузері на `1280×720` (`0` помилок консолі/мережі).
+- [x] `COMPLETED`: базовий `dashboard/app.R` (`outputs/published_research.json`, `20261128T195336Z_d3a272`, `N = 10 000`, `M3 N = 8 598`).
+- [x] `COMPLETED` (V2 upgrade): **STEAM INTELLIGENCE PLATFORM** (`dashboard/` + `R/storage/`, `R/providers/`, `R/live_analytics/`, `docs/DASHBOARD_V2.md`): 4 модульні робочі простори (`Market Overview`, `Game Explorer`, `Game Intelligence`, `Comparison Lab`), інтеграція Steam Index API v1 + резервний Steam API + атомарний TTL кеш, ізоляція зафіксованої вибірки, юніт-тести `test-dashboard-v2.R` (наукова частина H1–H3 живе у `Report.html` і `presentation.html`).
 
 ## M9 — Final Validation & Delivery — `PENDING_ACCEPTANCE`
 
