@@ -56,7 +56,7 @@
 | R-109 | §9 | Модульний конвеєр; rate limit, ліміт запитів, retry, exponential backoff, `Retry-After`, 429/403/404/5xx, зупинка при систематичних помилках, кеш, відновлення, ідемпотентність, логи | `R/api_client.R`, `R/collection.R`; `tests/testthat/` | M2 | COMPLETED |
 | R-110 | §10 | Етапи 100 → 1 000 → 5–10 тис.; фіксований каталог; випадкова вибірка з seed; збережений список AppID; критерії включення наперед; таблиця втрат каталог → … → аналітична вибірка; не Top Sellers | `R/sampling.R`, протокол §2, `sample_flow.csv` (`202 668 → 14 429 → 10 000`) | M2–M3 | COMPLETED |
 | R-111 | §11 | Цільова схема змінних (ідентифікація, фінанси, популярність, характеристики, розробка, час, платформи, контент, метадані); жодних вигаданих стовпців | `docs/DATA_DICTIONARY.md`, `snapshot_20261128_a7799fb0/games.csv` | M3 | COMPLETED |
-| R-112 | §12 | Research Mode (незмінний snapshot із метаданими, контрольними сумами, seed, версією коду) і Live Mode | `R/snapshots.R`, `scripts/verify_snapshot.R` (`TRUE`), `verify_analysis_bundle()` (`TRUE`) | M2–M3 | COMPLETED |
+| R-112 | §12 | Незмінний запечатаний research snapshot із метаданими, контрольними сумами, seed, версією коду та ізоляція дослідницького середовища | `R/snapshots.R`, `scripts/verify_snapshot.R` (`TRUE`), `verify_analysis_bundle()` (`TRUE`), `dashboard_load_published_context()` | M2–M3 | COMPLETED |
 | R-113 | §13 | Перевірки якості (унікальність AppID, типи, пропуски, від'ємні лічильники, узгодженість відгуків, ціни, дати, валюти); розрізняти 0 / NA / недоступний; ціна: один регіон, USD, base vs final | `R/data_validation.R`, `R/data_cleaning.R`, `01_data_quality.ipynb` (`0` помилок, `4` попередження) | M2–M4 | COMPLETED |
 | R-114 | §14 | `DATA_DICTIONARY.md`, `DATA_PROVENANCE.md`; не присвоювати даним Steam CC BY/MIT; з'ясувати правила публікації; повний snapshot не в публічний GitHub | `.gitignore` (`data/*`), `docs/DATA_DICTIONARY.md`, `docs/DATA_PROVENANCE.md` | M3 | COMPLETED |
 
@@ -108,7 +108,7 @@
 
 | ID | Вимога | Артефакт | Етап | Статус |
 |---|---|---|---|---|
-| R-601 | Shiny «Market Explorer»: Overview, Market, Popularity, Game Explorer, Research; фільтри; працює на збережених snapshots; контрольоване оновлення; дата даних; не змінює зафіксоване дослідження. | `dashboard/app.R` (`Research Mode`, `1280×720` і `1920×1080` Browser QA `PASS`) | M8 | COMPLETED |
+| R-601 | Dashboard V2 («STEAM INTELLIGENCE PLATFORM»): 5 просторів (Market Overview, Game Explorer, Game Intelligence, Comparison Lab, Research Lab); фільтри; ізоляція зафіксованого дослідження; Steam Index + Steam API + TTL-кеш; атрибуція; без зміни дослідницького snapshot. | `dashboard/app.R` (`dashboard/modules/*.R`, `R/providers/*.R`, `R/live_analytics/*.R`, `tests/testthat/test-dashboard-v2.R`, `docs/DASHBOARD_V2.md`) | M8 | COMPLETED |
 
 ## 8. Відтворюваність, тести, Git, аудит, README (§35–§40)
 
