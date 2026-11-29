@@ -17,6 +17,8 @@ renv/cellar/
 # --- Quarto / Jupyter / локальні згенеровані HTML та запуски ---
 .quarto/
 *_files/
+*.knit.md
+*.rmarkdown
 .ipynb_checkpoints/
 reports/Report.html
 reports/Test_Report.html
