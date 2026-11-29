@@ -1,11 +1,11 @@
 {
   "schema_version": "delivery_manifest_v1",
-  "generated_utc": "2026-11-29T16:59:48Z",
+  "generated_utc": "2026-11-29T18:02:36Z",
   "project": "STEAM ANALYTICS",
   "author": "Войтюк Назарій Васильович",
   "group": "КН-41",
   "git_branch": "feat/final-academic-release",
-  "render_commit": "e79cf6970e1aaabfb1c08f3ac87734a36ba00705",
+  "render_commit": "770220d0b46963a335a09c83c73798e7b553f547",
   "r_version": "4.6.1",
   "quarto_version": "1.11.9",
   "sealed_research": {
@@ -26,30 +26,31 @@
     "browser_visual_qa_status": "DEFERRED_TO_OWNER"
   },
   "verification": {
+    "provenance_completeness": "PASS (exact slide_id::metric + displayed/raw checks via verify_presentation_provenance)",
     "independent_verification": "256/256 PASS (238 numeric max diff 2.22e-16)",
-    "targeted_tests": "test-v2-audit-and-presentation.R: 38/38 PASS",
+    "targeted_tests": "test-v2-audit-and-presentation.R: 55/55 PASS",
     "clean_os_renv_restore": "NOT_RUN"
   },
   "deliverables": [
     {
       "path": "reports/Report.html",
-      "bytes": 2560228,
-      "sha256": "12b06aead98856a4db2a77fb325fea2db30a444092d649ea0113d08eb35b64c7"
+      "bytes": 2560302,
+      "sha256": "ca3dd869dfb6e446439be142692212a9eec17752539100b0049b43270c6b97d9"
     },
     {
       "path": "presentation/presentation.html",
-      "bytes": 8622020,
-      "sha256": "a4f73a7f212014c7f3e7d442676ec589b3c77fbe93a66d00e377801d69bfe35c"
+      "bytes": 8618348,
+      "sha256": "fa889f712624eb32c8048cc36c21e2bc61083d6ee05c624b35ab513afa44440f"
     },
     {
       "path": "presentation/defense_notes.md",
-      "bytes": 46342,
-      "sha256": "c1c678986184fdea75ffc78d9352336885a0f0a1f3c4c6403b059781dc2f6e7a"
+      "bytes": 46988,
+      "sha256": "e7c87c7f0ff8ba936e41febb97c23cdb529450f4b943a6ab19484d8cc9555e46"
     },
     {
       "path": "presentation/defense_qa.md",
-      "bytes": 26676,
-      "sha256": "5d327f3e13ee3abf419ffe5137ea23a4890efb0948500288eb6799e15c0b0ce9"
+      "bytes": 26956,
+      "sha256": "a09441086a8670e2e021b88a71f5f042be1b4168aa523ea81bc1520a19349089"
     },
     {
       "path": "outputs/metadata/presentation_sources.csv",
@@ -58,8 +59,8 @@
     },
     {
       "path": "outputs/metadata/presentation_manifest.json",
-      "bytes": 804,
-      "sha256": "3f805cca9b51d0c4d654f2ebbc3f42e1f822aab10e1879acf0a19f3a36ead8ee"
+      "bytes": 869,
+      "sha256": "7920ba0166205a4c5cf01cee4d8381bb9d7e32d26e9046329b0ea22128bc21fe"
     },
     {
       "path": "outputs/metadata/independent_verification.csv",
@@ -73,18 +74,18 @@
     },
     {
       "path": "docs/REQUIREMENTS.md",
-      "bytes": 35431,
-      "sha256": "c7d8b024f737e7edfd7bbcd9dad763d5c53ed7bb699a45e60ab0f80db753ff3f"
+      "bytes": 35465,
+      "sha256": "9856245d1a309d79852423df987523a6c29dfac6764e57a935754c1faeb1a8c8"
     },
     {
       "path": "docs/VALIDATION.md",
-      "bytes": 5075,
-      "sha256": "f656577b95c5bdf962c050cd9defd14cbaa1875ad173103b1172a60f22cfb560"
+      "bytes": 5207,
+      "sha256": "40934edb47ef23fe7a983ada4d00df9a07adeef1ba25b33d9e816369679d8616"
     },
     {
       "path": "README.md",
-      "bytes": 15904,
-      "sha256": "7bd6bcc3ee112f252ac87be889eca22517e5d6ed054f7106a24f606e16225c4b"
+      "bytes": 17744,
+      "sha256": "ea1d64d719225284545cee2061314e38b24145c08b8a327a0d6f909af1e6ac35"
     },
     {
       "path": "outputs/delivery/executed_notebooks/00_data_collection.ipynb",
@@ -115,6 +116,23 @@
       "path": "outputs/delivery/executed_notebooks/05_robustness.ipynb",
       "bytes": 116383,
       "sha256": "182ec5ecfccba8ed3a1ef1afc9df1c97752eb70645a0bda79472a74dd7b5fc52"
+    }
+  ],
+  "source_commit": "770220d0b46963a335a09c83c73798e7b553f547",
+  "git_dirty_at_render": false,
+  "executed_notebooks_provenance": {
+    "mode": "read-only-bundle (pre-generated against sealed research bundle; unchanged in PR #5 acceptance cycle)",
+    "snapshot_id": "snapshot_20261128_a7799fb0",
+    "analysis_run_id": "20261128T195336Z_d3a272",
+    "reproduce_command": "Rscript scripts/execute_notebooks.R --read-only-bundle --out-dir=outputs/delivery/repro_run",
+    "note": "Existing outputs/delivery/executed_notebooks/*.ipynb carry 0 errors and read-only provenance."
+  },
+  "third_party_licenses": [
+    {
+      "asset": "presentation/assets/mathjax/tex-svg-full.js",
+      "library": "MathJax v3 + mhchemParser 4.1.1",
+      "license": "Apache-2.0",
+      "license_file": "presentation/assets/mathjax/LICENSE"
     }
   ]
 }
