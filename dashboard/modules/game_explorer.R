@@ -39,7 +39,7 @@ game_explorer_ui <- function(id) {
       ),
       div(
         class = "si-attribution",
-        span("Пошук поза вибіркою використовує локальний індекс і ", tags$a(href = "https://steamidx.com", target = "_blank", "Data from Steam Index"), " · Повні «Розробник / Рік» для batch-ігор відкриваються у профілі Game Intelligence."),
+        span("Пошук поза вибіркою використовує локальний індекс і ", tags$a(href = "https://steamidx.com", target = "_blank", "Data from Steam Index"), " · «Розробник / Рік» для зовнішніх ігор доступні при пошуку за назвою або після відкриття у Game Intelligence (batch API не повертає ці поля)."),
         textOutput(ns("provider_note"), inline = TRUE)
       )
     )
