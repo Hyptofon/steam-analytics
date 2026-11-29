@@ -18,8 +18,8 @@ Rscript scripts/verify_snapshot.R --snapshot=data/snapshots/snapshot_20261128_a7
 # 3. Незалежна числова перевірка всіх 256 первинних показників (outputs/metadata/independent_verification.csv)
 Rscript scripts/verify_empirical_results.R
 
-# 4. Виконання копій 6 ноутбуків у read-only режимі поверх запечатаного bundle
-Rscript scripts/execute_notebooks.R --read-only-bundle --snapshot=data/snapshots/snapshot_20261128_a7799fb0 --analysis-dir=outputs/research/snapshot_20261128_a7799fb0/20261128T195336Z_d3a272 --out-dir=outputs/delivery/executed_notebooks
+# 4. Повторне виконання копій 6 ноутбуків у нову порожню підпапку (read-only поверх запечатаного bundle; не перезаписує outputs/delivery/executed_notebooks/)
+Rscript scripts/execute_notebooks.R --read-only-bundle --snapshot=data/snapshots/snapshot_20261128_a7799fb0 --analysis-dir=outputs/research/snapshot_20261128_a7799fb0/20261128T195336Z_d3a272 --out-dir=outputs/delivery/repro_run
 
 # 5. Окремий read-only рендеринг Quarto-звіту Report.html і Reveal.js презентації
 quarto render reports/report.qmd
