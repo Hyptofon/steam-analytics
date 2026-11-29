@@ -38,7 +38,7 @@ Rscript scripts/verify_empirical_results.R
 Rscript scripts/execute_notebooks.R --read-only-bundle --snapshot=data/snapshots/snapshot_20261128_a7799fb0 --analysis-dir=outputs/research/snapshot_20261128_a7799fb0/20261128T195336Z_d3a272 --out-dir=outputs/delivery/executed_notebooks
 
 # Повторний read-only рендеринг фінальних HTML (Report + Presentation)
-quarto render reports/report.qmd --output Report.html
+quarto render reports/report.qmd
 quarto render presentation/presentation.qmd
 
 # Інтерактивний веб-дашборд
