@@ -350,6 +350,14 @@ test_that("Dashboard V2: Research Context ізольований від живи
   expect_false("Розробник" %in% names(t_sparse))
   expect_false("Рік" %in% names(t_sparse))
 
+  # Перевірка фільтрів Market Overview на реальному зрізі 10 000 ігор
+  expect_equal(nrow(dashboard_filter_games(ctx$games, price_range = c(0, 200), year_range = c(2006, 2026), include_na = TRUE)), 10000L)
+  expect_equal(nrow(dashboard_filter_games(ctx$games, genre = "genre_rpg", price_range = c(0, 200), year_range = c(2006, 2026), include_na = TRUE)), 1867L)
+  expect_equal(nrow(dashboard_filter_games(ctx$games, biz = "free", price_range = c(0, 200), year_range = c(2006, 2026), include_na = TRUE)), 1358L)
+  expect_equal(nrow(dashboard_filter_games(ctx$games, biz = "paid", price_range = c(100.01, 200), year_range = c(2006, 2026), include_na = FALSE)), 25L)
+  expect_equal(nrow(dashboard_filter_games(ctx$games, plat = "linux", price_range = c(0, 200), year_range = c(2006, 2026), include_na = TRUE)), 1454L)
+  expect_equal(nrow(dashboard_filter_games(ctx$games, mode = "multi", price_range = c(0, 200), year_range = c(2006, 2026), include_na = TRUE)), 405L)
+
   df_with_meta <- df_no_meta
   df_with_meta$developer <- "Valve"
   df_with_meta$release_year <- 2023L
