@@ -105,7 +105,7 @@ steamidx_search <- function(runtime, query_text, currency = "USD", limit = 25L, 
       developer = as.character(it$developer %||% ""),
       release_year = as.integer(it$releaseYear %||% NA_integer_),
       current_players = as.numeric(it$currentPlayers %||% NA_real_),
-      currency = as.character(pr$currency %||% toupper(currency)),
+      currency = if (!is.null(pr$currency) && nzchar(as.character(pr$currency))) toupper(as.character(pr$currency)) else if (identical(fin, 0) && identical(ini, 0)) toupper(currency) else NA_character_,
       initial_price = minor_to_major(ini),
       final_price = minor_to_major(fin),
       discount_percent = disc,
@@ -180,14 +180,15 @@ steamidx_app_details <- function(runtime, app_id, bypass_cache = FALSE) {
   )
 }
 
-steamidx_current_prices <- function(runtime, app_id, currencies = c("USD", "UAH", "EUR")) {
+steamidx_current_prices <- function(runtime, app_id, currencies = c("USD", "UAH", "EUR"), bypass_cache = FALSE) {
   aid <- suppressWarnings(as.integer(app_id))
   if (is.na(aid) || aid <= 0L) return(list(ok = FALSE, status = "invalid_appid", df = data.frame()))
   rows <- list()
   statuses <- character()
   fetched <- NA_character_
   for (cur in unique(toupper(currencies))) {
-    r <- steamidx_call(runtime, sprintf("/v1/apps/%d/prices", aid), query = list(currency = cur), ttl_seconds = INTEL_CACHE_TTLS[["prices"]])
+    r <- steamidx_call(runtime, sprintf("/v1/apps/%d/prices", aid), query = list(currency = cur),
+                       ttl_seconds = INTEL_CACHE_TTLS[["prices"]], bypass_cache = bypass_cache)
     statuses <- c(statuses, r$status)
     if (isTRUE(r$ok) && !is.null(r$data$data)) {
       fetched <- r$fetched_utc
@@ -251,7 +252,7 @@ steamidx_batch_apps <- function(runtime, app_ids, currency = "USD") {
       total_reviews = suppressWarnings(as.numeric(rv$total %||% NA_real_)),
       positive_percent = suppressWarnings(as.numeric(rv$positivePercent %||% NA_real_)),
       review_summary = as.character(rv$summary %||% NA_character_),
-      currency = as.character(pr$currency %||% toupper(currency)),
+      currency = if (!is.null(pr$currency) && nzchar(as.character(pr$currency))) toupper(as.character(pr$currency)) else if (isTRUE(it$isFree)) toupper(currency) else NA_character_,
       initial_price = minor_to_major(ini_m),
       final_price = minor_to_major(fin_m),
       discount_percent = disc,
@@ -267,12 +268,12 @@ steamidx_batch_apps <- function(runtime, app_ids, currency = "USD") {
        fetched_utc = res$fetched_utc, df = df)
 }
 
-steamidx_players_history <- function(runtime, app_id, range = "30d") {
+steamidx_players_history <- function(runtime, app_id, range = "30d", bypass_cache = FALSE) {
   aid <- suppressWarnings(as.integer(app_id))
   if (is.na(aid) || aid <= 0L) return(list(ok = FALSE, status = "invalid_appid", df = data.frame()))
   req_range <- if (identical(range, "90d")) "1y" else if (range %in% c("24h", "7d", "30d", "1y", "all")) range else "30d"
   res <- steamidx_call(runtime, sprintf("/v1/apps/%d/players", aid), query = list(range = req_range),
-                       ttl_seconds = INTEL_CACHE_TTLS[["players"]])
+                       ttl_seconds = INTEL_CACHE_TTLS[["players"]], bypass_cache = bypass_cache)
   if (!isTRUE(res$ok)) return(res)
   d <- res$data$data
   pts <- d$points %||% list()
@@ -309,13 +310,13 @@ steamidx_players_history <- function(runtime, app_id, range = "30d") {
   )
 }
 
-steamidx_price_history <- function(runtime, app_id, currency = "USD", limit = 100L) {
+steamidx_price_history <- function(runtime, app_id, currency = "USD", limit = 100L, bypass_cache = FALSE) {
   aid <- suppressWarnings(as.integer(app_id))
   if (is.na(aid) || aid <= 0L) return(list(ok = FALSE, status = "invalid_appid", df = data.frame()))
   cur <- toupper(currency)
   res <- steamidx_call(runtime, sprintf("/v1/apps/%d/prices/history", aid),
                        query = list(currency = cur, limit = as.integer(limit)),
-                       ttl_seconds = INTEL_CACHE_TTLS[["prices_history"]])
+                       ttl_seconds = INTEL_CACHE_TTLS[["prices_history"]], bypass_cache = bypass_cache)
   if (!isTRUE(res$ok)) return(res)
   d <- res$data$data
   chs <- d$changes %||% list()
@@ -348,11 +349,11 @@ steamidx_price_history <- function(runtime, app_id, currency = "USD", limit = 10
   )
 }
 
-steamidx_reviews_history <- function(runtime, app_id) {
+steamidx_reviews_history <- function(runtime, app_id, bypass_cache = FALSE) {
   aid <- suppressWarnings(as.integer(app_id))
   if (is.na(aid) || aid <= 0L) return(list(ok = FALSE, status = "invalid_appid", df = data.frame()))
   res <- steamidx_call(runtime, sprintf("/v1/apps/%d/reviews/history", aid),
-                       ttl_seconds = INTEL_CACHE_TTLS[["reviews_history"]])
+                       ttl_seconds = INTEL_CACHE_TTLS[["reviews_history"]], bypass_cache = bypass_cache)
   if (!isTRUE(res$ok)) return(res)
   d <- res$data$data
   pts <- d$points %||% list()
@@ -384,12 +385,12 @@ steamidx_reviews_history <- function(runtime, app_id) {
   )
 }
 
-steamidx_changes <- function(runtime, app_id, limit = 50L) {
+steamidx_changes <- function(runtime, app_id, limit = 50L, bypass_cache = FALSE) {
   aid <- suppressWarnings(as.integer(app_id))
   if (is.na(aid) || aid <= 0L) return(list(ok = FALSE, status = "invalid_appid", df = data.frame()))
   res <- steamidx_call(runtime, sprintf("/v1/apps/%d/changes", aid),
                        query = list(limit = as.integer(limit)),
-                       ttl_seconds = INTEL_CACHE_TTLS[["changes"]])
+                       ttl_seconds = INTEL_CACHE_TTLS[["changes"]], bypass_cache = bypass_cache)
   if (!isTRUE(res$ok)) return(res)
   chs <- res$data$data %||% list()
   df <- if (length(chs)) {
