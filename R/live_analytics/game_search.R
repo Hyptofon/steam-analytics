@@ -60,6 +60,34 @@ load_local_catalog_index <- function(root = project_root(), snapshot_dir = NULL,
   cat_df
 }
 
+# Дотягує тип, ціну, знижку та онлайн для видимих рядків local_catalog поточної сторінки (1 batch-запит).
+enrich_search_page_steamidx <- function(runtime, page_df, currency = "USD") {
+  if (is.null(page_df) || nrow(page_df) == 0L) return(page_df)
+  loc_idx <- which(page_df$source == "local_catalog" & !is.na(page_df$appid) & page_df$appid > 0L)
+  if (!length(loc_idx)) return(page_df)
+
+  need_ids <- utils::head(unique(as.integer(page_df$appid[loc_idx])), 20L)
+  b_res <- steamidx_batch_apps(runtime, need_ids, currency = currency)
+  if (!isTRUE(b_res$ok) || is.null(b_res$df) || nrow(b_res$df) == 0L) return(page_df)
+
+  bd <- b_res$df
+  for (k in seq_len(nrow(bd))) {
+    aid <- bd$appid[k]
+    m <- which(page_df$appid == aid)
+    if (!length(m)) next
+    if (nzchar(bd$name[k])) page_df$name[m] <- bd$name[k]
+    if (nzchar(bd$type[k])) page_df$type[m] <- bd$type[k]
+    page_df$current_players[m] <- bd$current_players[k]
+    page_df$currency[m] <- bd$currency[k]
+    page_df$initial_price[m] <- bd$initial_price[k]
+    page_df$final_price[m] <- bd$final_price[k]
+    page_df$discount_percent[m] <- bd$discount_percent[k]
+    page_df$price_state[m] <- bd$price_state[k]
+    page_df$source[m] <- "steamidx"
+  }
+  page_df
+}
+
 # Універсальний пошук по локальному каталогу + Steam Index + резервному Steam API за AppID/URL.
 search_steam_catalog <- function(runtime, query, snapshot_games = NULL, catalog_df = NULL,
                                  type_filter = "all", scope_filter = "all",
@@ -99,9 +127,9 @@ search_steam_catalog <- function(runtime, query, snapshot_games = NULL, catalog_
       featured_ids <- c(
         730L, 570L, 1091500L, 1245620L, 271590L, 377160L, 1086940L, 1172470L,
         252490L, 413150L, 292030L, 1145360L, 367520L, 105600L, 892970L, 2358720L,
-        1623730L, 553850L, 230410L, 440L
+        1623730L, 553850L, 230410L, 440L, 550L, 620L, 400L, 220L, 240L
       )
-      ext_ids <- utils::head(setdiff(featured_ids, base_ids), 15L)
+      ext_ids <- utils::head(setdiff(featured_ids, base_ids), 20L)
       if (length(ext_ids) > 0L) {
         b_res <- steamidx_batch_apps(runtime, ext_ids, currency = currency)
         api_status$used_remote <- TRUE
@@ -307,6 +335,10 @@ search_steam_catalog <- function(runtime, query, snapshot_games = NULL, catalog_
     i2 <- min(total_n, cur_page * page_size)
     combined[i1:i2, , drop = FALSE]
   } else combined
+
+  if (nrow(page_df) > 0L && any(page_df$source == "local_catalog")) {
+    page_df <- enrich_search_page_steamidx(runtime, page_df, currency = currency)
+  }
 
   list(
     query_kind = parsed$kind,
