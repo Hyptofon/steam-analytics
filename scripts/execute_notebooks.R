@@ -82,15 +82,6 @@ if (length(miss_src) > 0L) {
   stop("У notebooks/ бракує обов'язкових канонічних Notebook: ", paste(miss_src, collapse = ", "), call. = FALSE)
 }
 
-norm_cmp <- function(p) {
-  np <- normalizePath(p, winslash = "/", mustWork = FALSE)
-  np <- sub("/+$", "", np)
-  if (.Platform$OS.type == "windows") tolower(np) else np
-}
-is_same_or_under <- function(cand, parent) {
-  cand == parent || startsWith(cand, paste0(parent, "/"))
-}
-
 # Ізольоване виконання: ЗАВЖДИ виконуємо копії 6 канонічних Notebook поза вихідними notebooks/ і чужими запусками (B8).
 work_nb_dir <- if (!is.null(out_dir) && nzchar(out_dir)) {
   out_dir
@@ -102,34 +93,12 @@ work_nb_dir <- if (!is.null(out_dir) && nzchar(out_dir)) {
   file.path(tempdir(), paste0("steam_nb_work_", Sys.getpid()))
 }
 
-out_cmp <- norm_cmp(work_nb_dir)
-for (bad_p in list(
-  list(p = src_nb_dir, lbl = "канонічні notebooks/"),
-  list(p = file.path(root, "data"), lbl = "data/ (сирі дані та snapshots)"),
-  list(p = file.path(root, "reports"), lbl = "reports/"),
-  list(p = file.path(root, "outputs", "published_research.json"), lbl = "published_research.json")
-)) {
-  bp_cmp <- norm_cmp(bad_p$p)
-  if (is_same_or_under(out_cmp, bp_cmp) || is_same_or_under(bp_cmp, out_cmp)) {
-    stop("Заборонений шлях --out-dir: може перезаписати ", bad_p$lbl, " (", work_nb_dir, ").", call. = FALSE)
-  }
-}
-
-res_root_cmp <- norm_cmp(file.path(root, "outputs", "research"))
-if (is_same_or_under(out_cmp, res_root_cmp)) {
-  allowed_sub <- if (!is.null(analysis_dir) && nzchar(analysis_dir)) norm_cmp(file.path(analysis_dir, "executed_notebooks")) else ""
-  if (!nzchar(allowed_sub) || !identical(out_cmp, allowed_sub)) {
-    stop("Заборонений --out-dir усередині outputs/research/ поза ізольованою підпапкою executed_notebooks поточного запуску: ",
-         work_nb_dir, call. = FALSE)
-  }
-}
-
-if (!is.null(out_dir) && nzchar(out_dir) && dir.exists(work_nb_dir)) {
-  existing_nbs <- list.files(work_nb_dir, pattern = "\\.ipynb$", full.names = TRUE)
-  if (length(existing_nbs) > 0L) {
-    stop("Цільова директорія --out-dir уже містить виконані .ipynb файли інших запусків: ", work_nb_dir, call. = FALSE)
-  }
-}
+validate_notebook_out_dir(
+  work_nb_dir = work_nb_dir,
+  root = root,
+  analysis_dir = analysis_dir,
+  read_only_bundle = read_only_bundle
+)
 
 ensure_dir(work_nb_dir)
 target_nbs <- file.path(work_nb_dir, EXPECTED_CANONICAL_NOTEBOOKS)
