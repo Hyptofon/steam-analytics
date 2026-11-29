@@ -15,7 +15,7 @@ Dashboard V2 **повністю прибирає старий перемикач
    - резервний канал без ключа Steam Index: офіційні Steam Storefront API (`appdetails`, агрегат відгуків) та Steam Web API (`GetNumberOfCurrentPlayers`) через `R/providers/steam_live_adapter.R`;
    - якщо зовнішній API тимчасово недоступний або ключ відсутній, провайдери працюють через локальний атомарний `.rds` кеш (`outputs/cache/intelligence/`, у `.gitignore`) та/або офлайн-профіль із нашого snapshot (для ігор із вибірки).
 
-## 2. П'ять робочих просторів (`dashboard/modules/`)
+## 2. Чотири робочі простори (`dashboard/modules/`)
 
 | Вкладка | Модуль | Джерело даних | Основні можливості |
 |---|---|---|---|
@@ -23,7 +23,8 @@ Dashboard V2 **повністю прибирає старий перемикач
 | **Game Explorer** | `game_explorer.R` | Пошук: Steam Index `/v1/search` + локальна вибірка `10k` + `catalog.csv` + прямий `AppID` / Steam URL | Пошук довільних ігор Steam за назвою, `AppID` або посиланням, пагінація, фільтри типу/охоплення/валюти, швидкий перехід у **Game Intelligence** або додавання до **Comparison Lab** |
 | **Game Intelligence** | `game_intelligence.R` | Steam Index + Steam API fallback + snapshot (для benchmark) | Повна картка гри з 6 суб-вкладками: **Overview**, **Players** (одночасний онлайн), **Prices** (Step Chart + регіональні валюти), **Reviews** (накопичені відгуки і частка позитивних), **Events** (цінові події + PICS білди/метадані), **Market Benchmark** (перцентиль у вибірці 10 000 і порівняння snapshot vs сьогодні) |
 | **Comparison Lab** | `comparison_lab.R` | Steam Index batch/history + Steam API fallback | Порівняння 2–5 ігор (додавання, видалення, зміна базової гри `↑`), фіксовані кольори, абсолютні значення / індекс `база = 100` / фасети, детерміноване аналітичне резюме |
-| **Research Lab** | `research_lab.R` | Опублікований research bundle (read-only) | Вердикти гіпотез `H1–H3`, Table 4 (`A_all` і `B_paid`), регресійні моделі `M1–M3F`, перевірки стійкості `R1–R10`, post-hoc діагностика та наукові обмеження |
+
+> Формальні статистичні висновки (`H1–H3`, Table 4, OLS/робастність `R1–R10`, post-hoc діагностика) винесено окремо в науковий звіт `reports/Report.html`, презентацію `presentation/presentation.html` і ноутбуки `notebooks/00..05.ipynb`, щоб дашборд залишався сфокусованим аналітичним застосунком.
 
 ## 3. Структура модулів V2
 
