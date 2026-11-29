@@ -305,10 +305,24 @@ test_that("Dashboard V2: Research Context ізольований від живи
     list(appId = 730L, name = "Counter-Strike 2", type = "game", isFree = TRUE,
          players = list(current = 900000), price = list(currency = "USD", initialPrice = 0, finalPrice = 0, discountPercent = 0))
   )), provider = "steamidx", endpoint = "/v1/apps", cache_dir = rt_off$cache_dir)
+  det_key <- intel_cache_key("steamidx", "/v1/apps/377160", list())
+  intel_cache_set(det_key, list(data = list(
+    appId = 377160L, developers = list("Bethesda Game Studios"), releaseDate = "2015-11-10"
+  )), provider = "steamidx", endpoint = "/v1/apps/377160", cache_dir = rt_off$cache_dir)
+
   res_enriched <- search_steam_catalog(rt_off, "", snapshot_games = snap_mini, catalog_df = cat_mini, scope_filter = "outside_only")
   expect_true(all(res_enriched$items$type == "game"))
   expect_true(all(res_enriched$items$source == "steamidx"))
   expect_true(all(is.finite(res_enriched$items$current_players)))
+  f4_row <- res_enriched$items[res_enriched$items$appid == 377160L, , drop = FALSE]
+  expect_equal(f4_row$developer, "Bethesda Game Studios")
+  expect_equal(f4_row$release_year, 2015L)
+
+  # Перевірка, що немає штучного ліміту 100/120 при перегляді вибірки чи зовнішнього каталогу
+  res_r_only <- search_steam_catalog(rt_off, "", snapshot_games = snap_mini, catalog_df = cat_mini, scope_filter = "research_only")
+  expect_equal(res_r_only$total_matches, 2L)
+  res_all_cnt <- search_steam_catalog(rt_off, "", snapshot_games = snap_mini, catalog_df = cat_mini, scope_filter = "all")
+  expect_equal(res_all_cnt$total_matches, 4L)
 
   ge_txt <- paste(readLines(file.path(root, "dashboard", "modules", "game_explorer.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
   expect_true(grepl("order = list()", ge_txt, fixed = TRUE))
