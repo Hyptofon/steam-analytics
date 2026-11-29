@@ -13,7 +13,11 @@ new_intel_runtime <- function(root = project_root(), cache_dir = NULL) {
   env$cache_dir <- cache_dir %||% intel_cache_root(env$root)
   env$inflight <- new.env(parent = emptyenv())
   env$rate <- list(
-    steamidx = list(limit = 1440L, remaining = NA_integer_, reset_sec = NA_integer_, updated_utc = NA_character_)
+    steamidx = list(
+      limit = 1440L, remaining = NA_integer_, reset_sec = NA_integer_,
+      updated_utc = NA_character_, exhausted_until = NULL,
+      minute_limit = 60L, recent_epochs = numeric(0)
+    )
   )
   env$last_error <- NULL
   steamidx_k <- Sys.getenv("STEAM_INDEX_API_KEY", "")
@@ -77,6 +81,42 @@ intel_http_get_json <- function(runtime, provider, url, query = list(), headers 
   assign(ckey, TRUE, envir = runtime$inflight)
   on.exit(if (exists(ckey, envir = runtime$inflight, inherits = FALSE)) rm(list = ckey, envir = runtime$inflight), add = TRUE)
 
+  # Pre-flight контроль локального бюджету квоти (не надсилаємо запит при вичерпаному ліміті)
+  if (identical(provider, "steamidx")) {
+    now_t <- Sys.time()
+    now_ep <- as.numeric(now_t)
+    rl_state <- runtime$rate$steamidx
+    budget_msg <- NULL
+    if (!is.null(rl_state$exhausted_until) && now_t < rl_state$exhausted_until) {
+      wait_s <- max(1L, as.integer(ceiling(as.numeric(difftime(rl_state$exhausted_until, now_t, units = "secs")))))
+      budget_msg <- sprintf("Денну/хвилинну квоту Steam Index вичерпано (скидання через ~%d с).", wait_s)
+    } else if (!is.na(rl_state$remaining) && rl_state$remaining <= 0L) {
+      budget_msg <- "Денну квоту Steam Index вичерпано (remaining = 0)."
+    } else {
+      rec_ep <- rl_state$recent_epochs[rl_state$recent_epochs >= (now_ep - 60)]
+      runtime$rate$steamidx$recent_epochs <- rec_ep
+      if (length(rec_ep) >= (rl_state$minute_limit %||% 60L)) {
+        budget_msg <- "Локальний хвилинний ліміт (60 зап./хв) тимчасово досягнуто."
+      }
+    }
+    if (!is.null(budget_msg)) {
+      stale_hit <- intel_cache_get(ckey, cache_dir = runtime$cache_dir, ttl_seconds = ttl_seconds, allow_stale = TRUE)
+      if (isTRUE(stale_hit$hit)) {
+        return(list(
+          ok = TRUE, status = "stale_cache", http_status = 429L, source = provider,
+          from_cache = TRUE, is_stale = TRUE, fetched_utc = stale_hit$fetched_utc,
+          data = stale_hit$data, error_code = "rate_limit_budget_exhausted", message = budget_msg
+        ))
+      }
+      return(list(
+        ok = FALSE, status = "rate_limit_budget_exhausted", http_status = 429L, source = provider,
+        from_cache = FALSE, is_stale = FALSE, fetched_utc = NA_character_,
+        data = NULL, error_code = "rate_limit_budget_exhausted", message = budget_msg
+      ))
+    }
+    runtime$rate$steamidx$recent_epochs <- c(runtime$rate$steamidx$recent_epochs, now_ep)
+  }
+
   attempt <- 0L
   last_err <- list(code = "network_error", status = NA_integer_, message = "Не вдалося виконати запит")
 
@@ -110,6 +150,12 @@ intel_http_get_json <- function(runtime, provider, url, query = list(), headers 
       if (!is.na(rl_rem)) runtime$rate$steamidx$remaining <- rl_rem
       if (!is.na(rl_rst)) runtime$rate$steamidx$reset_sec <- rl_rst
       runtime$rate$steamidx$updated_utc <- utc_iso()
+      if (!is.na(rl_rem) && rl_rem <= 0L) {
+        rst_wait <- if (!is.na(rl_rst) && rl_rst > 0L) rl_rst else 3600L
+        runtime$rate$steamidx$exhausted_until <- Sys.time() + rst_wait
+      } else if (!is.na(rl_rem) && rl_rem > 0L) {
+        runtime$rate$steamidx$exhausted_until <- NULL
+      }
     }
 
     if (st >= 200L && st < 300L) {
@@ -132,6 +178,11 @@ intel_http_get_json <- function(runtime, provider, url, query = list(), headers 
       err_code <- err_json$error$code %||% "rate_limited"
       err_msg <- err_json$error$message %||% sprintf("Перевищено ліміт запитів (HTTP 429)")
       last_err <- list(code = err_code, status = 429L, message = redact_header_secrets(err_msg))
+      if (identical(provider, "steamidx")) {
+        blk_sec <- if (is.finite(ra) && ra > 0) ra else if (identical(err_code, "daily_limit_reached")) 3600 else 60
+        runtime$rate$steamidx$exhausted_until <- Sys.time() + blk_sec
+        if (identical(err_code, "daily_limit_reached")) runtime$rate$steamidx$remaining <- 0L
+      }
       # Не чекаємо довго, якщо це добовий ліміт або Retry-After > 3 секунд у інтерактивній UI-сесії
       if (!identical(err_code, "daily_limit_reached") && is.finite(ra) && ra > 0 && ra <= 3 && attempt <= max_retries) {
         Sys.sleep(ra)
