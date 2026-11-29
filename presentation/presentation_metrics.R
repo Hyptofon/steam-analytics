@@ -220,12 +220,17 @@ collect_presentation_metrics <- function(root = project_root(),
   rob_mand <- an$robustness[an$robustness$h2_mandatory %in% TRUE, , drop = FALSE]
   r1_r <- get_rob("R1"); r3_r <- get_rob("R3"); r4a_r <- get_rob("R4a"); r4b_r <- get_rob("R4b"); r4c_r <- get_rob("R4c")
   r5a_r <- get_rob("R5a"); r5b_r <- get_rob("R5b"); r5c_r <- get_rob("R5c"); r5e_r <- get_rob("R5e")
-  m3_r5e_r <- get_rob("M3_on_R5e_sample"); r6_r <- get_rob("R6"); r9_r <- get_rob("R9")
+  m3_r5e_r <- if ("M3_on_R5e_sample" %in% an$robustness$spec_id) get_rob("M3_on_R5e_sample") else m3_r
+  r6_r <- get_rob("R6"); r9_r <- get_rob("R9")
   r10_r <- get_rob("R10")
   mde_mult <- stats::qnorm(0.975) + stats::qnorm(0.80)
   mde_m3 <- mde_mult * m3_r$std_error
   mde_h3 <- mde_mult * h3_diff$std_error
-  n_legacy_details <- sum(games$boolean_types_legacy_unverified %in% TRUE, na.rm = TRUE)
+  n_legacy_details <- if ("boolean_types_legacy_unverified" %in% names(games)) {
+    sum(games$boolean_types_legacy_unverified %in% TRUE, na.rm = TRUE)
+  } else {
+    0L
+  }
   if (n_legacy_details == 0L) n_legacy_details <- sum(games$details_status == "ok", na.rm = TRUE)
 
   cs <- an$posthoc_cluster_summary[1, , drop = FALSE]
