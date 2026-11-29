@@ -75,6 +75,137 @@ git_is_dirty <- function(root) {
   length(out[nzchar(out)]) > 0L
 }
 
+capture_git_state <- function(root = project_root()) {
+  list(
+    commit = if (exists("git_commit_or_unknown", mode = "function")) git_commit_or_unknown(root) else "unknown",
+    dirty = git_is_dirty(root)
+  )
+}
+
+resolve_path_strict <- function(path) {
+  if (is.null(path) || !is.character(path) || length(path) != 1L || is.na(path) || !nzchar(trimws(path))) {
+    stop("Порожній або некоректний шлях.", call. = FALSE)
+  }
+  p <- gsub("\\\\", "/", trimws(path))
+  is_abs <- startsWith(p, "/") || grepl("^[A-Za-z]:(/|$)", p)
+  if (!is_abs) {
+    wd <- normalizePath(getwd(), winslash = "/", mustWork = TRUE)
+    p <- paste0(sub("/+$", "", wd), "/", p)
+  }
+  if (grepl("^[A-Za-z]:", p)) {
+    prefix <- substr(p, 1L, 2L)
+    rest <- substring(p, 3L)
+    cur <- paste0(prefix, "/")
+  } else {
+    prefix <- "/"
+    rest <- sub("^/+", "", p)
+    cur <- "/"
+  }
+  parts <- strsplit(rest, "/", fixed = TRUE)[[1]]
+  for (seg in parts) {
+    if (!nzchar(seg) || identical(seg, ".")) next
+    if (identical(seg, "..")) {
+      if (file.exists(cur) || dir.exists(cur)) {
+        cur <- normalizePath(cur, winslash = "/", mustWork = TRUE)
+      }
+      nxt <- dirname(cur)
+      if (nzchar(nxt)) cur <- nxt
+      next
+    }
+    cur <- if (endsWith(cur, "/")) paste0(cur, seg) else paste0(cur, "/", seg)
+    if (file.exists(cur) || dir.exists(cur)) {
+      cur <- normalizePath(cur, winslash = "/", mustWork = TRUE)
+    }
+  }
+  cur <- sub("/+$", "", cur)
+  if (.Platform$OS.type == "windows") tolower(cur) else cur
+}
+
+is_same_or_under_path <- function(cand, parent) {
+  cand == parent || startsWith(cand, paste0(parent, "/"))
+}
+
+validate_notebook_out_dir <- function(work_nb_dir,
+                                      root = project_root(),
+                                      analysis_dir = NULL,
+                                      read_only_bundle = FALSE) {
+  raw_parts <- strsplit(gsub("\\\\", "/", trimws(work_nb_dir %||% "")), "/", fixed = TRUE)[[1]]
+  if (any(raw_parts == "..")) {
+    stop("Заборонений шлях --out-dir містить відносний перехід '..': ", work_nb_dir, call. = FALSE)
+  }
+  out_real <- resolve_path_strict(work_nb_dir)
+  root_real <- resolve_path_strict(root)
+
+  forbidden <- list(
+    list(p = file.path(root_real, "notebooks"), lbl = "канонічні notebooks/"),
+    list(p = file.path(root_real, "data"), lbl = "data/ (сирі дані та snapshots)"),
+    list(p = file.path(root_real, "reports"), lbl = "reports/"),
+    list(p = file.path(root_real, "outputs", "published_research.json"), lbl = "published_research.json")
+  )
+  for (item in forbidden) {
+    bp <- resolve_path_strict(item$p)
+    if (is_same_or_under_path(out_real, bp) || is_same_or_under_path(bp, out_real)) {
+      stop("Заборонений шлях --out-dir: може перезаписати ", item$lbl, " (", work_nb_dir, ").", call. = FALSE)
+    }
+  }
+
+  res_root_real <- resolve_path_strict(file.path(root_real, "outputs", "research"))
+  adir_real <- if (!is.null(analysis_dir) && nzchar(analysis_dir)) resolve_path_strict(analysis_dir) else ""
+  adir_is_sealed <- FALSE
+  if (nzchar(adir_real) && dir.exists(adir_real)) {
+    mf_cand <- file.path(adir_real, "analysis_manifest.json")
+    mf_obj <- if (file.exists(mf_cand)) tryCatch(jsonlite::fromJSON(mf_cand, simplifyVector = FALSE), error = function(e) NULL) else NULL
+    adir_is_sealed <- file.exists(file.path(adir_real, "SEALED.txt")) ||
+      (!is.null(mf_obj) && identical(mf_obj$lifecycle_state, "PUBLISHED"))
+  }
+
+  if (isTRUE(read_only_bundle)) {
+    if (is_same_or_under_path(out_real, res_root_real) || is_same_or_under_path(res_root_real, out_real)) {
+      stop("Заборонений --out-dir у режимі --read-only-bundle: запис усередині outputs/research/ заборонено (",
+           work_nb_dir, ").", call. = FALSE)
+    }
+    if (nzchar(adir_real) && (is_same_or_under_path(out_real, adir_real) || is_same_or_under_path(adir_real, out_real))) {
+      stop("Заборонений --out-dir у режимі --read-only-bundle: запис усередині analysis_dir заборонено (",
+           work_nb_dir, ").", call. = FALSE)
+    }
+  } else {
+    if (nzchar(adir_real) && isTRUE(adir_is_sealed) &&
+        (is_same_or_under_path(out_real, adir_real) || is_same_or_under_path(adir_real, out_real))) {
+      stop("Заборонений запис у запечатаний PUBLISHED bundle (використайте --read-only-bundle і --out-dir поза bundle): ",
+           work_nb_dir, call. = FALSE)
+    }
+    if (is_same_or_under_path(out_real, res_root_real) || is_same_or_under_path(res_root_real, out_real)) {
+      allowed_sub <- if (nzchar(adir_real)) resolve_path_strict(file.path(adir_real, "executed_notebooks")) else ""
+      if (!nzchar(allowed_sub) || !identical(out_real, allowed_sub)) {
+        stop("Заборонений --out-dir усередині outputs/research/ поза ізольованою підпапкою executed_notebooks поточного запуску: ",
+             work_nb_dir, call. = FALSE)
+      }
+    }
+  }
+
+  anc <- out_real
+  repeat {
+    if (dir.exists(anc)) {
+      mf_a <- file.path(anc, "analysis_manifest.json")
+      mf_o <- if (file.exists(mf_a)) tryCatch(jsonlite::fromJSON(mf_a, simplifyVector = FALSE), error = function(e) NULL) else NULL
+      if (file.exists(file.path(anc, "SEALED.txt")) || (!is.null(mf_o) && identical(mf_o$lifecycle_state, "PUBLISHED"))) {
+        stop("Заборонений запис усередині запечатаної директорії: ", anc, call. = FALSE)
+      }
+    }
+    parent_a <- dirname(anc)
+    if (identical(parent_a, anc)) break
+    anc <- parent_a
+  }
+
+  if (dir.exists(out_real)) {
+    existing_nbs <- list.files(out_real, pattern = "\\.ipynb$", full.names = TRUE)
+    if (length(existing_nbs) > 0L) {
+      stop("Цільова директорія вже містить виконані .ipynb файли інших запусків: ", work_nb_dir, call. = FALSE)
+    }
+  }
+  out_real
+}
+
 list_research_snapshots <- function(root = project_root()) {
   snap_root <- file.path(root, "data", "snapshots")
   empty <- data.frame(snapshot_id = character(), path = character(), snapshot_kind = character(),
