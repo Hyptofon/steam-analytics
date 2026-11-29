@@ -1,5 +1,30 @@
 # Робочий простір 02: Game Explorer — універсальний пошук будь-якої доступної гри Steam.
 
+# Формує таблицю результатів пошуку, приховуючи колонки Розробник/Рік, якщо для поточної сторінки вони всі порожні.
+format_explorer_table_df <- function(df) {
+  out <- data.frame(
+    AppID = df$appid,
+    `Назва` = df$name,
+    `Тип` = df$type,
+    `Вибірка` = ifelse(df$in_research_sample, "У вибірці 10k", "Поза вибіркою"),
+    stringsAsFactors = FALSE,
+    check.names = FALSE
+  )
+  has_dev <- "developer" %in% names(df) && any(!is.na(df$developer) & nzchar(trimws(as.character(df$developer))))
+  has_yr  <- "release_year" %in% names(df) && any(is.finite(df$release_year))
+  if (has_dev) {
+    out[["Розробник"]] <- ifelse(!is.na(df$developer) & nzchar(trimws(df$developer)), df$developer, "—")
+  }
+  if (has_yr) {
+    out[["Рік"]] <- ifelse(is.na(df$release_year), "—", as.character(df$release_year))
+  }
+  out[["Ціна"]] <- vapply(seq_len(nrow(df)), function(i) fmt_currency_val(df$final_price[i], df$currency[i], df$price_state[i]), character(1))
+  out[["Знижка"]] <- ifelse(is.na(df$discount_percent) | df$discount_percent == 0L, "—", paste0("-", df$discount_percent, "%"))
+  out[["Онлайн"]] <- ifelse(is.na(df$current_players), "—", fmt_int(df$current_players))
+  out[["Джерело"]] <- df$source
+  out
+}
+
 game_explorer_ui <- function(id) {
   ns <- NS(id)
   tagList(
@@ -39,8 +64,18 @@ game_explorer_ui <- function(id) {
       ),
       div(
         class = "si-attribution",
-        span("Пошук поза вибіркою використовує локальний індекс і ", tags$a(href = "https://steamidx.com", target = "_blank", "Data from Steam Index"), " · «Розробник / Рік» для зовнішніх ігор доступні при пошуку за назвою або після відкриття у Game Intelligence (batch API не повертає ці поля)."),
+        span("Джерела: локальний індекс Steam + ", tags$a(href = "https://steamidx.com", target = "_blank", "Data from Steam Index")),
         textOutput(ns("provider_note"), inline = TRUE)
+      ),
+      div(
+        class = "si-scope-banner mt-3 mb-0",
+        tags$div(strong("Обмеження API та економія квоти запитів:")),
+        tags$div(
+          class = "small text-muted mt-1",
+          "• У перегляді «Поза вибіркою» груповий запит Steam Index (/v1/apps?ids=…) підтягує лише тип, ціну, знижку та поточний онлайн, але не містить полів «Розробник» і «Рік». Щоб не витрачати зайві токени квоти (ліміт 1 440 запитів/добу та 60/хв) по 20 окремих запитів на кожну сторінку, порожні колонки «Розробник / Рік» автоматично приховуються. Вони доступні у вибірці 10k, при текстовому пошуку за назвою або після відкриття гри в «03. Game Intelligence».",
+          tags$br(),
+          "• Зафіксована наукова вибірка 10 000 ігор за протоколом v1.0.2 містить виключно випущені ігри (type = game). Для пошуку DLC, демо або інструментів використовуйте контекст «Весь Steam + каталог» або «Лише поза вибіркою»."
+        )
       )
     )
   )
@@ -122,20 +157,11 @@ game_explorer_server <- function(id, runtime, ctx_rv, catalog_rv, external_query
     output$table <- renderDT({
       r <- search_res()
       df <- r$items
+      if (nrow(df) == 0L && identical(input$scope_filter, "research_only") && (input$type_filter %||% "all") %in% c("dlc", "demo", "tool")) {
+        validate(need(FALSE, "У науковій вибірці 10 000 ігор містяться лише випущені ігри (type = game). Перемкніть «Контекст» на «Весь Steam + каталог» або «Лише поза вибіркою»."))
+      }
       validate(need(nrow(df) > 0, "За цим запитом нічого не знайдено. Спробуйте іншу назву, числовий AppID або URL Steam."))
-      disp <- data.frame(
-        AppID = df$appid,
-        Назва = df$name,
-        Тип = df$type,
-        Вибірка = ifelse(df$in_research_sample, "У вибірці 10k", "Поза вибіркою"),
-        Розробник = ifelse(nzchar(df$developer), df$developer, "—"),
-        Рік = ifelse(is.na(df$release_year), "—", as.character(df$release_year)),
-        Ціна = vapply(seq_len(nrow(df)), function(i) fmt_currency_val(df$final_price[i], df$currency[i], df$price_state[i]), character(1)),
-        Знижка = ifelse(is.na(df$discount_percent) | df$discount_percent == 0L, "—", paste0("-", df$discount_percent, "%")),
-        Онлайн = ifelse(is.na(df$current_players), "—", fmt_int(df$current_players)),
-        Джерело = df$source,
-        stringsAsFactors = FALSE
-      )
+      disp <- format_explorer_table_df(df)
       DT::datatable(disp, selection = "single", class = "compact stripe hover",
                     options = list(dom = "t", paging = FALSE, scrollX = TRUE, order = list()), rownames = FALSE)
     })
