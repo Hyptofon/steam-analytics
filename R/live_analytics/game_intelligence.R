@@ -240,14 +240,16 @@ summarize_price_analytics <- function(ph_res, cur_prices_df, target_currency = "
 }
 
 summarize_review_analytics <- function(rh_res, profile) {
+  tot_p <- suppressWarnings(as.numeric(profile$total_reviews %||% NA_real_))
+  pct_p <- if (is.finite(tot_p) && tot_p > 0) profile$positive_percent %||% NA_real_ else NA_real_
   if (is.null(rh_res) || !isTRUE(rh_res$ok) || is.null(rh_res$df) || nrow(rh_res$df) == 0L) {
     return(list(
       available = FALSE,
       status = rh_res$status %||% "unavailable",
-      total = profile$total_reviews %||% NA_real_,
+      total = tot_p,
       positive = profile$positive_reviews %||% NA_real_,
       negative = profile$negative_reviews %||% NA_real_,
-      positive_percent = profile$positive_percent %||% NA_real_,
+      positive_percent = pct_p,
       net_change_total = NA_real_,
       pct_delta_pos_share = NA_real_,
       n_points = 0L,
@@ -263,13 +265,18 @@ summarize_review_analytics <- function(rh_res, profile) {
     100 * (last_r$positive_share - first_r$positive_share)
   } else NA_real_
 
+  tot_out <- profile$total_reviews %||% last_r$total_reviews
+  pct_out <- if (is.finite(tot_out %||% NA_real_) && tot_out > 0) {
+    pct_p %||% (100 * last_r$positive_share)
+  } else NA_real_
+
   list(
     available = TRUE,
     status = rh_res$status,
-    total = profile$total_reviews %||% last_r$total_reviews,
+    total = tot_out,
     positive = profile$positive_reviews %||% last_r$positive,
     negative = profile$negative_reviews %||% last_r$negative,
-    positive_percent = profile$positive_percent %||% (100 * last_r$positive_share),
+    positive_percent = pct_out,
     net_change_total = net_tot,
     pct_delta_pos_share = d_share,
     period_start = first_r$at_iso,
