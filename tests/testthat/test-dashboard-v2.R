@@ -1,0 +1,257 @@
+# Юніт- та регресійні тести Dashboard V2 (STEAM INTELLIGENCE PLATFORM).
+# Повністю детерміновані та офлайн-безпечні (без живих мережевих викликів і без запуску Shiny UI).
+
+load_intel_for_tests <- function() {
+  root <- project_root()
+  source(file.path(root, "dashboard", "R", "helpers.R"), encoding = "UTF-8")
+  for (sd in c("storage", "providers", "live_analytics")) {
+    fs <- sort(list.files(file.path(root, "R", sd), pattern = "\\.R$", full.names = TRUE))
+    for (f in fs) source(f, encoding = "UTF-8")
+  }
+  invisible(root)
+}
+
+test_that("Dashboard V2: parse_steam_query, validate_intel_url та redact_header_secrets працюють безпечно", {
+  load_intel_for_tests()
+
+  expect_equal(parse_steam_query("")$kind, "empty")
+  expect_equal(parse_steam_query("https://store.steampowered.com/app/377160/Fallout_4/")$appid, 377160L)
+  expect_equal(parse_steam_query("https://steamidx.com/app/730")$appid, 730L)
+  expect_equal(parse_steam_query("  233610  ")$appid, 233610L)
+  p_txt <- parse_steam_query("Fallout 4")
+  expect_equal(p_txt$kind, "text")
+  expect_equal(p_txt$text, "Fallout 4")
+
+  expect_true(validate_intel_url("https://public-api.steamidx.com/v1/usage"))
+  expect_true(validate_intel_url("https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/"))
+  expect_true(validate_intel_url("https://store.steampowered.com/api/appdetails"))
+  expect_error(validate_intel_url("http://public-api.steamidx.com/v1/usage"))
+  expect_error(validate_intel_url("https://evil.example.com/steal"))
+  expect_error(validate_intel_url(""))
+
+  old_k <- Sys.getenv("STEAM_INDEX_API_KEY", unset = NA_character_)
+  on.exit({
+    if (is.na(old_k)) Sys.unsetenv("STEAM_INDEX_API_KEY") else Sys.setenv(STEAM_INDEX_API_KEY = old_k)
+  }, add = TRUE)
+  Sys.setenv(STEAM_INDEX_API_KEY = "sk_test_secret_12345")
+  expect_equal(redact_header_secrets("Authorization: Bearer sk_test_secret_12345 ok"), "Authorization: Bearer [REDACTED] ok")
+
+  expect_equal(sanitize_text_plain("<b>Hello</b> &amp; &quot;Steam&quot;"), 'Hello & "Steam"')
+})
+
+test_that("Dashboard V2: нормалізація Steam Index (minor units, price_state, PICS-події)", {
+  load_intel_for_tests()
+
+  expect_equal(minor_to_major(1999), 19.99)
+  expect_equal(minor_to_major(0), 0)
+  expect_true(is.na(minor_to_major(NA)))
+
+  expect_equal(classify_price_state(TRUE, 0, 0, 0), "free_to_play")
+  expect_equal(classify_price_state(FALSE, 1999, 0, 100), "temporarily_free")
+  expect_equal(classify_price_state(FALSE, 1999, 999, 50), "paid")
+  expect_equal(classify_price_state(FALSE, NA, NA, 0), "missing_price")
+
+  ts <- parse_iso_utc(c("2026-11-29T04:04:56.906Z", "2026-11-29T05:00:00Z"))
+  expect_s3_class(ts, "POSIXct")
+  expect_equal(length(ts), 2L)
+  expect_true(all(!is.na(ts)))
+
+  ph_mock <- list(
+    ok = TRUE, currency = "USD", status = "ok", lowest_price = 4.99, lowest_at = "2026-10-01T00:00:00Z",
+    fetched_utc = "2026-11-29T10:00:00Z", is_stale = FALSE,
+    df = data.frame(
+      at_utc = as.POSIXct(c("2026-10-01 00:00:00", "2026-11-01 00:00:00"), tz = "UTC"),
+      at_iso = c("2026-10-01T00:00:00Z", "2026-11-01T00:00:00Z"),
+      initial_price = c(19.99, 19.99),
+      final_price = c(4.99, 19.99),
+      discount_percent = c(75L, 0L),
+      currency = c("USD", "USD"),
+      stringsAsFactors = FALSE
+    )
+  )
+  pr_sum <- summarize_price_analytics(ph_mock, NULL, "USD")
+  expect_true(pr_sum$available)
+  expect_equal(pr_sum$n_sales, 1L)
+  expect_equal(pr_sum$hist_min, 4.99)
+
+  ch_mock <- list(
+    ok = TRUE,
+    df = data.frame(
+      change_number = c(101L, 102L),
+      at_utc = as.POSIXct(c("2026-11-10 00:00:00", "2026-11-12 00:00:00"), tz = "UTC"),
+      at_iso = c("2026-11-10T00:00:00Z", "2026-11-12T00:00:00Z"),
+      path = c("depots.101.manifests.public", "common.store_tags.1"),
+      event_kind = c("build_or_depot", "metadata_or_store"),
+      stringsAsFactors = FALSE
+    )
+  )
+  ev <- build_game_timeline_events(ph_mock, ch_mock)
+  expect_equal(nrow(ev), 4L)
+  expect_true(any(grepl("PICS", ev$category)))
+  expect_true(any(grepl("метаданих", ev$category)))
+  expect_true(any(grepl("білду", ev$category)))
+
+  rh_mock <- list(
+    ok = TRUE, fetched_utc = "2026-11-29T10:00:00Z", is_stale = FALSE,
+    df = data.frame(
+      at_utc = as.POSIXct(c("2026-11-01 00:00:00", "2026-11-28 00:00:00"), tz = "UTC"),
+      at_iso = c("2026-11-01T00:00:00Z", "2026-11-28T00:00:00Z"),
+      total_reviews = c(1000, 1250),
+      positive = c(850, 1100),
+      negative = c(150, 150),
+      positive_share = c(0.85, 0.88),
+      stringsAsFactors = FALSE
+    )
+  )
+  rv_sum <- summarize_review_analytics(rh_mock, list(total_reviews = 1250, positive_reviews = 1100, negative_reviews = 150, positive_percent = 88))
+  expect_equal(rv_sum$net_change_total, 250)
+  expect_equal(round(rv_sum$pct_delta_pos_share, 2), 3)
+})
+
+test_that("Dashboard V2: атомарний TTL кеш підтримує hit, expiry та stale fallback без запису в snapshot", {
+  load_intel_for_tests()
+
+  cdir <- tempfile("intel_cache_")
+  on.exit(unlink(cdir, recursive = TRUE, force = TRUE), add = TRUE)
+
+  k <- intel_cache_key("steamidx", "/v1/apps/730", list(currency = "USD"))
+  expect_true(intel_cache_set(k, list(x = 42), provider = "steamidx", endpoint = "/v1/apps/730", cache_dir = cdir))
+
+  h1 <- intel_cache_get(k, cache_dir = cdir, ttl_seconds = 3600, allow_stale = FALSE)
+  expect_true(h1$hit)
+  expect_true(h1$fresh)
+  expect_false(h1$stale)
+  expect_equal(h1$data$x, 42)
+
+  # Примусово зістарюємо запис
+  fp <- intel_cache_path(cdir, k)
+  rec <- readRDS(fp)
+  rec$fetched_epoch <- as.numeric(Sys.time()) - 7200
+  saveRDS(rec, fp)
+
+  h_strict <- intel_cache_get(k, cache_dir = cdir, ttl_seconds = 60, allow_stale = FALSE)
+  expect_false(h_strict$hit)
+
+  h_stale <- intel_cache_get(k, cache_dir = cdir, ttl_seconds = 60, allow_stale = TRUE)
+  expect_true(h_stale$hit)
+  expect_false(h_stale$fresh)
+  expect_true(h_stale$stale)
+
+  stats <- intel_cache_stats(cdir)
+  expect_equal(stats$n_files, 1L)
+  expect_true(is.finite(stats$total_mb))
+  expect_false(is.na(stats$last_utc))
+})
+
+test_that("Dashboard V2: comparison_engine вирівнює ряди та індексує базу=100 без заповнення пропусків нулями", {
+  load_intel_for_tests()
+
+  d1 <- data.frame(
+    at_utc = as.POSIXct(c("2026-11-20 00:00:00", "2026-11-21 00:00:00", "2026-11-22 00:00:00"), tz = "UTC"),
+    players = c(100, 150, 200)
+  )
+  d2 <- data.frame(
+    at_utc = as.POSIXct(c("2026-11-21 00:00:00", "2026-11-22 00:00:00"), tz = "UTC"),
+    players = c(500, 250)
+  )
+
+  al_idx <- align_comparison_series(list("10" = d1, "20" = d2), "players", normalize_base100 = TRUE)
+  expect_true(al_idx$ok)
+  expect_true(al_idx$can_normalize)
+  expect_equal(al_idx$base_date, as.Date("2026-11-21"))
+  # Перевіряємо, що 2026-11-20 відсіяно при базовій даті 2026-11-21 і обидві гри мають 100 на базову дату
+  g1 <- al_idx$df[al_idx$df$appid == 10L, ]
+  g2 <- al_idx$df[al_idx$df$appid == 20L, ]
+  expect_equal(g1$plot_value[g1$day == as.Date("2026-11-21")], 100)
+  expect_equal(round(g1$plot_value[g1$day == as.Date("2026-11-22")], 2), round(100 * 200 / 150, 2))
+  expect_equal(g2$plot_value[g2$day == as.Date("2026-11-21")], 100)
+  expect_equal(g2$plot_value[g2$day == as.Date("2026-11-22")], 50)
+
+  # Несумісні дати -> не можемо нормалізувати в індекс 100
+  d3 <- data.frame(at_utc = as.POSIXct("2026-11-25 00:00:00", tz = "UTC"), players = 300)
+  al_no <- align_comparison_series(list("10" = d1, "30" = d3), "players", normalize_base100 = TRUE)
+  expect_false(al_no$can_normalize)
+
+  # Детерміноване резюме
+  mock_bundle <- list(
+    ok = TRUE,
+    app_ids = c(10L, 20L),
+    currency = "USD",
+    current_df = data.frame(
+      appid = c(10L, 20L),
+      name = c("Alpha", "Beta"),
+      current_players = c(200, 50),
+      final_price = c(9.99, 19.99),
+      currency = c("USD", "USD"),
+      is_free = c(FALSE, FALSE),
+      price_state = c("paid", "paid"),
+      positive_percent = c(90, 75),
+      total_reviews = c(1000, 500),
+      stringsAsFactors = FALSE
+    ),
+    players_map = list("10" = d1, "20" = d2)
+  )
+  bullets <- build_comparison_summary(mock_bundle)
+  expect_true(any(grepl("Alpha", bullets)))
+  expect_true(any(grepl("9.99", bullets)))
+})
+
+test_that("Dashboard V2: market_benchmark коректно рахує перцентилі, ties, NA та порівняння зі snapshot", {
+  load_intel_for_tests()
+
+  expect_equal(compute_percentile_rank(c(10, 20, 20, 30), 20), 50)
+  expect_true(is.na(compute_percentile_rank(c(10, 20), NA_real_)))
+  expect_true(is.na(compute_percentile_rank(numeric(0), 10)))
+
+  snap_df <- data.frame(
+    appid = 1:6,
+    name = paste("Game", 1:6),
+    in_analysis_base = rep(TRUE, 6),
+    price_status = c("paid", "paid", "paid", "paid", "free", "paid"),
+    is_free = c(FALSE, FALSE, FALSE, FALSE, TRUE, FALSE),
+    price_usd = c(5, 10, 15, 20, 0, 25),
+    total_reviews = c(100, 200, 500, 1000, 5000, 50),
+    positive_share = c(0.6, 0.7, 0.8, 0.9, 0.95, 0.5),
+    age_years = c(1, 3, 4, 6, 8, 12),
+    current_players = c(10, 20, 50, 100, 1000, 5),
+    genre_indie = c(TRUE, TRUE, FALSE, FALSE, TRUE, FALSE),
+    mode_group = c("Singleplayer", "Singleplayer", "Multiplayer", "Multiplayer", "Multiplayer", "Singleplayer"),
+    genres = c("Indie", "Indie", "Action", "Action", "Indie;Action", "RPG"),
+    stringsAsFactors = FALSE
+  )
+
+  prof <- list(
+    appid = 1L, name = "Game 1", is_free = FALSE, release_date = "2023-01-01",
+    total_reviews = 600, positive_percent = 85, current_players = 60, genres = c("Indie")
+  )
+  pr <- data.frame(currency = "USD", initial_price = 12, stringsAsFactors = FALSE)
+  bm <- benchmark_game_against_sample(
+    profile = prof,
+    prices_df = pr,
+    snapshot_games = snap_df,
+    snapshot_row = snap_df[1, , drop = FALSE],
+    peer_filters = list(indie = "indie")
+  )
+
+  expect_equal(bm$sample_total_n, 6L)
+  expect_equal(bm$peer_total_n, 3L)
+  expect_equal(nrow(bm$table), 5L)
+  expect_true(!is.null(bm$snapshot_comparison))
+  expect_equal(names(bm$snapshot_comparison), c("indicator", "snapshot_2026_11_28", "current_observed"))
+  expect_match(bm$disclaimer, "не рейтинг усього каталогу Steam")
+})
+
+test_that("Dashboard V2: Research Context ізольований від живих API і не містить старого Live Mode", {
+  root <- load_intel_for_tests()
+
+  # Перевірка реального опублікованого bundle (read-only)
+  ctx <- dashboard_load_published_context(root)
+  expect_true(ctx$ok)
+  expect_equal(ctx$snapshot_id, "snapshot_20261128_a7799fb0")
+  expect_equal(nrow(ctx$games), 10000L)
+
+  # Перевірка відсутності старого перемикача Live Mode / Research Mode у коді dashboard
+  dash_files <- list.files(file.path(root, "dashboard"), pattern = "\\.R$", recursive = TRUE, full.names = TRUE)
+  all_code <- unlist(lapply(dash_files, readLines, warn = FALSE, encoding = "UTF-8"))
+  expect_false(any(grepl("\\bapp_mode\\b|\\blive_status\\b|\\brefresh_snapshots\\b", all_code)))
+})
