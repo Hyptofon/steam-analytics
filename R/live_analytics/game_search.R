@@ -182,6 +182,8 @@ list_cached_outside_by_type <- function(runtime, base_ids, type_filter = "all", 
   files <- list.files(cdir, pattern = "\\.rds$", full.names = TRUE)
   if (!length(files)) return(data.frame())
 
+  now_ep <- as.numeric(Sys.time())
+  app_ttl <- as.numeric(if (exists("INTEL_CACHE_TTLS", inherits = TRUE)) (INTEL_CACHE_TTLS[["app"]] %||% 21600) else 21600)
   rows <- list()
   for (fp in files) {
     rec <- tryCatch(readRDS(fp), error = function(e) NULL)
@@ -194,6 +196,8 @@ list_cached_outside_by_type <- function(runtime, base_ids, type_filter = "all", 
       if (is.na(aid) || aid <= 0L || (aid %in% base_ids)) next
       tp <- as.character(d$type %||% "unknown")
       if (!identical(type_filter, "all") && !identical(tolower(tp), tolower(type_filter))) next
+      f_ep <- suppressWarnings(as.numeric(rec$fetched_epoch %||% NA_real_))
+      stale_flag <- !(is.finite(f_ep) && (now_ep - f_ep) <= app_ttl)
       pl <- d$players %||% list()
       rows[[length(rows) + 1L]] <- data.frame(
         appid = aid,
@@ -210,7 +214,7 @@ list_cached_outside_by_type <- function(runtime, base_ids, type_filter = "all", 
         in_research_sample = FALSE,
         source = "steamidx",
         fetched_utc = as.character(rec$fetched_utc %||% NA_character_),
-        is_stale = FALSE,
+        is_stale = stale_flag,
         stringsAsFactors = FALSE
       )
     }
@@ -268,7 +272,6 @@ fetch_remote_search_pages <- function(runtime, query_text, currency = "USD", tar
         st$next_cursor <- NULL
         break
       }
-      st$seen_cursors <- c(st$seen_cursors, cur_tok)
       pulls <- pulls + 1L
 
       rk <- steamidx_search(runtime, query_text, currency = currency, limit = 50L, cursor = cur_tok)
@@ -280,6 +283,7 @@ fetch_remote_search_pages <- function(runtime, query_text, currency = "USD", tar
         # Зберігаємо вже отримані сторінки і не зациклюємо cursor при тимчасовій помилці
         break
       }
+      st$seen_cursors <- c(st$seen_cursors, cur_tok)
       if (nrow(rk$items) > 0L) {
         new_rows <- rk$items[!(rk$items$appid %in% st$items$appid), , drop = FALSE]
         if (nrow(new_rows) > 0L) st$items <- rbind(st$items, new_rows)
