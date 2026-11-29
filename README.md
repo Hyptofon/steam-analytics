@@ -51,7 +51,7 @@ tests/testthat/            автоматизовані тести (у т.ч. te
 notebooks/                 канонічні 00_data_collection .. 05_robustness (.ipynb, R IRkernel)
 reports/                   науковий Quarto-звіт (report.qmd) і бібліографія (references.bib)
 presentation/              Quarto Reveal.js презентація (presentation.qmd), сценарій захисту (defense_notes.md) і Q&A (defense_qa.md)
-dashboard/                 Shiny + bslib + Plotly «STEAM INTELLIGENCE PLATFORM» (Market Overview, Game Explorer, Game Intelligence, Comparison Lab, Research Lab; читає published_research.json + Steam Index / Steam API on-demand)
+dashboard/                 Shiny + bslib + Plotly «STEAM INTELLIGENCE PLATFORM» (Market Overview, Game Explorer, Game Intelligence, Comparison Lab; читає published_research.json + Steam Index / Steam API on-demand)
 docs/                      DASHBOARD_V2, DELIVERY_GUIDE, PRESENTATION_PLAN, REQUIREMENTS, ROADMAP, REPLICATION_PROTOCOL,
                            INDEPENDENT_AUDIT, DATA_PROVENANCE, DATA_DICTIONARY, DESIGN, RUNBOOK, LITERATURE_REVIEW, VALIDATION
 outputs/                   metadata/ (independent_verification.csv, presentation_sources.csv), probe/, таблиці та ізольовані запуски
