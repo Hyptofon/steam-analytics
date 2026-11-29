@@ -119,9 +119,12 @@
   animation: accentGlowOnce 0.9s ease-out 0.48s 1 both;
 }
 
-/* Зберігаємо всі елементи видимими при prefers-reduced-motion або без JS */
+/* Зберігаємо всі елементи видимими при prefers-reduced-motion, не ламаючи геометричні transform Reveal.js */
 @media (prefers-reduced-motion: reduce) {
-  .reveal .slides section,
+  .reveal .slides section {
+    animation: none !important;
+    transition: none !important;
+  }
   .reveal.motion-active .slides section.present.anim-ready .anim-step-1,
   .reveal.motion-active .slides section.present.anim-ready .anim-step-2,
   .reveal.motion-active .slides section.present.anim-ready .anim-step-3,
