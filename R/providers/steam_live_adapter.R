@@ -59,9 +59,21 @@ steam_live_fetch_profile <- function(runtime, app_id, cfg = NULL) {
   }
 
   po <- d$price_overview
+  po_cur <- if (!is.null(po) && !is.null(po$currency) && nzchar(as.character(po$currency))) toupper(as.character(po$currency)) else NA_character_
+  actual_cur <- if (!is.na(po_cur)) po_cur else if (isTRUE(proj$is_free)) "USD" else NA_character_
   ini_m <- if (!is.null(po)) suppressWarnings(as.numeric(po$initial %||% NA_real_)) else if (isTRUE(proj$is_free)) 0 else NA_real_
   fin_m <- if (!is.null(po)) suppressWarnings(as.numeric(po$final %||% NA_real_)) else if (isTRUE(proj$is_free)) 0 else NA_real_
-  disc  <- if (!is.null(po)) suppressWarnings(as.integer(po$discount_percent %||% 0L)) else 0L
+  disc  <- if (!is.null(po)) suppressWarnings(as.integer(po$discount_percent %||% NA_integer_)) else if (isTRUE(proj$is_free)) 0L else NA_integer_
+
+  p_df <- if (!is.na(actual_cur) || isTRUE(proj$is_free)) {
+    data.frame(
+      appid = aid, currency = actual_cur %||% "USD", is_free = isTRUE(proj$is_free),
+      initial_price = minor_to_major(ini_m), final_price = minor_to_major(fin_m),
+      discount_percent = disc, price_state = classify_price_state(proj$is_free, ini_m, fin_m, disc),
+      discount_ends_at = NA_character_, changed_at = NA_character_,
+      source = "steam_api", fetched_utc = det_res$fetched_utc, stringsAsFactors = FALSE
+    )
+  } else data.frame()
 
   list(
     ok = TRUE, status = det_res$status, from_cache = det_res$from_cache, is_stale = det_res$is_stale,
@@ -102,12 +114,6 @@ steam_live_fetch_profile <- function(runtime, app_id, cfg = NULL) {
       last_change_number = NA_integer_,
       updated_at = det_res$fetched_utc
     ),
-    prices_df = data.frame(
-      appid = aid, currency = "USD", is_free = isTRUE(proj$is_free),
-      initial_price = minor_to_major(ini_m), final_price = minor_to_major(fin_m),
-      discount_percent = disc, price_state = classify_price_state(proj$is_free, ini_m, fin_m, disc),
-      discount_ends_at = NA_character_, changed_at = NA_character_,
-      source = "steam_api", fetched_utc = det_res$fetched_utc, stringsAsFactors = FALSE
-    )
+    prices_df = p_df
   )
 }
