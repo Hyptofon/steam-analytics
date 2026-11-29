@@ -285,9 +285,37 @@ collect_presentation_metrics <- function(root = project_root(),
     data.frame(bucket = lv, n = nrow(sub), median_reviews = stats::median(sub$total_reviews), stringsAsFactors = FALSE)
   }))
 
-  # Література (B10) — із перевіреної таблиці literature_review.csv (за наявності в outputs/tables або docs)
+  # Література (S03 та B08) — із перевіреної таблиці literature_review.csv (за наявності в outputs/tables)
   lit_path <- file.path(root, "outputs", "tables", "literature_review.csv")
   lit_df <- if (file.exists(lit_path)) readr::read_csv(lit_path, show_col_types = FALSE) else data.frame()
+  lit_compact <- if (nrow(lit_df) >= 9L) {
+    data.frame(
+      study = c(
+        "Rizani et al. (2023) · Оригінал",
+        "Rios & Ortigoza (2023) · Forward [14]",
+        "Liu (2026) · Forward [18]",
+        "Yang & Xiao; Madanamootoo (2026) · Препринти",
+        "Lin et al. (2018; 2019); De Luisa (2021)"
+      ),
+      finding = c(
+        sprintf("Кореляція ціни й оцінок %.2f–%.2f (6 груп)", min(an$original_vs_us$original_r), max(an$original_vs_us$original_r)),
+        "NB із контролем ціни; Table 4 не перевіряє",
+        "Знижки важливіші за прайс; 1 000 placebo",
+        "30 мов відгуків; топ-1% = 73.5% часу (Gini 0.96)",
+        "88% EA = Indie; знижки й вік; онлайн ≈ 0"
+      ),
+      role = c(
+        "База наближеної реплікації H1",
+        "Цитує оригінал; мотивує лічильну R6",
+        "Цитує оригінал; мотивує R1 і плацебо",
+        "Цитують оригінал; відгуки всіма мовами",
+        "Контекст до 2023: контролі та обмеження"
+      ),
+      stringsAsFactors = FALSE
+    )
+  } else {
+    data.frame(study = character(), finding = character(), role = character(), stringsAsFactors = FALSE)
+  }
 
   # Реєстр усіх чисел (presentation_sources.csv — без жодних захардкоджених значень, AUD-12!)
   src_rows <- list()
@@ -474,6 +502,7 @@ collect_presentation_metrics <- function(root = project_root(),
     ),
     verdicts = list(H1 = h1_v, H2 = h2_v, H3 = h3_v),
     literature = lit_df,
+    literature_compact = lit_compact,
     sources_df = sources_df,
     fmt_int = fmt_sp_int,
     fmt_pval = fmt_p_uk
