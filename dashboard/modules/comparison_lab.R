@@ -7,13 +7,13 @@ comparison_lab_ui <- function(id) {
       fill = FALSE, class = "mb-3",
       bslib::card_header("Панель порівняння 2–5 ігор Steam (незалежно від наявності у вибірці)"),
       div(
-        class = "row g-2 align-items-end mb-2",
+        class = "row g-2 align-items-end mb-2 si-filter-row",
         div(class = "col-md-3", numericInput(ns("add_appid"), "Додати гру за AppID:", value = NA_integer_, min = 1L)),
-        div(class = "col-md-2", actionButton(ns("add_btn"), "+ Додати", class = "btn btn-sm w-100", style = "background:#C9F54A;color:#141414;font-weight:700;")),
-        div(class = "col-md-2", selectInput(ns("currency"), "Валюта цін:", choices = c("USD", "UAH", "EUR"), selected = "USD")),
-        div(class = "col-md-2", selectInput(ns("range"), "Часове вікно:", choices = c("7 днів" = "7d", "30 днів" = "30d", "90 днів" = "90d", "1 рік" = "1y", "Уся історія" = "all"), selected = "30d")),
-        div(class = "col-md-2", selectInput(ns("scale_mode"), "Шкала рядів:", choices = c("Абсолютні значення" = "abs", "Індекс (база = 100)" = "idx100", "Small multiples" = "facets"))),
-        div(class = "col-md-1", actionButton(ns("clear_btn"), "Очистити", class = "btn btn-outline-danger btn-sm w-100"))
+        div(class = "col-md-2", actionButton(ns("add_btn"), "+ Додати", class = "btn btn-sm w-100", style = "background:#C9F54A;color:#141414;font-weight:700;height:38px;")),
+        div(class = "col-md-2", si_select_input(ns("currency"), "Валюта цін:", choices = c("USD", "UAH", "EUR"), selected = "USD")),
+        div(class = "col-md-2", si_select_input(ns("range"), "Часове вікно:", choices = c("7 днів" = "7d", "30 днів" = "30d", "90 днів" = "90d", "1 рік" = "1y", "Уся історія" = "all"), selected = "30d")),
+        div(class = "col-md-2", si_select_input(ns("scale_mode"), "Шкала рядів:", choices = c("Абсолютні значення" = "abs", "Індекс (база = 100)" = "idx100", "Small multiples" = "facets"))),
+        div(class = "col-md-1", actionButton(ns("clear_btn"), "Очистити", class = "btn btn-outline-danger btn-sm w-100", style = "height:38px;"))
       ),
       uiOutput(ns("chips_ui"))
     ),
