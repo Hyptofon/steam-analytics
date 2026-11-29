@@ -1,0 +1,151 @@
+# Порівняння довільної гри Steam із зафіксованою науковою вибіркою (10 000 ігор).
+# Ніколи не змішує зовнішню гру у вибірку дослідження і не видає перцентиль вибірки за рейтинг усього Steam.
+
+# Коректна обробка співпадінь (mid-rank ties) і суворий NA при недостатності даних.
+compute_percentile_rank <- function(ref_values, target_val) {
+  if (is.null(target_val) || length(target_val) != 1L || !is.finite(target_val)) return(NA_real_)
+  v <- ref_values[is.finite(ref_values)]
+  n <- length(v)
+  if (n < 1L) return(NA_real_)
+  100 * (sum(v < target_val) + 0.5 * sum(v == target_val)) / n
+}
+
+derive_game_benchmark_values <- function(profile, prices_df = NULL) {
+  usd_row <- if (!is.null(prices_df) && nrow(prices_df) > 0L) {
+    r <- prices_df[prices_df$currency == "USD", , drop = FALSE]
+    if (nrow(r) > 0L) r[1, , drop = FALSE] else NULL
+  } else NULL
+
+  price_usd <- if (isTRUE(profile$is_free)) 0 else if (!is.null(usd_row)) usd_row$initial_price else NA_real_
+  age_y <- if (!is.null(profile$release_date) && nzchar(profile$release_date)) {
+    dt <- suppressWarnings(as.Date(profile$release_date))
+    if (!is.na(dt)) as.numeric(Sys.Date() - dt) / 365.25 else NA_real_
+  } else NA_real_
+
+  pos_share <- if (is.finite(profile$positive_percent %||% NA_real_)) {
+    profile$positive_percent / 100
+  } else if (is.finite(profile$positive_reviews %||% NA_real_) && is.finite(profile$total_reviews %||% NA_real_) && profile$total_reviews > 0) {
+    profile$positive_reviews / profile$total_reviews
+  } else NA_real_
+
+  list(
+    price_usd = price_usd,
+    total_reviews = suppressWarnings(as.numeric(profile$total_reviews %||% NA_real_)),
+    positive_share = pos_share,
+    age_years = age_y,
+    current_players = suppressWarnings(as.numeric(profile$current_players %||% NA_real_)),
+    is_free = isTRUE(profile$is_free),
+    genres = profile$genres %||% character(0),
+    is_indie = any(tolower(profile$genres %||% character(0)) == "indie")
+  )
+}
+
+filter_benchmark_peers <- function(snapshot_games, genre = "all", age_band = "all",
+                                   indie = "all", mode_group = "all", biz = "all") {
+  df <- snapshot_games[snapshot_games$in_analysis_base %in% TRUE, , drop = FALSE]
+  if (nrow(df) == 0L) return(df)
+  if (!identical(genre, "all") && nzchar(genre)) {
+    gcol <- paste0("genre_", tolower(gsub("[^a-z0-9]+", "_", genre)))
+    if (gcol %in% names(df)) {
+      df <- df[df[[gcol]] %in% TRUE, , drop = FALSE]
+    } else if ("genres" %in% names(df)) {
+      df <- df[grepl(genre, df$genres, ignore.case = TRUE, fixed = TRUE), , drop = FALSE]
+    }
+  }
+  if (!identical(age_band, "all") && "age_years" %in% names(df)) {
+    a <- df$age_years
+    keep <- switch(
+      age_band,
+      "lt2" = !is.na(a) & a < 2,
+      "2_5" = !is.na(a) & a >= 2 & a < 5,
+      "5_10" = !is.na(a) & a >= 5 & a <= 10,
+      "gt10" = !is.na(a) & a > 10,
+      rep(TRUE, nrow(df))
+    )
+    df <- df[keep, , drop = FALSE]
+  }
+  if (identical(indie, "indie") && "genre_indie" %in% names(df)) df <- df[df$genre_indie %in% TRUE, , drop = FALSE]
+  if (identical(indie, "non_indie") && "genre_indie" %in% names(df)) df <- df[df$genre_indie %in% FALSE, , drop = FALSE]
+  if (!identical(mode_group, "all") && "mode_group" %in% names(df)) df <- df[df$mode_group %in% mode_group, , drop = FALSE]
+  if (identical(biz, "paid")) df <- df[df$price_status %in% "paid" & is.finite(df$price_usd) & df$price_usd > 0, , drop = FALSE]
+  if (identical(biz, "free")) df <- df[df$is_free %in% TRUE, , drop = FALSE]
+  df
+}
+
+benchmark_game_against_sample <- function(profile, prices_df, snapshot_games,
+                                          snapshot_row = NULL,
+                                          peer_filters = list(genre = "all", age_band = "all", indie = "all", mode_group = "all", biz = "all")) {
+  base_df <- snapshot_games[snapshot_games$in_analysis_base %in% TRUE, , drop = FALSE]
+  peer_df <- filter_benchmark_peers(
+    base_df,
+    genre = peer_filters$genre %||% "all",
+    age_band = peer_filters$age_band %||% "all",
+    indie = peer_filters$indie %||% "all",
+    mode_group = peer_filters$mode_group %||% "all",
+    biz = peer_filters$biz %||% "all"
+  )
+
+  vals <- derive_game_benchmark_values(profile, prices_df)
+
+  eval_metric <- function(metric_lbl, val, col_name, paid_only = FALSE, fmt_fn = as.character) {
+    all_sub <- if (paid_only) base_df[base_df$price_status %in% "paid" & base_df$price_usd > 0, , drop = FALSE] else base_df
+    pr_sub  <- if (paid_only) peer_df[peer_df$price_status %in% "paid" & peer_df$price_usd > 0, , drop = FALSE] else peer_df
+
+    v_all <- all_sub[[col_name]]
+    v_all <- v_all[is.finite(v_all)]
+    v_pr  <- pr_sub[[col_name]]
+    v_pr  <- v_pr[is.finite(v_pr)]
+
+    check_val <- if (paid_only && isTRUE(vals$is_free)) NA_real_ else val
+    pctl_all  <- compute_percentile_rank(v_all, check_val)
+    pctl_peer <- compute_percentile_rank(v_pr, check_val)
+
+    data.frame(
+      metric = metric_lbl,
+      game_value = if (is.finite(val)) fmt_fn(val) else if (paid_only && isTRUE(vals$is_free)) "Безкоштовна ($0)" else "—",
+      sample_n = length(v_all),
+      sample_median = if (length(v_all)) fmt_fn(stats::median(v_all)) else "—",
+      sample_percentile = if (is.finite(pctl_all)) sprintf("%.1f-й перцентиль", pctl_all) else "—",
+      peer_n = length(v_pr),
+      peer_median = if (length(v_pr)) fmt_fn(stats::median(v_pr)) else "—",
+      peer_percentile = if (is.finite(pctl_peer)) sprintf("%.1f-й перцентиль", pctl_peer) else "—",
+      stringsAsFactors = FALSE
+    )
+  }
+
+  rows <- rbind(
+    eval_metric("Базова ціна (USD, серед платних)", vals$price_usd, "price_usd", paid_only = TRUE, fmt_fn = function(x) sprintf("$%.2f", x)),
+    eval_metric("Накопичені відгуки", vals$total_reviews, "total_reviews", paid_only = FALSE, fmt_fn = function(x) format(round(x), big.mark = " ", trim = TRUE)),
+    eval_metric("Частка позитивних оцінок", vals$positive_share, "positive_share", paid_only = FALSE, fmt_fn = function(x) sprintf("%.1f%%", 100 * x)),
+    eval_metric("Вік гри (роки)", vals$age_years, "age_years", paid_only = FALSE, fmt_fn = function(x) sprintf("%.2f р.", x)),
+    eval_metric("Одночасні гравці (знімок моменту)", vals$current_players, "current_players", paid_only = FALSE, fmt_fn = function(x) format(round(x), big.mark = " ", trim = TRUE))
+  )
+
+  snap_cmp <- NULL
+  if (!is.null(snapshot_row) && nrow(snapshot_row) > 0L) {
+    snap_cmp <- data.frame(
+      indicator = c("Ціна (USD)", "Усього відгуків", "Позитивних (%)", "Гравці онлайн"),
+      snapshot_2026_11_28 = c(
+        if (isTRUE(snapshot_row$is_free)) "F2P ($0)" else sprintf("$%.2f", snapshot_row$price_usd),
+        format(round(snapshot_row$total_reviews), big.mark = " ", trim = TRUE),
+        if (is.finite(snapshot_row$positive_share)) sprintf("%.1f%%", 100 * snapshot_row$positive_share) else "—",
+        if (is.finite(snapshot_row$current_players)) format(round(snapshot_row$current_players), big.mark = " ", trim = TRUE) else "—"
+      ),
+      current_observed = c(
+        if (isTRUE(vals$is_free)) "F2P ($0)" else if (is.finite(vals$price_usd)) sprintf("$%.2f", vals$price_usd) else "—",
+        if (is.finite(vals$total_reviews)) format(round(vals$total_reviews), big.mark = " ", trim = TRUE) else "—",
+        if (is.finite(vals$positive_share)) sprintf("%.1f%%", 100 * vals$positive_share) else "—",
+        if (is.finite(vals$current_players)) format(round(vals$current_players), big.mark = " ", trim = TRUE) else "—"
+      ),
+      stringsAsFactors = FALSE
+    )
+  }
+
+  list(
+    table = rows,
+    sample_total_n = nrow(base_df),
+    peer_total_n = nrow(peer_df),
+    snapshot_comparison = snap_cmp,
+    disclaimer = "Перцентиль розраховано відносно нашої зафіксованої наукової вибірки 10 000 випущених ігор Steam (не рейтинг усього каталогу Steam). Дати спостереження snapshot та актуального профілю відрізняються."
+  )
+}
