@@ -97,11 +97,108 @@ body {
   color: var(--si-text) !important;
 }
 
+.card,
+.bslib-card,
+.bslib-card > .card-body,
+.card-body,
+.bslib-sidebar-layout > .sidebar,
+.bslib-sidebar-layout > .sidebar > .sidebar-content,
+.tab-content,
+.tab-pane {
+  overflow: visible !important;
+}
+
 .card-header {
   background-color: rgba(255, 255, 255, 0.02) !important;
   border-bottom: 1px solid var(--si-border) !important;
+  border-radius: 9px 9px 0 0 !important;
   font-weight: 700;
   font-size: 0.92rem;
+  color: var(--si-text) !important;
+}
+
+.si-filter-row .form-group {
+  margin-bottom: 0 !important;
+}
+
+/* Dark theme Selectize & native <select> dropdowns (unclipped, high-contrast) */
+.selectize-control {
+  position: relative;
+}
+
+.selectize-control.single .selectize-input,
+.selectize-control.single .selectize-input.input-active {
+  background-color: var(--si-surface-2) !important;
+  background-image: none !important;
+  border: 1px solid var(--si-border) !important;
+  color: var(--si-text) !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+  min-height: 38px;
+  padding: 6px 30px 6px 10px !important;
+  display: flex;
+  align-items: center;
+}
+
+.selectize-control.single .selectize-input.focus {
+  border-color: var(--si-lime) !important;
+  box-shadow: 0 0 0 2px rgba(201, 245, 74, 0.18) !important;
+}
+
+.selectize-control.single .selectize-input > input {
+  color: var(--si-text) !important;
+}
+
+.selectize-control.single .selectize-input::after {
+  border-color: var(--si-muted) transparent transparent transparent !important;
+}
+
+.selectize-control.single .selectize-input.dropdown-active::after {
+  border-color: transparent transparent var(--si-lime) transparent !important;
+}
+
+.selectize-dropdown {
+  background-color: var(--si-surface) !important;
+  border: 1px solid #3A3A48 !important;
+  border-radius: 8px !important;
+  color: var(--si-text) !important;
+  z-index: 10050 !important;
+  margin-top: 4px !important;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.72) !important;
+}
+
+.selectize-dropdown-content {
+  max-height: 280px !important;
+  overflow-y: auto !important;
+  padding: 4px !important;
+  background-color: var(--si-surface) !important;
+}
+
+.selectize-dropdown .option,
+.selectize-dropdown [data-selectable] {
+  color: var(--si-text) !important;
+  background-color: transparent !important;
+  border-radius: 6px !important;
+  padding: 7px 10px !important;
+  cursor: pointer;
+}
+
+.selectize-dropdown .option:hover,
+.selectize-dropdown .active,
+.selectize-dropdown [data-selectable].active {
+  background-color: rgba(121, 85, 232, 0.30) !important;
+  color: var(--si-lime) !important;
+}
+
+.selectize-dropdown .selected {
+  background-color: rgba(201, 245, 74, 0.14) !important;
+  color: var(--si-lime) !important;
+  font-weight: 600;
+}
+
+.form-select {
+  background-color: var(--si-surface-2) !important;
+  border: 1px solid var(--si-border) !important;
   color: var(--si-text) !important;
 }
 
