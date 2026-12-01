@@ -133,7 +133,8 @@ market_overview_server <- function(id, ctx_rv) {
     output$scope_note <- renderText({
       ctx <- ctx_rv()
       if (!isTRUE(ctx$ok)) return("дані не завантажені")
-      sprintf("зріз %s (%s ігор у базі)", ctx$snapshot_id, fmt_int(nrow(ctx$games)))
+      sprintf("зріз %s · %s у базі · %s після фільтрів. Ціна й рік із NA включаються окремою опцією.",
+              ctx$snapshot_id, fmt_int(nrow(ctx$games)), fmt_int(nrow(filtered())))
     })
 
     output$active_filters_bar <- renderUI({
