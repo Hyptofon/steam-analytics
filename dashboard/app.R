@@ -15,6 +15,7 @@ load_intelligence_modules(root)
 
 hosted_view <- file.path(root, "data", "dashboard-view.rds")
 is_hosted <- file.exists(hosted_view)
+hosted_context <- if (is_hosted) dashboard_load_hosted_view(hosted_view) else NULL
 presentation_href <- if (is_hosted) {
   "https://steam-analytics-web.vercel.app/presentation/presentation.html"
 } else {
@@ -72,14 +73,14 @@ ui <- bslib::page_navbar(
 
 server <- function(input, output, session) {
   runtime <- new_intel_runtime(root = root)
-  ctx_rv <- reactiveVal(if (is_hosted) dashboard_load_hosted_view(hosted_view) else dashboard_load_published_context(root))
+  ctx_rv <- reactiveVal(hosted_context %||% dashboard_load_published_context(root))
 
   # Лінивий індекс локального каталогу AppID (читається лише при потребі)
   catalog_cache_val <- NULL
   catalog_rv <- reactive({
     if (!is.null(catalog_cache_val)) return(catalog_cache_val)
     ctx <- ctx_rv()
-    df <- load_local_catalog_index(
+    df <- ctx$catalog %||% load_local_catalog_index(
       root = root,
       snapshot_dir = if (isTRUE(ctx$ok)) ctx$snapshot_dir else NULL,
       snapshot_games = if (isTRUE(ctx$ok)) ctx$games else NULL
