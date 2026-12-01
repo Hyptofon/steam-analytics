@@ -50,6 +50,7 @@ an <- load_published_analysis(
   require_notebooks = !is_test
 )
 kr <- an$key_results
+steam_caption <- paste("Джерело: Steam API, зріз від", kr$reference_date)
 is_test <- is_test || isTRUE(an$manifest$is_test_mode)
 
 snap_dir <- resolve_snapshot_for_bundle(an$manifest, root = root) %||% file.path(root, "data", "snapshots", kr$snapshot_id)
@@ -75,7 +76,7 @@ TEST DATA — NOT RESEARCH RESULTS. Цей звіт зібрано на ізол
 
 # Анотація {.unnumbered}
 
-Дослідження перевіряє, чи зберігається позитивний зв'язок між ціною відеоігор та кількістю користувацьких відгуків на платформі Steam, зафіксований у роботі @rizani2023 (Table 4: кореляції `0.33–0.44`, $p < 0.05$), на самостійно зібраному актуальному датасеті (`r kr$snapshot_id`, запуск `r kr$analysis_run_id`, база аналізу $N = `r kr$n_analysis_base`$, спільна вибірка платних ігор у регресії M1–M3 $N = `r kr$n_paid_regression`$, розширена вибірка з безкоштовними іграми M3F $N = `r kr$n_all_m3f`$). Ми поєднуємо наближену реплікацію шести груп (`Indie / Non-Indie × single / multi / both`) із пояснювальним регресійним моделюванням (`log1p(total_reviews)` на `log1p(price_usd)`, робастні похибки HC3 та кластерні SE за `developer_main`), діагностикою специфікації, батареєю перевірок стійкості R1–R10 і стратифікованою перестановочною діагностикою ($`r kr$placebo$n_iter`$ ітерацій).
+Дослідження перевіряє, чи зберігається позитивний зв'язок між ціною відеоігор та кількістю користувацьких відгуків на платформі Steam, зафіксований у роботі @rizani2023 (Table 4: кореляції `0.33–0.44`, $p < 0.05$), на самостійно зібраному зрізі Steam станом на `r kr$reference_date` (база аналізу $N = `r kr$n_analysis_base`$, спільна вибірка платних ігор у регресії M1–M3 $N = `r kr$n_paid_regression`$, розширена вибірка з безкоштовними іграми M3F $N = `r kr$n_all_m3f`$). Ми поєднуємо наближену реплікацію шести груп (`Indie / Non-Indie × single / multi / both`) із пояснювальним регресійним моделюванням (`log1p(total_reviews)` на `log1p(price_usd)`, робастні похибки HC3 та кластерні SE за `developer_main`), діагностикою специфікації, батареєю перевірок стійкості R1–R10 і стратифікованою перестановочною діагностикою ($`r kr$placebo$n_iter`$ ітерацій).
 
 За результатами емпіричного аналізу гіпотеза **H1** отримує вердикт **`r kr$replication_A$overall_verdict`** (`r kr$replication_A$n_confirmed`/6 груп пройшли критерії позитивного знака в `A_all`. У групі Indie/multi знак від’ємний, у Non-Indie/multi недостатній N. У `B_paid` усі шість оцінок додатні). Гіпотеза **H2** **`r kr$verdicts$verdict[kr$verdicts$hypothesis == "H2"]`**: у моделі M3 нахил при `log1p(price_usd)` становить $\hat{\beta} = `r sprintf("%.3f", kr$m3_price$estimate)`$ (95% ДІ HC3: $[`r sprintf("%.3f", kr$m3_price$ci_low)`; `r sprintf("%.3f", kr$m3_price$ci_high)`]$, $R^2 = `r sprintf("%.3f", kr$m3_price$r2)`$; за кластерними SE: $\text{SE} = `r sprintf("%.4f", an$regression$std_error[an$regression$model == "M3_CL" & an$regression$term == "P"][1])`$), а всі `10/10` обов'язкових перевірок стійкості дають суворо позитивний ДІ. Гіпотеза **H3** **`r kr$verdicts$verdict[kr$verdicts$hypothesis == "H3"]`**: нахил серед Indie менший на $`r sprintf("%.3f", abs(kr$h3_contrast$estimate[3]))`$ ($p `r ifelse(kr$h3_contrast$p_value[3] < 1e-4, "< 0.0001", paste("=", sprintf("%.4f", kr$h3_contrast$p_value[3])))`$). Усі оцінки інтерпретуються суворо як умовна статистична асоціація без причинних тверджень.
 
@@ -87,7 +88,7 @@ TEST DATA — NOT RESEARCH RESULTS. Цей звіт зібрано на ізол
 
 Попередня література дає неоднозначні орієнтири: @rizani2023 повідомляють помірну позитивну кореляцію `0.33–0.44` між ціною та кількістю оцінок, але не публікують точних операційних визначень змінних, методу кореляції та коду; @lin2019reviews дослідили 10,95 млн відгуків. Медіанна частка неангломовних відгуків на гру становила 36%, а активність і знижки були пов’язані з кількістю відгуків; @liu2026 (цитуючи @rizani2023) підтверджує стійкість базових цін Steam поряд із активним ціновим маневруванням через знижки, а @deluisa2021 для іншого результату (медіана одночасних гравців на другому місяці) знаходять близький до нуля зв'язок із ціною.
 
-**Ключовий підсумок на поточному зрізі (`r kr$snapshot_id`, дата відліку `r kr$reference_date`):** у варіанті `A_all` ($N = `r sum(an$replication$n[an$replication$sample_variant == "A_all"])`$) формальна реплікація **H1** дає **`r kr$replication_A$overall_verdict`** (`r kr$replication_A$n_confirmed`/6 груп пройшли критерії позитивного знака; Indie/multi має від’ємний знак, а Non-Indie/multi — недостатній N). Проте у пояснювальній регресії на спільній вибірці платних ігор ($N = `r kr$n_paid_regression`$) після повного контролю віку (сплайн $df=3$), Indie, режимів гри, жанрів і кількості платформ (модель **M3**) частковий нахил при `log1p(price_usd)` становить **$`r sprintf("%.3f", kr$m3_price$estimate)`$** (95% ДІ HC3 $[`r sprintf("%.3f", kr$m3_price$ci_low)`; `r sprintf("%.3f", kr$m3_price$ci_high)`]$), що підтверджує **H2** на всіх 10 обов'язкових перевірках. Додатково виявлено неоднорідність **H3** ($p `r ifelse(kr$h3_contrast$p_value[3] < 1e-4, "< 0.0001", paste("=", sprintf("%.4f", kr$h3_contrast$p_value[3])))`$): серед Non-Indie ціна асоціюється з обсягом відгуків сильніше, ніж серед Indie.
+**Ключовий підсумок на зрізі від `r kr$reference_date`.** У варіанті `A_all` ($N = `r sum(an$replication$n[an$replication$sample_variant == "A_all"])`$) формальна реплікація **H1** дає **`r kr$replication_A$overall_verdict`** (`r kr$replication_A$n_confirmed`/6 груп пройшли критерії позитивного знака; Indie/multi має від’ємний знак, а Non-Indie/multi — недостатній N). Проте у пояснювальній регресії на спільній вибірці платних ігор ($N = `r kr$n_paid_regression`$) після повного контролю віку (сплайн $df=3$), Indie, режимів гри, жанрів і кількості платформ (модель **M3**) частковий нахил при `log1p(price_usd)` становить **$`r sprintf("%.3f", kr$m3_price$estimate)`$** (95% ДІ HC3 $[`r sprintf("%.3f", kr$m3_price$ci_low)`; `r sprintf("%.3f", kr$m3_price$ci_high)`]$), що підтверджує **H2** на всіх 10 обов'язкових перевірках. Додатково виявлено неоднорідність **H3** ($p `r ifelse(kr$h3_contrast$p_value[3] < 1e-4, "< 0.0001", paste("=", sprintf("%.4f", kr$h3_contrast$p_value[3])))`$): серед Non-Indie ціна асоціюється з обсягом відгуків сильніше, ніж серед Indie.
 
 **Внесок роботи:** (1) автономний, криптографічно верифікований конвеєр збору даних Steam API із детермінованою вибіркою та захистом від витоків даних; (2) прозоре розмежування наближеної реплікації (`A_all` і `B_paid`) та пояснювальної регресії на спільній вибірці; (3) повна діагностика, шкально-коректна батарея стійкості R1–R10, кластеризація на рівні розробника та стратифікована плацебо-діагностика.
 
@@ -118,7 +119,7 @@ TEST DATA — NOT RESEARCH RESULTS. Цей звіт зібрано на ізол
 
 # Протокол реплікації
 
-Хронологія протоколу розмежовує дві контрольні точки: базову версію `v1.0` було підготовлено й заморожено `2026-11-27` після технічного `probe` і **до** запуску основного збору, а фінальну редакцію **`r kr$protocol_version`** (`docs/REPLICATION_PROTOCOL.md`, SHA-256 `r substr(kr$protocol_sha256, 1, 16)`...) затверджено `2026-11-28` після завершення збору (`10 000` ігор), але **до** формування фінального research snapshot та обчислення будь-яких емпіричних результатів (`pre_data = false`, `pre_analysis = true` у `config/protocol_lock.json`):
+Хронологія протоколу розмежовує дві контрольні точки: базову версію `v1.0` було підготовлено й заморожено `2026-11-27` після технічного `probe` і **до** запуску основного збору, а фінальну редакцію **`r kr$protocol_version`** затверджено `2026-11-28` після завершення збору (`10 000` ігор), але **до** формування остаточного зрізу даних та обчислення емпіричних результатів.
 
 - **Тип реплікації:** наближена реплікація з розширенням на незалежному власному наборі даних (оскільки вихідні дані, скрипти та операційні визначення @rizani2023 недоступні).
 - **Операційні змінні:** основна залежна змінна — `total_reviews = total_positive + total_negative` із `IUserReviewsService/GetAppReviews/v1/` (`languages="all"`, `purchase_type="all"`, `filter_offtopic_activity=true`); основний предиктор — базова ціна `price_usd` (US Store, USD).
@@ -127,7 +128,7 @@ TEST DATA — NOT RESEARCH RESULTS. Цей звіт зібрано на ізол
 
 # Дані та методи
 
-Дані зібрано безпосередньо через офіційні та вітринні інтерфейси Steam (`IStoreService/GetAppList/v1/`, `store.steampowered.com/api/appdetails`, `IUserReviewsService/GetAppReviews/v1/`, `ISteamUserStats/GetNumberOfCurrentPlayers/v1/`) за детермінованою перестановкою всього каталогу (`seed = 20261126` із `config/collection.yml`). Під час формування запечатаного snapshot усі сирі журнали перевірено за SHA-256, а базовий аналіз виконується повністю автономно без звернень до мережі.
+Дані зібрано безпосередньо через офіційні та вітринні інтерфейси Steam (`IStoreService/GetAppList/v1/`, `store.steampowered.com/api/appdetails`, `IUserReviewsService/GetAppReviews/v1/`, `ISteamUserStats/GetNumberOfCurrentPlayers/v1/`) за детермінованою перестановкою всього каталогу (`seed = 20261126` із `config/collection.yml`). Під час формування зрізу цілісність журналів перевірено за контрольними сумами. Базовий аналіз виконується автономно.
 
 ```{r tbl-funnel}
 knitr::kable(an$sample_funnel, caption = "Воронка відбору спостережень від префікса каталогу до бази аналізу")
@@ -263,7 +264,7 @@ if (nrow(paid) >= 10 && length(unique(paid$P)) > 1) {
     labs(title = "Взаємозв'язок log1p(ціни) та log1p(total_reviews) серед платних ігор",
          subtitle = sprintf("N = %d платних ігор; неконтрольований лінійний тренд OLS (медіана ціни $%.2f)", nrow(paid), stats::median(paid$price_usd)),
          x = "log1p(price_usd)", y = "log1p(total_reviews)", fill = "Ігор",
-         caption = paste("Джерело:", kr$snapshot_id)) +
+         caption = steam_caption) +
     theme_steam_eda()
 } else {
   plot_insufficient_data("Зв'язок ціни та відгуків")
@@ -307,7 +308,7 @@ if (nrow(rep_plot) > 0) {
     coord_flip() +
     facet_wrap(~ variant_lbl) +
     labs(title = "Реплікація Table 4: наш Spearman (95% ДІ) проти точкових значень оригіналу (ромб)",
-         x = NULL, y = "Коефіцієнт кореляції", caption = paste("Джерело:", kr$snapshot_id)) +
+         x = NULL, y = "Коефіцієнт кореляції", caption = steam_caption) +
     theme_steam_eda()
 }
 ```
@@ -385,7 +386,7 @@ if (!is.null(an$posthoc_price_curve) && nrow(an$posthoc_price_curve) >= 5L) {
          subtitle = sprintf("У межах спостережуваного діапазону $%.2f–$%.2f (N = %d); штрихи внизу — щільність спостережень",
                             min(paid$price_usd), max(paid$price_usd), nrow(paid)),
          x = "log1p(price_usd)", y = "Прогнозоване log1p(total_reviews)", color = "Модель",
-         caption = paste("Post-hoc exploratory | Джерело:", kr$snapshot_id)) +
+         caption = paste("Розвідувальний аналіз ·", steam_caption)) +
     theme_steam_eda()
 }
 ```
@@ -469,7 +470,7 @@ if (nrow(an$h3_contrast) >= 3L) {
     labs(title = "Неоднорідність H3: нахили P у моделі взаємодії M2 (HC3)",
          subtitle = sprintf("N = %d | Контраст Indie − Non-Indie = %.4f [%.4f; %.4f]",
                             h3_p$n[3], h3_p$estimate[3], h3_p$ci_low[3], h3_p$ci_high[3]),
-         x = NULL, y = "Оцінка коефіцієнта / контрасту (log1p)", caption = paste("Джерело:", kr$snapshot_id)) +
+         x = NULL, y = "Оцінка коефіцієнта / контрасту (log1p)", caption = steam_caption) +
     theme_steam_eda()
 }
 ```
@@ -528,7 +529,7 @@ knitr::kable(verdict_display, caption = "Підсумкова таблиця е�
 
 # Відтворюваність
 
-Увесь конвеєр відтворюється автономно без повторного звернення до Steam API через запечатаний snapshot **`r kr$snapshot_id`** (SHA-256 `manifest.json` верифікується при завантаженні), заморожений протокол версії **`r kr$protocol_version`** (SHA-256 `r kr$protocol_sha256`), фіксований генератор випадкових чисел (`seed = 20261126`), ізольований пакет результатів (`r kr$analysis_run_id`) і зафіксоване R-середовище (`renv.lock`). Відтворення повного циклу виконується послідовністю `Rscript scripts/steam_analytics.R --stage=analyze --snapshot=...` → `Rscript scripts/steam_analytics.R --stage=render --analysis-dir=...`.
+Аналіз можна відтворити на збереженому зрізі Steam без повторного збору. Для цього потрібні дані зрізу, опубліковані результати й зафіксовані версії пакетів R. Команди перевірки файлів, виконання ноутбуків і повторного збирання звіту наведено в [інструкції з відтворення](https://github.com/Hyptofon/steam-analytics/blob/main/docs/RUNBOOK.md).
 
 # Література {.unnumbered}
 
