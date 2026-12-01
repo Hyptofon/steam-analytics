@@ -71,6 +71,15 @@ dashboard_load_published_context <- function(root) {
   })
 }
 
+# На хостингу читаємо лише поля, потрібні для інтерактивного перегляду.
+dashboard_load_hosted_view <- function(path) {
+  view <- readRDS(path)
+  games <- view$games
+  list(ok = TRUE, snapshot_dir = NULL,
+       analysis = list(key_results = list(reference_date = view$reference_date)),
+       games = games, reason = "OK")
+}
+
 si_kpi_tile <- function(label, value, sub = "", accent = "uv") {
   div(
     class = paste("si-kpi-tile", accent),
