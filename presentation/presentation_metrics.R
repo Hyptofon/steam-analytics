@@ -148,7 +148,13 @@ collect_presentation_metrics <- function(root = project_root(),
   rep_b_non_m  <- get_rep("B_paid", "Non-Indie", "multi")
   f2p_ind_m    <- get_f2p("Indie",     "multi")
   f2p_non_m    <- get_f2p("Non-Indie", "multi")
+  rep_a_all    <- an$replication[an$replication$sample_variant == "A_all", , drop = FALSE]
   rep_b_all    <- an$replication[an$replication$sample_variant == "B_paid", , drop = FALSE]
+
+  n_rep_a <- sum(rep_a_all$n)
+  n_rep_b <- sum(rep_b_all$n)
+  n_genre_missing <- sum(is.na(base$genre_indie))
+  genre_coverage <- 100 * (n_base - n_genre_missing) / n_base
 
   # 5. Регресія за ключами моделі й терма
   get_reg <- function(mdl, trm = "P") {
@@ -292,7 +298,7 @@ collect_presentation_metrics <- function(root = project_root(),
     data.frame(
       study = c(
         "Rizani et al. (2023) · Оригінал",
-        "Rios & Ortigoza (2023) · Forward [14]",
+        "Anaya Rios & Ortigoza (2023)",
         "Liu (2026) · Forward [18]",
         "Yang & Xiao; Madanamootoo (2026) · Препринти",
         "Lin et al. (2018; 2019); De Luisa (2021)"
@@ -301,8 +307,8 @@ collect_presentation_metrics <- function(root = project_root(),
         sprintf("Кореляція ціни й оцінок %.2f–%.2f (6 груп)", min(an$original_vs_us$original_r), max(an$original_vs_us$original_r)),
         "NB із контролем ціни; Table 4 не перевіряє",
         "Знижки важливіші за прайс; 1 000 placebo",
-        "30 мов відгуків; топ-1% = 73.5% часу (Gini 0.96)",
-        "88% EA = Indie; знижки й вік; онлайн ≈ 0"
+        "Мовні відмінності; концентрація часу гри",
+        "Early Access, відгуки й ранній онлайн"
       ),
       role = c(
         "База наближеної реплікації H1",
@@ -376,6 +382,10 @@ collect_presentation_metrics <- function(root = project_root(),
   add_src("S07", "b_paid_min_spearman", round(min(rep_b_all$v1_spearman), 6), sprintf("%.3f", min(rep_b_all$v1_spearman)), "%.3f", "tables/replication_table4.csv", "B_paid:min(v1_spearman)", sum(rep_b_all$n), "B_paid", "spearman_rho")
   add_src("S07", "b_paid_max_spearman", round(max(rep_b_all$v1_spearman), 6), sprintf("%.3f", max(rep_b_all$v1_spearman)), "%.3f", "tables/replication_table4.csv", "B_paid:max(v1_spearman)", sum(rep_b_all$n), "B_paid", "spearman_rho")
   # S08 (Роль F2P)
+  for (slide in c("S07", "B01")) {
+    add_src(slide, "n_replication_a", n_rep_a, fmt_sp_int(n_rep_a), "int", "tables/replication_table4.csv", "A_all:sum(n)", n_rep_a, "A_all", "games")
+    add_src(slide, "n_replication_b", n_rep_b, fmt_sp_int(n_rep_b), "int", "tables/replication_table4.csv", "B_paid:sum(n)", n_rep_b, "B_paid", "games")
+  }
   add_src("S08", "f2p_share_indie_multi", round(f2p_ind_m$share_f2p, 4), sprintf("%.1f%%", 100 * f2p_ind_m$share_f2p), "%.1f%%", "tables/posthoc_f2p_breakdown.csv", "Indie:multi:share_f2p", f2p_ind_m$n_all, "Indie:multi", "%")
   add_src("S08", "f2p_med_indie_multi", f2p_ind_m$median_reviews_f2p, fmt_sp_int(f2p_ind_m$median_reviews_f2p), "int", "tables/posthoc_f2p_breakdown.csv", "Indie:multi:median_reviews_f2p", f2p_ind_m$n_f2p, "Indie:multi:F2P", "reviews")
   add_src("S08", "paid_med_indie_multi", f2p_ind_m$median_reviews_paid, fmt_sp_int(f2p_ind_m$median_reviews_paid), "int", "tables/posthoc_f2p_breakdown.csv", "Indie:multi:median_reviews_paid", f2p_ind_m$n_paid, "Indie:multi:paid", "reviews")
@@ -436,6 +446,12 @@ collect_presentation_metrics <- function(root = project_root(),
   add_src("B03", "m3f_n", kr$n_all_m3f, fmt_sp_int(kr$n_all_m3f), "int", "tables/regression_models.csv", "M3F:n", kr$n_all_m3f, "M3F", "games")
   add_src("B03", "m3f_p_est", round(m3f_p_r$estimate, 6), sprintf("%.4f", m3f_p_r$estimate), "%.4f", "tables/regression_models.csv", "M3F:P:estimate", m3f_p_r$n, "M3F", "log1p_slope")
   add_src("B03", "m3f_is_free_est", round(m3f_f_r$estimate, 6), sprintf("%.4f", m3f_f_r$estimate), "%.4f", "tables/regression_models.csv", "M3F:is_free_num:estimate", m3f_f_r$n, "M3F", "log1p_shift")
+  b04_sizes <- an$robustness[an$robustness$exec_status == "SUCCESS" & an$robustness$scale_comparable_ols %in% TRUE & an$robustness$n != m3_r$n, ]
+  for (i in seq_len(nrow(b04_sizes))) {
+    spec <- b04_sizes$spec_id[i]
+    n <- b04_sizes$n[i]
+    add_src("B04", paste0("n_", spec), n, fmt_sp_int(n), "int", "tables/robustness_checks.csv", paste0(spec, ":n"), n, spec, "games")
+  }
   add_src("B04", "r5e_est", round(r5e_r$estimate, 6), sprintf("%.4f", r5e_r$estimate), "%.4f", "tables/robustness_checks.csv", "R5e:estimate", r5e_r$n, "R5e", "log1p_slope")
   add_src("B04", "m3_on_r5e_est", round(m3_r5e_r$estimate, 6), sprintf("%.4f", m3_r5e_r$estimate), "%.4f", "tables/robustness_checks.csv", "M3_on_R5e_sample:estimate", m3_r5e_r$n, "M3_on_R5e", "log1p_slope")
   add_src("B05", "max_gvif_scaled", round(max_gvif, 4), sprintf("%.3f", max_gvif), "%.3f", "tables/diagnostics_gvif.csv", "max(gvif_scaled)", m3_r$n, "M3", "gvif")
@@ -444,6 +460,8 @@ collect_presentation_metrics <- function(root = project_root(),
   add_src("B06", "hc3_reset_f", round(sp_rst$f_stat[1], 4), sprintf("%.2f", sp_rst$f_stat[1]), "%.2f", "tables/posthoc_spec_tests.csv", "RESET HC3:f_stat", m3_r$n, "M3_RESET", "F_stat")
   add_src("B06", "max_cooks_d", round(top1_infl$cooks_d[1], 6), sprintf("%.5f", top1_infl$cooks_d[1]), "%.5f", "tables/posthoc_influential_games.csv", "row1:cooks_d", m3_r$n, "M3_Cook", "cooks_d")
   add_src("B06", "max_cooks_ratio_4n", round(top1_infl$ratio_to_4n[1], 2), sprintf("%.1f×", top1_infl$ratio_to_4n[1]), "%.1fx", "tables/posthoc_influential_games.csv", "row1:ratio_to_4n", m3_r$n, "M3_Cook", "ratio")
+  add_src("B07", "n_genre_missing", n_genre_missing, fmt_sp_int(n_genre_missing), "int", "snapshot:games.csv", "sum(is.na(genre_indie))", n_base, "analysis_base", "games")
+  add_src("B07", "genre_coverage", genre_coverage, sprintf("%.1f%%", genre_coverage), "%.1f%%", "snapshot:games.csv", "100 * mean(!is.na(genre_indie))", n_base, "analysis_base", "%")
   add_src("B07", "n_developer_clusters", cs$n_clusters, fmt_sp_int(cs$n_clusters), "int", "tables/posthoc_cluster_summary.csv", "n_clusters", m3_r$n, "M3_CL", "clusters")
   add_src("B07", "n_named_developers", cs$n_named_developers, fmt_sp_int(cs$n_named_developers), "int", "tables/posthoc_cluster_summary.csv", "n_named_developers", m3_r$n, "M3_CL", "developers")
   add_src("B07", "n_na_developer_apps", cs$n_na_developer_apps, fmt_sp_int(cs$n_na_developer_apps), "int", "tables/posthoc_cluster_summary.csv", "n_na_developer_apps", m3_r$n, "M3_CL", "games")
@@ -478,9 +496,11 @@ collect_presentation_metrics <- function(root = project_root(),
       med_rev = med_rev, q25_rev = q25_rev, q75_rev = q75_rev, q90_rev = q90_rev, q99_rev = q99_rev, max_rev = max_rev, zero_rev = zero_rev,
       med_price = med_price, q25_price = q25_price, q75_price = q75_price, q90_price = q90_price, max_price = max_price, pct_disc = pct_disc,
       lang_med = lang_med, age_med = age_med, pos_med = pos_med, n_legacy_details = n_legacy_details,
+      n_genre_missing = n_genre_missing, genre_coverage = genre_coverage,
       genres_df = eda_genres_df, age_df = eda_age_df, lang_df = eda_lang_df
     ),
     h1 = list(
+      n_a = n_rep_a, n_b = n_rep_b, n_confirmed = kr$replication_A$n_confirmed,
       rep_a_ind_m = rep_a_ind_m, rep_a_non_m = rep_a_non_m,
       rep_b_ind_m = rep_b_ind_m, rep_b_non_m = rep_b_non_m,
       f2p_ind_m = f2p_ind_m, f2p_non_m = f2p_non_m,
