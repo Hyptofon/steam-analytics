@@ -241,18 +241,35 @@ if (stage == "doctor") {
   rep_qmd <- file.path(root, "reports", "report.qmd")
   if (!file.exists(rep_qmd)) stop("Файл reports/report.qmd ще не створено.", call. = FALSE)
 
+  # Відтворюємо відносні шляхи QMD до локального MathJax в ізольованому рендері.
+  stage_report_inputs <- function(stage_root) {
+    files <- c("reports/report.qmd", "reports/references.bib",
+               "presentation/assets/mathjax_head.html", "presentation/assets/mathjax/tex-svg-full.js")
+    stage_root <- normalizePath(stage_root, winslash = "/", mustWork = TRUE)
+    for (rel in files) {
+      dest <- file.path(stage_root, rel)
+      ensure_dir(dirname(dest))
+      if (!isTRUE(file.copy(file.path(root, rel), dest, overwrite = TRUE))) {
+        stop("Не вдалося підготувати ресурс звіту: ", rel, call. = FALSE)
+      }
+    }
+    file.path(stage_root, "reports")
+  }
+
   if (test_mode) {
     out_dir <- cli_get(opts, "out-dir", file.path(tempdir(), paste0("steam_test_report_", Sys.getpid())))
     ensure_dir(out_dir)
-    # Копіюємо лише qmd + bib у тимчасову папку, щоб Report.html у reports/ ніколи не підмінився тестовим
-    file.copy(rep_qmd, file.path(out_dir, "report.qmd"), overwrite = TRUE)
-    bib <- file.path(root, "reports", "references.bib")
-    if (file.exists(bib)) file.copy(bib, file.path(out_dir, "references.bib"), overwrite = TRUE)
+    out_dir <- normalizePath(out_dir, winslash = "/", mustWork = TRUE)
+    report_dir <- stage_report_inputs(out_dir)
     old_wd <- getwd(); on.exit(setwd(old_wd), add = TRUE)
-    setwd(out_dir)
+    setwd(report_dir)
     st1 <- system2(quarto, c("render", shQuote("report.qmd"), "--output", shQuote("Test_Report.html")))
+    setwd(old_wd)
     if (!identical(st1, 0L)) stop("Не вдалося зібрати тестовий Quarto-звіт.", call. = FALSE)
     test_rep <- file.path(out_dir, "Test_Report.html")
+    if (!isTRUE(file.copy(file.path(report_dir, "Test_Report.html"), test_rep, overwrite = TRUE))) {
+      stop("Не вдалося скопіювати тестовий Quarto-звіт.", call. = FALSE)
+    }
     record_report_completion(adir, report_path = test_rep, status = "PASSED", root = root)
     cat("Тестовий звіт (TEST DATA — NOT RESEARCH RESULTS):", test_rep, "\n")
   } else {
@@ -261,15 +278,13 @@ if (stage == "doctor") {
     if (dir.exists(stage_rep_dir)) unlink(stage_rep_dir, recursive = TRUE, force = TRUE)
     ensure_dir(stage_rep_dir)
     on.exit(unlink(stage_rep_dir, recursive = TRUE, force = TRUE), add = TRUE)
-    file.copy(rep_qmd, file.path(stage_rep_dir, "report.qmd"), overwrite = TRUE)
-    bib <- file.path(root, "reports", "references.bib")
-    if (file.exists(bib)) file.copy(bib, file.path(stage_rep_dir, "references.bib"), overwrite = TRUE)
+    report_dir <- stage_report_inputs(stage_rep_dir)
     old_wd <- getwd(); on.exit(setwd(old_wd), add = TRUE)
-    setwd(stage_rep_dir)
+    setwd(report_dir)
     st1 <- system2(quarto, c("render", shQuote("report.qmd"), "--output", shQuote("Report.html")))
     setwd(old_wd)
     if (!identical(st1, 0L)) stop("Не вдалося зібрати reports/report.qmd.", call. = FALSE)
-    rendered_html <- file.path(stage_rep_dir, "Report.html")
+    rendered_html <- file.path(report_dir, "Report.html")
     if (!file.exists(rendered_html)) stop("Quarto не створив Report.html.", call. = FALSE)
     record_report_completion(adir, report_path = rendered_html, status = "PASSED", root = root)
     promote_published_research(root = root, analysis_dir = adir, require_notebooks = TRUE, require_report = TRUE)
