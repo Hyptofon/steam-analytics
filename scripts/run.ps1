@@ -10,7 +10,7 @@
   .\scripts\run.ps1 --stage=collect --max-minutes=240
   .\scripts\run.ps1 --stage=analyze
 #>
-[CmdletBinding()]
+[CmdletBinding(PositionalBinding = $false)]
 param(
   [ValidateSet("steam_analytics.R", "verify_snapshot.R", "verify_empirical_results.R", "execute_notebooks.R")]
   [string]$Script = "steam_analytics.R",
