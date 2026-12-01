@@ -38,6 +38,13 @@ ui <- bslib::page_navbar(
   bslib::nav_panel("03. Game Intelligence", value = "intelligence", game_intelligence_ui("mod_intelligence")),
   bslib::nav_panel("04. Comparison Lab", value = "compare", comparison_lab_ui("mod_compare")),
   bslib::nav_spacer(),
+  bslib::nav_menu(
+    "Матеріали",
+    bslib::nav_item(tags$a("Презентація", class = "dropdown-item",
+                           href = "materials/presentation/presentation.html", target = "_blank", rel = "noopener")),
+    bslib::nav_item(tags$a("Науковий звіт", class = "dropdown-item",
+                           href = "materials/reports/Report.html", target = "_blank", rel = "noopener"))
+  ),
   bslib::nav_item(
     div(
       class = "si-topbar-tools",
@@ -141,4 +148,14 @@ server <- function(input, output, session) {
   comparison_lab_server("mod_compare", runtime, compare_ids_rv)
 }
 
-shinyApp(ui, server)
+shinyApp(ui, server, onStart = function() {
+  materials_dir <- tempfile("steam-materials-")
+  for (file in c("presentation/presentation.html", "reports/Report.html")) {
+    target <- file.path(materials_dir, file)
+    dir.create(dirname(target), recursive = TRUE, showWarnings = FALSE)
+    if (!file.copy(file.path(root, file), target)) {
+      stop("Не вдалося опублікувати HTML-матеріал: ", file, call. = FALSE)
+    }
+  }
+  shiny::addResourcePath("materials", materials_dir)
+})
