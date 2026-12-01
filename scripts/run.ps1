@@ -3,7 +3,7 @@
   Windows PowerShell launcher для проєкту STEAM ANALYTICS.
 .DESCRIPTION
   Автоматично знаходить Rscript.exe (навіть якщо R не додано в PATH), встановлює UTF-8
-  і передає аргументи в scripts/steam_analytics.R.
+  і передає аргументи в scripts/steam_analytics.R або явно вибраний скрипт перевірки.
 .EXAMPLE
   .\scripts\run.ps1 --stage=doctor
   .\scripts\run.ps1 --stage=probe
@@ -12,6 +12,9 @@
 #>
 [CmdletBinding()]
 param(
+  [ValidateSet("steam_analytics.R", "verify_snapshot.R", "verify_empirical_results.R", "execute_notebooks.R")]
+  [string]$Script = "steam_analytics.R",
+
   [Parameter(ValueFromRemainingArguments = $true)]
   [string[]]$PassThruArgs
 )
@@ -60,9 +63,9 @@ if (-not $Rscript) {
   exit 1
 }
 
-if (-not $PassThruArgs -or $PassThruArgs.Count -eq 0) {
+if ($Script -eq "steam_analytics.R" -and (-not $PassThruArgs -or $PassThruArgs.Count -eq 0)) {
   $PassThruArgs = @("--stage=doctor")
 }
 
-& $Rscript (Join-Path $ProjectRoot "scripts\steam_analytics.R") @PassThruArgs
+& $Rscript (Join-Path $PSScriptRoot $Script) @PassThruArgs
 exit $LASTEXITCODE
