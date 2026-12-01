@@ -12,9 +12,11 @@
 
 | Матеріал | Перегляд | Додаткові матеріали |
 | --- | --- | --- |
-| **Науковий звіт** | [Відкрити звіт у PDF](reports/Report.pdf) | [Вихідний файл Quarto](reports/report.qmd) · [Огляд літератури](docs/LITERATURE_REVIEW.md) |
-| **Презентація** | [Відкрити 22 слайди у PDF](presentation/presentation.pdf) | [Вихідний файл Quarto](presentation/presentation.qmd) · [Сценарій захисту](presentation/defense_notes.md) · [Запитання й відповіді](presentation/defense_qa.md) |
+| **Науковий звіт** | [PDF](reports/Report.pdf) · [Завантажити HTML](reports/Report.html) | [Вихідний файл Quarto](reports/report.qmd) · [Огляд літератури](docs/LITERATURE_REVIEW.md) |
+| **Презентація** | [PDF · 22 слайди](presentation/presentation.pdf) · [Завантажити HTML](presentation/presentation.html) | [Вихідний файл Quarto](presentation/presentation.qmd) · [Сценарій захисту](presentation/defense_notes.md) · [Запитання й відповіді](presentation/defense_qa.md) |
 | **Shiny-дашборд** | [Можливості й запуск](dashboard/README.md) | |
+
+Готові HTML відкриваються в браузері. Для переходів між матеріалами збережіть їх у папках `reports/` та `presentation/` або відкрийте через меню «Матеріали» в локальному дашборді.
 
 ## Основні результати
 
