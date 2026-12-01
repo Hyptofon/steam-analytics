@@ -167,75 +167,89 @@ make_plotly_s05_reviews <- function(m, height = 435) {
   p
 }
 
+# Place estimates in the right margin, aligned to the corresponding plot rows.
+plotly_estimate_column <- function(y, labels, colors, title, title_color) {
+  header <- list(xref = "paper", x = 1.035, yref = "paper", y = 1.035,
+                 xanchor = "left", yanchor = "bottom", showarrow = FALSE,
+                 text = title, font = list(size = 15, color = title_color))
+  values <- lapply(seq_along(y), function(i) {
+    list(xref = "paper", x = 1.035, yref = "y", y = y[[i]],
+         xanchor = "left", yanchor = "middle", showarrow = FALSE, text = labels[[i]],
+         font = list(size = 19, color = colors[[i]]))
+  })
+  c(list(header), values)
+}
+
 # --- S07: Реплікація H1 — 6 груп (Усі ігри vs Лише платні) на Plotly ---
 make_plotly_s07_h1 <- function(m, variant = c("A_all", "B_paid"), height = 435) {
   variant <- match.arg(variant)
   seg_uk <- c("Indie" = "Indie", "Non-Indie" = "Без Indie")
   mod_uk <- c("single" = "Одиночна", "multi" = "Мультиплеєр", "both" = "Обидва")
-  rep_v <- m$analysis$replication[m$analysis$replication$sample_variant == variant, , drop = FALSE]
+  replication <- m$analysis$replication
+  rep_v <- replication[replication$sample_variant == variant, , drop = FALSE]
   rep_v$lbl <- sprintf("%s · %s (n=%s)", unname(seg_uk[rep_v$indie_label]), unname(mod_uk[rep_v$mode_group]),
                        format(rep_v$n, big.mark = " ", trim = TRUE))
   rep_v <- rep_v[rev(seq_len(nrow(rep_v))), , drop = FALSE]
   rep_v$y_idx <- seq_len(nrow(rep_v))
+  reference_y <- rep_v$y_idx + 0.20
+  estimate_y <- rep_v$y_idx - 0.17
+  row_bounds <- c(0.45, nrow(rep_v) + 0.55)
   rep_v$col <- ifelse(rep_v$n < 200, BEYOND_PAL$stone,
                       ifelse(rep_v$v1_spearman < 0, BEYOND_PAL$coral_dark, BEYOND_PAL$lime))
 
-  shps <- list(list(type = "line", x0 = 0, x1 = 0, y0 = 0.4, y1 = 6.65,
-                    line = list(color = BEYOND_PAL$carbon_muted, width = 3, dash = "dash")))
+  # Identical domain and ticks in both panels include every confidence interval.
+  bounds <- range(c(0, replication$orig_r, replication$v1_ci_low, replication$v1_ci_high), finite = TRUE)
+  tick_step <- 0.2
+  tick_bounds <- c(floor(bounds[1] / tick_step), ceiling(bounds[2] / tick_step)) * tick_step
+  axis_range <- tick_bounds + c(-0.025, 0.025)
+  shps <- list(list(type = "line", x0 = 0, x1 = 0, y0 = row_bounds[1], y1 = row_bounds[2],
+                    layer = "below",
+                    line = list(color = BEYOND_PAL$carbon_muted, width = 2, dash = "dash")))
   for (i in seq_len(nrow(rep_v))) {
     shps[[length(shps) + 1L]] <- list(
       type = "line",
       x0 = rep_v$v1_ci_low[i], x1 = rep_v$v1_ci_high[i],
-      y0 = rep_v$y_idx[i], y1 = rep_v$y_idx[i],
-      line = list(color = rep_v$col[i], width = 4.8, dash = if (rep_v$n[i] < 200) "dot" else "solid")
-    )
-    shps[[length(shps) + 1L]] <- list(
-      type = "line",
-      x0 = rep_v$v1_spearman[i], x1 = rep_v$orig_r[i],
-      y0 = rep_v$y_idx[i], y1 = rep_v$y_idx[i],
-      line = list(color = "#3E3E48", width = 3)
+      y0 = estimate_y[i], y1 = estimate_y[i], layer = "below",
+      line = list(color = rep_v$col[i], width = 3.8, dash = if (rep_v$n[i] < 200) "dot" else "solid")
     )
   }
 
   plotly::plot_ly() |>
     plotly::add_markers(
-      x = rep_v$orig_r, y = rep_v$y_idx,
+      x = rep_v$orig_r, y = reference_y,
       name = "Rizani et al. (2023)",
-      marker = list(symbol = "diamond", size = 14, color = BEYOND_PAL$ochre_dark),
+      marker = list(symbol = "diamond", size = 12, color = BEYOND_PAL$ochre_dark),
       hovertext = sprintf("%s<br>Rizani et al. (2023): r = %.2f", rep_v$lbl, rep_v$orig_r),
       hovertemplate = "%{hovertext}<extra></extra>"
     ) |>
     plotly::add_markers(
-      x = rep_v$v1_spearman, y = rep_v$y_idx,
-      name = "Наше дослідження (95% ДІ)",
-      marker = list(size = 14, color = rep_v$col),
+      x = rep_v$v1_spearman, y = estimate_y,
+      name = "Наша оцінка (95% ДІ)",
+      marker = list(size = 12, color = rep_v$col),
       hovertext = sprintf("%s<br>Наш Spearman: %.3f [%.3f; %.3f]",
                           rep_v$lbl, rep_v$v1_spearman, rep_v$v1_ci_low, rep_v$v1_ci_high),
       hovertemplate = "%{hovertext}<extra></extra>"
     ) |>
-    plotly::add_text(
-      x = rep_v$v1_spearman, y = rep_v$y_idx + 0.30,
-      showlegend = FALSE,
-      text = sprintf("<b>%+.2f</b>", rep_v$v1_spearman),
-      textfont = list(size = 18, color = rep_v$col),
-      hoverinfo = "skip"
-    ) |>
-    beyond_plotly_base(dark = TRUE, height = height, margin = list(l = 240, r = 34, t = 44, b = 68), showlegend = TRUE) |>
+    beyond_plotly_base(dark = TRUE, height = height, margin = list(l = 243, r = 87, t = 61, b = 67), showlegend = TRUE) |>
     plotly::layout(
       shapes = shps,
+      annotations = plotly_estimate_column(
+        estimate_y, sprintf("<b>%+.2f</b>", rep_v$v1_spearman), rep_v$col, "Наша ρ", BEYOND_PAL$carbon_muted
+      ),
       legend = list(
-        orientation = "h", x = 0, y = 1.12,
-        font = list(size = 18, color = BEYOND_PAL$carbon_text),
+        orientation = "h", x = 0, y = 1.18, yanchor = "top",
+        font = list(size = 16, color = BEYOND_PAL$carbon_text),
         bgcolor = "rgba(0,0,0,0)"
       ),
       xaxis = list(
-        title = list(text = "Кореляція ціни й оцінок (пунктир ДІ при N < 200)", font = list(size = 20, color = BEYOND_PAL$carbon_text)),
-        range = c(-0.48, 0.76), tickvals = c(-0.3, 0, 0.3, 0.6), tickfont = list(size = 18, color = BEYOND_PAL$carbon_text),
-        gridcolor = BEYOND_PAL$carbon_grid
+        title = list(text = "Кореляція ціни й відгуків · пунктир ДІ при n < 200",
+                     font = list(size = 17, color = BEYOND_PAL$carbon_text)),
+        automargin = FALSE, range = axis_range, tickvals = seq(tick_bounds[1], tick_bounds[2], by = tick_step),
+        tickfont = list(size = 16, color = BEYOND_PAL$carbon_text), gridcolor = BEYOND_PAL$carbon_grid
       ),
       yaxis = list(
-        tickvals = rep_v$y_idx, ticktext = rep_v$lbl, range = c(0.4, 6.75),
-        tickfont = list(size = 18, color = BEYOND_PAL$carbon_text), gridcolor = "rgba(0,0,0,0)"
+        tickvals = rep_v$y_idx, ticktext = rep_v$lbl, range = row_bounds, automargin = FALSE,
+        tickfont = list(size = 16, color = BEYOND_PAL$carbon_text), gridcolor = "rgba(0,0,0,0)"
       )
     )
 }
@@ -411,7 +425,7 @@ make_plotly_s11_robustness <- function(m, height = 435) {
   for (i in seq_len(nrow(df))) {
     shps[[length(shps) + 1L]] <- list(
       type = "line", x0 = df$ci_low[i], x1 = df$ci_high[i], y0 = df$y_idx[i], y1 = df$y_idx[i],
-      line = list(color = df$col[i], width = 4.2)
+      layer = "below", line = list(color = df$col[i], width = 3.8)
     )
   }
   plotly::plot_ly(df) |>
@@ -420,14 +434,12 @@ make_plotly_s11_robustness <- function(m, height = 435) {
       hovertext = sprintf("%s<br>Оцінка = %.4f [%.4f; %.4f] (N=%s)", df$lbl, df$estimate, df$ci_low, df$ci_high, format(df$n, big.mark = " ")),
       hovertemplate = "%{hovertext}<extra></extra>"
     ) |>
-    plotly::add_text(
-      x = df$ci_high + 0.03, y = ~y_idx, xanchor = "left",
-      text = sprintf("<b>%.2f</b>", df$estimate),
-      textfont = list(size = 18, color = df$col), hoverinfo = "skip"
-    ) |>
-    beyond_plotly_base(dark = FALSE, height = height, margin = list(l = 245, r = 46, t = 22, b = 66)) |>
+    beyond_plotly_base(dark = FALSE, height = height, margin = list(l = 224, r = 96, t = 37, b = 66)) |>
     plotly::layout(
       shapes = shps,
+      annotations = plotly_estimate_column(
+        df$y_idx, sprintf("<b>%.3f</b>", df$estimate), df$col, "Оцінка", BEYOND_PAL$paper_muted
+      ),
       xaxis = list(title = list(text = "Оцінка нахилу ціни (OLS log1p, 95% ДІ)", font = list(size = 20)),
                    range = c(-0.05, 1.28), tickvals = c(0, 0.3, 0.6, 0.9, 1.2), tickfont = list(size = 18), gridcolor = BEYOND_PAL$paper_grid),
       yaxis = list(tickvals = df$y_idx, ticktext = df$lbl, range = c(0.4, nrow(df) + 0.6),
