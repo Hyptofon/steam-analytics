@@ -133,7 +133,8 @@ note_block("S01")
 </div>
 
 <div class="question-banner anim-step-3">
-<strong>Питання дослідження:</strong> чи повторюється позитивний знак Table 4 і чи зберігається зв’язок ціни й відгуків після врахування характеристик?
+<span style="display:block; font-size:20px; font-weight:500; margin-bottom:6px;">У <a href="https://doi.org/10.3390/info14020110" target="_blank" rel="noopener">таблиці 4 статті Rizani та співавт. (2023)</a> вища ціна була пов’язана з більшою кількістю відгуків у шести групах ігор Steam.</span>
+<strong>Чи повторюється цей результат на наших даних і чи зберігається зв’язок після врахування характеристик ігор?</strong>
 </div>
 </div>
 
