@@ -11,7 +11,9 @@ format:
     css:
       - theme.css
       - motion.css
-    include-after-body: assets/hooks.html
+    include-after-body:
+      - assets/hooks.html
+      - assets/material_navigation.html
     width: 1280
     height: 720
     margin: 0.02
@@ -615,7 +617,7 @@ note_block("S13")
 
 <div class="slide-shell">
 <div class="slide-top anim-step-1">
-<div class="ed-meta"><span>14 / 14 · ПІДСУМКИ ДОСЛІДЖЕННЯ</span><span class="ed-act-pill">BEYOND THE NUMBERS</span></div>
+<div class="ed-meta"><span>ПІДСУМКИ ДОСЛІДЖЕННЯ</span></div>
 </div>
 
 <div class="slide-stage">
@@ -637,14 +639,13 @@ note_block("S13")
 </div>
 </div>
 
-<div class="hero-question-line anim-step-3" style="margin-bottom:14px;">
-<strong>Головний висновок:</strong> вища базова ціна супроводжує більшу кількість відгуків серед платних ігор, але не є важелем керування популярністю. <strong>Дякую за увагу!</strong>
+<div class="conclusion-limits anim-step-3">
+<h3>Межі інтерпретації</h3>
+<div class="limits-strip">
+<div class="lim-item">Кількість відгуків відображає активність аудиторії.</div>
+<div class="lim-item">Причинний ефект ціни потребує окремого дослідження.</div>
+<div class="lim-item">Малі мультиплеєрні групи обмежують точність H1.</div>
 </div>
-
-<div class="limits-strip anim-step-3" style="margin-bottom:0;">
-<div class="lim-item"><strong>1.</strong> Відгуки ≠ продажі чи виручка.</div>
-<div class="lim-item"><strong>2.</strong> Асоціація не доводить причинність.</div>
-<div class="lim-item"><strong>3.</strong> Малі мультиплеєрні групи (&lt; 200).</div>
 </div>
 </div>
 
@@ -663,7 +664,10 @@ note_block("S13")
 <a class="jump-pill" data-jump-id="sec-b08">B08 Література</a>
 </div>
 </div>
-<span>Кінець основної доповіді · `r m$fmt_int(m$funnel$n_base)` ігор (`r m$fmt_int(m$funnel$n_paid_reg)` у регресії)</span>
+<nav class="conclusion-materials" aria-label="Матеріали дослідження">
+<a href="../reports/Report.html" target="_blank" rel="noopener">Науковий звіт</a>
+<a href="http://127.0.0.1:3838/" data-dashboard-link target="_blank" rel="noopener">Дашборд</a>
+</nav>
 </div>
 </div>
 </div>
