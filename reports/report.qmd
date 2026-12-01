@@ -16,6 +16,7 @@ format:
     number-sections: true
     code-fold: true
     embed-resources: true
+    self-contained-math: true
     html-math-method:
       method: mathjax
       url: ../presentation/assets/mathjax/tex-svg-full.js
