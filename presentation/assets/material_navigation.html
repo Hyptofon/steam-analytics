@@ -1,0 +1,10 @@
+<script>
+(function () {
+  const path = window.location.pathname;
+  if (window.location.protocol === "file:" ||
+      !/\/materials\/(presentation|reports)\/[^/]+$/.test(path)) return;
+  document.querySelectorAll("a[data-dashboard-link]").forEach(function (link) {
+    link.href = new URL("../../", window.location.href).href;
+  });
+})();
+</script>
