@@ -416,53 +416,72 @@
 }
 
 .method-step {
-  padding: 16px 18px;
-  border-top: 5px solid var(--uv-light);
-  background: rgba(255, 255, 255, 0.65);
+  --step-accent: var(--uv-light);
+  padding: 22px;
+  border-top: 5px solid var(--step-accent);
+  background: rgba(255, 255, 255, 0.72);
+  border-radius: 0 0 8px 8px;
+}
+
+.method-step-game { --step-accent: var(--teal-light); }
+.method-step-full { --step-accent: var(--paper-text); }
+
+.method-model {
+  color: var(--step-accent);
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+}
+
+.method-step-title {
+  margin-top: 9px;
+  font-size: 25px;
+  font-weight: 800;
+  line-height: 1.12;
+}
+
+.reveal .method-step p {
+  margin: 12px 0 0;
+  color: var(--paper-muted);
+  font-size: 20px;
+  line-height: 1.38;
 }
 
 .method-step-arrow {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 800;
+  font-size: 27px;
   color: var(--paper-muted);
 }
 
-.method-eq-box {
-  padding: 16px 24px;
-  background: #1C1C22;
-  color: #F5F2EB !important;
-  border-left: 6px solid var(--lime);
-  border-radius: 6px;
-  font-size: 24px;
-  text-align: center;
+.method-cohort {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 15px 22px;
+  border-left: 5px solid var(--uv-light);
+  border-radius: 0 8px 8px 0;
+  background: rgba(91, 60, 196, 0.09);
+  font-size: 21px;
+  line-height: 1.35;
 }
 
-.method-eq-box p,
-.method-eq-box span {
-  color: #F5F2EB !important;
-}
-
-.method-eq-box mjx-container,
-.method-eq-box mjx-container svg {
-  color: #F5F2EB !important;
-  fill: currentColor !important;
-}
-
-.method-sample-pill {
-  display: inline-block;
-  margin-top: 14px;
-  padding: 8px 18px;
-  border-radius: 6px;
-  background: rgba(91, 60, 196, 0.10);
-  border: 1px solid rgba(91, 60, 196, 0.32);
+.method-cohort-count {
+  flex: 0 0 auto;
+  border-right: 1px solid rgba(91, 60, 196, 0.27);
+  padding-right: 24px;
   color: var(--uv-light);
-  font-family: var(--font-display);
-  font-size: 24px;
-  font-weight: 700;
+  font-size: 42px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.method-cohort span { color: var(--paper-muted); }
+
+#sec-s07 .grid-chart-rail,
+#sec-s11 .grid-chart-rail {
+  grid-template-columns: minmax(0, 1.78fr) minmax(0, 0.76fr);
 }
 
 /* 7. Conclusion (S14) + компактне меню резерву */
@@ -587,9 +606,28 @@
   justify-content: flex-start;
 }
 
-#sec-b03 .method-eq-box {
+#sec-b03 .model-specification {
   flex: 0 0 auto;
-  margin-bottom: 0 !important;
+  padding: 13px 22px 11px;
+  border-left: 5px solid var(--uv-light);
+  border-radius: 0 6px 6px 0;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+#sec-b03 .model-formula {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 22px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+#sec-b03 .model-formula div + div { padding-left: 2.4em; }
+
+#sec-b03 .model-specification p {
+  margin: 5px 0 0;
+  font-size: 16px;
+  color: var(--paper-muted);
+  text-align: center;
 }
 
 #sec-b03 .chart-wide {
