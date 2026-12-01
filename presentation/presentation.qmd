@@ -672,7 +672,7 @@ note_block("S13")
 note_block("S14")
 ```
 
-## B01. Повна реплікація шести груп {#sec-b01 .scene-paper .layout-backup data-slide-role="backup" background-color="#F4F0E8"}
+## B01. Результати для шести груп H1 {#sec-b01 .scene-paper .layout-backup data-slide-role="backup" background-color="#F4F0E8"}
 
 <div class="slide-shell">
 <div class="slide-top">
