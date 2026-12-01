@@ -133,8 +133,10 @@ market_overview_server <- function(id, ctx_rv) {
     output$scope_note <- renderText({
       ctx <- ctx_rv()
       if (!isTRUE(ctx$ok)) return("дані не завантажені")
-      sprintf("зріз %s · %s у базі · %s після фільтрів. Ціна й рік із NA включаються окремою опцією.",
-              ctx$snapshot_id, fmt_int(nrow(ctx$games)), fmt_int(nrow(filtered())))
+      date <- as.Date(ctx$analysis$key_results$reference_date %||% NA_character_, format = "%Y-%m-%d")
+      label <- if (is.na(date)) "зріз Steam" else paste("зріз Steam від", format(date, "%d.%m.%Y"))
+      sprintf("%s · %s у базі · %s після фільтрів. Ціна й рік із NA включаються окремою опцією.",
+              label, fmt_int(nrow(ctx$games)), fmt_int(nrow(filtered())))
     })
 
     output$active_filters_bar <- renderUI({
