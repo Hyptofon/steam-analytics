@@ -1,0 +1,4 @@
+linters: linters_with_tags(
+    tags = "default",
+    exclude_tags = c("style", "deprecated")
+  )
