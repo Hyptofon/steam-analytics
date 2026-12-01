@@ -870,7 +870,7 @@ note_block("B07")
 
 <div class="flow-vertical">
 <div class="flow-vnode"><strong>1. Автономний збір</strong> · випадкова перестановка каталогу (seed = 20261126).</div>
-<div class="flow-vnode"><strong>2. Запечатані дані</strong> · SHA-256 контроль таблиць, пропусків і нулів.</div>
+<div class="flow-vnode"><strong>2. Цілісність даних</strong> · Файли перевірено за контрольними сумами.</div>
 <div class="flow-vnode"><strong>3. Заморожений протокол</strong> · критерії v1.0.2 до емпіричного аналізу.</div>
 <div class="flow-vnode"><strong>4. Незалежна звірка</strong> · 256 перевірок із нуля (max різниця 2.22e-16).</div>
 <div class="flow-vnode"><strong>5. Офлайн</strong> · перегляд HTML і готових ноутбуків. Для виконання потрібні середовище та доступ до даних.</div>
