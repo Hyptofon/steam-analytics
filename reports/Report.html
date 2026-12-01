@@ -5752,11 +5752,16 @@ Yang, Zixiaofan, і Chang Xiao. 2026. <em>Deciphering the Babel of Play: A Human
 <!-- /main column -->
 <script>
 (function () {
-  const path = window.location.pathname;
-  if (window.location.protocol === "file:" ||
-      !/\/materials\/(presentation|reports)\/[^/]+$/.test(path)) return;
+  const url = window.location;
+  let dashboard;
+  if (url.hostname.endsWith(".vercel.app")) {
+    dashboard = "https://hyptofon.shinyapps.io/steam-analytics/";
+  } else if (url.protocol !== "file:" && /\/materials\/(presentation|reports)\/[^/]+$/.test(url.pathname)) {
+    dashboard = new URL("../../", url.href).href;
+  }
+  if (!dashboard) return;
   document.querySelectorAll("a[data-dashboard-link]").forEach(function (link) {
-    link.href = new URL("../../", window.location.href).href;
+    link.href = dashboard;
   });
 })();
 </script>
