@@ -52,7 +52,7 @@ function Find-Rscript {
       }
     }
   }
-  $candidates = $candidates | Select-Object -Unique
+  $candidates = @($candidates | Select-Object -Unique)
   if ($candidates.Count -gt 0) { return $candidates[0] }
   return $null
 }
