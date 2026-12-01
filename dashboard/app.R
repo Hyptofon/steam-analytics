@@ -7,12 +7,24 @@ library(bslib)
 library(plotly)
 library(DT)
 
-source(file.path("..", "R", "load_all.R"), encoding = "UTF-8")
-source(file.path("..", "R", "chart_theme.R"), encoding = "UTF-8")
-source(file.path("R", "helpers.R"), encoding = "UTF-8")
-
-root <- project_root("..")
+root <- normalizePath(if (file.exists("config/collection.yml")) "." else "..", winslash = "/", mustWork = TRUE)
+source(file.path(root, "R", "load_all.R"), encoding = "UTF-8")
+source(file.path(root, "R", "chart_theme.R"), encoding = "UTF-8")
+source(file.path(root, "dashboard", "R", "helpers.R"), encoding = "UTF-8")
 load_intelligence_modules(root)
+
+hosted_view <- file.path(root, "data", "dashboard-view.rds")
+is_hosted <- file.exists(hosted_view)
+presentation_href <- if (is_hosted) {
+  "https://steam-analytics-web.vercel.app/presentation/presentation.html"
+} else {
+  "materials/presentation/presentation.html"
+}
+report_href <- if (is_hosted) {
+  "https://steam-analytics-web.vercel.app/reports/Report.html"
+} else {
+  "materials/reports/Report.html"
+}
 
 ui <- bslib::page_navbar(
   id = "main_nav",
@@ -41,9 +53,9 @@ ui <- bslib::page_navbar(
   bslib::nav_menu(
     "Матеріали",
     bslib::nav_item(tags$a("Презентація", class = "dropdown-item",
-                           href = "materials/presentation/presentation.html", target = "_blank", rel = "noopener")),
+                           href = presentation_href, target = "_blank", rel = "noopener")),
     bslib::nav_item(tags$a("Науковий звіт", class = "dropdown-item",
-                           href = "materials/reports/Report.html", target = "_blank", rel = "noopener"))
+                           href = report_href, target = "_blank", rel = "noopener"))
   ),
   bslib::nav_item(
     div(
@@ -60,7 +72,7 @@ ui <- bslib::page_navbar(
 
 server <- function(input, output, session) {
   runtime <- new_intel_runtime(root = root)
-  ctx_rv <- reactiveVal(dashboard_load_published_context(root))
+  ctx_rv <- reactiveVal(if (is_hosted) dashboard_load_hosted_view(hosted_view) else dashboard_load_published_context(root))
 
   # Лінивий індекс локального каталогу AppID (читається лише при потребі)
   catalog_cache_val <- NULL
@@ -149,6 +161,7 @@ server <- function(input, output, session) {
 }
 
 shinyApp(ui, server, onStart = function() {
+  if (is_hosted) return(invisible(NULL))
   materials_dir <- tempfile("steam-materials-")
   for (file in c("presentation/presentation.html", "reports/Report.html")) {
     target <- file.path(materials_dir, file)
