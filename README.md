@@ -15,7 +15,7 @@
 | **Науковий звіт** | [Звіт на Vercel](https://steam-analytics-web.vercel.app/reports/Report.html) | [PDF на GitHub](reports/Report.pdf) | [HTML](reports/Report.html) · [Quarto](reports/report.qmd) · [Огляд літератури](docs/LITERATURE_REVIEW.md) |
 | **Презентація** | [Інтерактивні слайди на Vercel](https://steam-analytics-web.vercel.app/) | [PDF · 22 слайди](presentation/presentation.pdf) | [HTML](presentation/presentation.html) · [Quarto](presentation/presentation.qmd) · [Сценарій захисту](presentation/defense_notes.md) · [Запитання й відповіді](presentation/defense_qa.md) |
 
-**Дашборд** запускається локально. [Можливості й запуск](dashboard/README.md)
+**Інтерактивний дашборд** · [Відкрити онлайн](https://hyptofon.shinyapps.io/steam-analytics/) · [Можливості й локальний запуск](dashboard/README.md)
 
 ## Основні результати
 
