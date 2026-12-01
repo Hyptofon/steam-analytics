@@ -283,44 +283,45 @@ make_plotly_s05_reviews(m, height = 435)
 note_block("S05")
 ```
 
-## Порівнюємо ігри з однаковими віком, жанрами та режимами {#sec-s06 .scene-paper .scene-bg-method .layout-methodology data-slide-role="main" background-color="#F4F0E8" transition="slide"}
+## Три моделі на спільній вибірці {#sec-s06 .scene-paper .scene-bg-method .layout-methodology data-slide-role="main" background-color="#F4F0E8" transition="slide"}
 
 ```{=html}
 <div class="slide-shell">
 <div class="slide-top anim-step-1">
-<div class="ed-meta"><span>06 / 14 · МЕТОДОЛОГІЯ ТА МОДЕЛЬ</span><span class="ed-act-pill">ПОРІВНЯНО З ЧИМ?</span></div>
+<div class="ed-meta"><span>06 / 14 · МЕТОДОЛОГІЯ</span></div>
 </div>
+
 <div class="slide-stage">
 <div class="method-steps anim-step-2">
 <div class="method-step">
-<div style="font-weight:800; color:#5B3CC4; font-size:24px;">M1 · Лише ціна</div>
-<p style="font-size:22px; margin-top:8px;">Простий зв'язок ціни та відгуків.</p>
+<div class="method-model">M1</div>
+<div class="method-step-title">Базова ціна</div>
+<p>Оцінюємо зв’язок між ціною та кількістю відгуків.</p>
 </div>
-<div class="method-step-arrow">→</div>
-<div class="method-step">
-<div style="font-weight:800; color:#0F766E; font-size:24px;">M2 · Вік і тип</div>
-<p style="font-size:22px; margin-top:8px;">+ вік гри, тег <em>Indie</em>, ігровий режим.</p>
+<div class="method-step-arrow" aria-hidden="true">→</div>
+<div class="method-step method-step-game">
+<div class="method-model">M2</div>
+<div class="method-step-title">+ Вік і тип гри</div>
+<p>Вік з нелінійною залежністю, тег Indie та ігровий режим.</p>
 </div>
-<div class="method-step-arrow">→</div>
-<div class="method-step">
-<div style="font-weight:800; color:#18181B; font-size:24px;">M3 · Повні контролі</div>
-<p style="font-size:22px; margin-top:8px;">+ 9 інших жанрів, <em>Early Access</em>, платформи.</p>
+<div class="method-step-arrow" aria-hidden="true">→</div>
+<div class="method-step method-step-full">
+<div class="method-model">M3</div>
+<div class="method-step-title">+ Жанри й платформи</div>
+<p>Дев’ять інших жанрових індикаторів, ранній доступ і кількість платформ.</p>
 </div>
 </div>
-<div class="method-eq-box anim-step-3">
-```
 
-$$\log(1 + \text{відгуки}_i) = \beta_0 + \beta_1 \log(1 + \text{ціна}_i) + \text{контролі}_i + \varepsilon_i$$
+<div class="method-cohort anim-step-3">
+<div class="method-cohort-count">`r m$fmt_int(m$funnel$n_paid_reg)`</div>
+<div><strong>Ті самі платні ігри в кожній моделі</strong><br><span>Змінюємо набір контролів, щоб зіставити оцінки зв’язку ціни з відгуками.</span></div>
+</div>
+</div>
 
-```{r s06-tail, results='asis'}
-cat('```{=html}\n</div>\n')
-cat('<div class="anim-step-3" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">\n')
-cat(sprintf('<span class="method-sample-pill">Спільна вибірка: %s платних ігор</span>\n', m$fmt_int(m$funnel$n_paid_reg)))
-cat('<span style="font-size:22px; color:#524E48;">Модель оцінює статистичну асоціацію, не причинний ефект.</span>\n')
-cat('</div>\n</div>\n')
-cat('<div class="slide-bottom anim-step-4">\n')
-cat(sprintf('<div class="ed-source"><span>Повна специфікація із нелінійним сплайном віку, кластерами й F2P (%s ігор) — у резерві.</span><span>Власні дані Steam · N = %s · OLS</span></div>\n', m$fmt_int(m$funnel$n_m3f), m$fmt_int(m$funnel$n_paid_reg)))
-cat('</div>\n</div>\n```\n')
+<div class="slide-bottom anim-step-4">
+<div class="ed-source"><span>Повна специфікація в резерві B03.</span><span>Власні дані Steam · OLS</span></div>
+</div>
+</div>
 ```
 
 ```{r results='asis'}
@@ -361,10 +362,10 @@ make_plotly_s07_h1(m, "B_paid", height = 435)
 </div>
 
 <div data-contrast-panel="all" style="display:block;">
-<p style="font-size:24px;"><strong>4 із 6</strong> груп підтвердилися, але <em>Indie · мультиплеєр</em> дала <strong>`r sprintf("%.3f", m$h1$rep_a_ind_m$v1_spearman)`</strong>, а сусідня група має `r m$h1$rep_a_non_m$n` ігор (&lt; 200).</p>
+<p style="font-size:24px;"><strong>4 із 6</strong> груп підтвердилися, але <em>Indie · мультиплеєр</em> дала <strong>`r sprintf("%.3f", m$h1$rep_a_ind_m$v1_spearman)`</strong>, а сусідня група має `r m$h1$rep_a_non_m$n` ігор (&lt;&nbsp;200).</p>
 </div>
 <div data-contrast-panel="paid" style="display:none;">
-<p style="font-size:24px;">Серед платних усі <strong>6 із 6</strong> оцінок позитивні (<strong>`r sprintf("%.2f–%.2f", m$h1$rep_b_min, m$h1$rep_b_max)`</strong>), але мультиплеєрні групи замалі (&lt; 200).</p>
+<p style="font-size:24px;">Серед платних усі <strong>6 із 6</strong> оцінок позитивні (<strong>`r sprintf("%.2f–%.2f", m$h1$rep_b_min, m$h1$rep_b_max)`</strong>), але мультиплеєрні групи замалі (&lt;&nbsp;200).</p>
 </div>
 </div>
 </div>
@@ -722,15 +723,12 @@ note_block("B02")
 <div class="ed-meta"><span>РЕЗЕРВ B03 / 08 · МОДЕЛІ M1–M3F</span><button type="button" class="back-to-talk">← Назад до доповіді</button></div>
 </div>
 <div class="slide-stage">
-<div class="method-eq-box" style="margin-bottom:10px; font-size:20px; padding:10px 18px;">
-```
-
-$$\begin{aligned}
-Y_i = \beta_0 &+ \beta_1 \log(1 + \text{price}_i) + f_{\text{ns}}(\text{age}_i) + \gamma_1 \text{Indie}_i + \gamma_2^\top \text{Mode}_i \\
-&+ \delta^\top \text{Genres}_{11,i} + \eta\,\text{EarlyAccess}_i + \theta\,\text{Platforms}_i + \varepsilon_i
-\end{aligned}$$
-
-```{=html}
+<div class="model-specification">
+<div class="model-formula" role="math" aria-label="Специфікація моделі M3">
+<div><i>Y</i><sub>i</sub> = β<sub>0</sub> + β<sub>1</sub> log(1 + Price<sub>i</sub>) + f<sub>ns</sub>(Age<sub>i</sub>) + γ<sub>1</sub> Indie<sub>i</sub> + γ<sub>2</sub><sup>⊤</sup> Mode<sub>i</sub></div>
+<div>+ δ<sup>⊤</sup> Genres<sub>i</sub> + η EarlyAccess<sub>i</sub> + θ Platforms<sub>i</sub> + ε<sub>i</sub></div>
+</div>
+<p><i>Y</i> = log(1 + відгуки) · f<sub>ns</sub> = сплайн віку (3 ступені свободи) · Genres = 9 жанрових індикаторів</p>
 </div>
 <div class="chart-wide">
 ```
