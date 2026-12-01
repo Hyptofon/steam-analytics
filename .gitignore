@@ -20,9 +20,9 @@ renv/cellar/
 *.knit.md
 *.rmarkdown
 .ipynb_checkpoints/
-reports/Report.html
 reports/Test_Report.html
 presentation/*.html
+!presentation/presentation.html
 presentation/assets/charts/
 outputs/research/
 outputs/delivery/
