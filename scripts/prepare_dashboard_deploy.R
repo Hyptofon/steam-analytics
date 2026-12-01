@@ -1,6 +1,7 @@
 # Run from the repository root. The output is a standalone shinyapps.io app.
 source(file.path("R", "load_all.R"), encoding = "UTF-8")
 source(file.path("dashboard", "R", "helpers.R"), encoding = "UTF-8")
+source(file.path("R", "live_analytics", "game_search.R"), encoding = "UTF-8")
 
 root <- project_root()
 target <- cli_get(parse_cli(), "out-dir", file.path(root, "outputs", "delivery", "shinyapps-dashboard"))
@@ -20,6 +21,10 @@ game_fields <- c(
   grep("^genre_", names(ctx$games), value = TRUE)
 )
 games <- ctx$games[, game_fields, drop = FALSE]
+catalog <- load_local_catalog_index(root, snapshot_dir = ctx$snapshot_dir, snapshot_games = games)
+if (!any(!catalog$in_research_sample)) {
+  stop("The public game index has no titles outside the research sample.", call. = FALSE)
+}
 reference_date <- ctx$analysis$key_results$reference_date
 stopifnot(nrow(games) > 0L, !anyDuplicated(games$appid), !is.na(as.Date(reference_date)))
 
@@ -46,7 +51,7 @@ copy_app_files("dashboard/app.R", "app.R")
 assets <- list.files("dashboard/www", recursive = TRUE, full.names = TRUE)
 copy_app_files(assets, sub("^dashboard/", "", gsub("\\\\", "/", assets)))
 dir.create(file.path(target, "data"))
-saveRDS(list(reference_date = reference_date, games = games),
+saveRDS(list(reference_date = reference_date, games = games, catalog = catalog),
         file.path(target, "data", "dashboard-view.rds"), version = 3L)
 cat("Prepared:", normalizePath(target, winslash = "/"), "\n",
-    nrow(games), "games,", ncol(games), "dashboard fields.\n")
+    nrow(games), "research games and", nrow(catalog), "catalog entries.\n")
