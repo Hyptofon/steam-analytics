@@ -13,10 +13,10 @@
 |---|---|---|
 | **Підсумковий науковий звіт** | [`reports/Report.html`](reports/Report.html) | Автономний HTML із текстом за Keith Head, рівняннями, таблицями та 9 перевіреними джерелами (`report.qmd`) |
 | **Презентація для захисту (14+8)** | [`presentation/presentation.html`](presentation/presentation.html) | Reveal.js `1280×720` офлайн (R Plotly + локальний MathJax, 14 основних + 8 резервних слайдів із блокуванням переходу в резерв) |
-| **Сценарій і Q&A до захисту** | [`presentation/defense_notes.md`](presentation/defense_notes.md), [`presentation/defense_qa.md`](presentation/defense_qa.md) | ~12.4 хв основного виступу (745 с планово) + 30 відповідей на запитання |
+| **Сценарій і Q&A до захисту** | [`presentation/defense_notes.md`](presentation/defense_notes.md), [`presentation/defense_qa.md`](presentation/defense_qa.md) | орієнтир 12–13 хв, фактичний час залежить від репетиції + 30 відповідей на запитання |
 | **Ноутбуки (етапи 00–05)** | [`notebooks/`](notebooks/) + `outputs/delivery/executed_notebooks/` | Канонічний код + копії, виконані read-only проти запечатаного bundle |
 | **Інтерактивний Dashboard V2** | `.\scripts\run.ps1 --stage=dashboard` | 4 робочі простори (`Market Overview`, `Game Explorer`, `Game Intelligence`, `Comparison Lab`) |
-| **Незалежна звірка 256 чисел** | `Rscript scripts/verify_empirical_results.R` | Перерахунок із сирого запечатаного snapshot без імпорту функцій аналізу (`256/256 PASS`, `max diff 2.22e-16`) |
+| **Незалежна звірка 256 чисел** | `.\scripts\run.ps1 -Script verify_empirical_results.R` | Перерахунок із сирого запечатаного snapshot без імпорту функцій аналізу (`256/256 PASS`, `max diff 2.22e-16`) |
 | **Паспорт доставки** | [`outputs/metadata/delivery_manifest.json`](outputs/metadata/delivery_manifest.json) | Повні SHA-256 хеші доставки, версії R/Quarto і перелік незмінних запечатаних артефактів |
 
 > Усі команди виконуються з **кореня репозиторію** (без прив'язки до абсолютних дисків на кшталт `E:\`). Для чистого розгортання R-середовища на новій машині за потреби вручну запустіть `Rscript -e "renv::restore()"` (навмисно не додаємо `.Rprofile` автоактивації, щоб не змінювати локальне оточення).
@@ -25,7 +25,7 @@
 
 ## Дослідницьке питання та мотивація
 
-Чи зберігається на самостійно зібраних відкритих даних Steam позитивний зв'язок між базовою ціною гри та загальною кількістю користувацьких відгуків, зафіксований у **Rizani, Khalid & Iida (2023)** (*Table 4*: кореляції `0.33–0.44`, $p < 0.05$), після контролю віку гри, тегу *Indie*, ігрових режимів, жанрів та платформ?
+Чи відтворюється на самостійно зібраних даних Steam позитивний знак групових кореляцій базової ціни й кількості відгуків із **Table 4 Rizani, Khalid & Iida (2023)**? Це наближена реплікація **H1**. У власному регресійному розширенні **H2** перевіряє умовну асоціацію серед платних ігор після врахування характеристик. **H3** перевіряє, чи різниться нахил за тегом Indie у M2 з взаємодією.
 
 - **Чому питання неочевидне:** між ціною та накопиченою популярністю діють **дві протилежні сили** — ігри з більшим масштабом продукту й контентом частіше мають вищу базову ціну, але водночас вища ціна створює фінансовий бар'єр входу (тоді як безкоштовні `F2P` та дешеві ігри здатні охоплювати масову аудиторію). У нашому датасеті верхній **1%** ігор акумулював **65.4%** усіх відгуків.
 - **Оригінальна стаття та DOI:** Rizani M. N., Khalid M. N. A., Iida H. (2023). *Application of Meta-Gaming Concept to the Publishing Platform: Analysis of the Steam Games Platform.* Information 14(2), 110. DOI: <https://doi.org/10.3390/info14020110>.
@@ -87,13 +87,13 @@ data/, logs/               локальні дані та журнали (поз
 .\scripts\run.ps1 --stage=doctor
 
 # 2. Перевірка цілісності запечатаного snapshot (SHA-256)
-Rscript scripts/verify_snapshot.R --snapshot=data/snapshots/snapshot_20261128_a7799fb0
+.\scripts\run.ps1 -Script verify_snapshot.R --snapshot=data/snapshots/snapshot_20261128_a7799fb0
 
 # 3. Незалежний перерахунок 256 показників із першоджерела без функцій pipeline
-Rscript scripts/verify_empirical_results.R
+.\scripts\run.ps1 -Script verify_empirical_results.R
 
 # 4. Офлайн-виконання 6 ноутбуків у нову порожню підпапку (read-only проти запечатаного bundle; не перезаписує поточні результати в outputs/delivery/executed_notebooks/)
-Rscript scripts/execute_notebooks.R --read-only-bundle --snapshot=data/snapshots/snapshot_20261128_a7799fb0 --analysis-dir=outputs/research/snapshot_20261128_a7799fb0/20261128T195336Z_d3a272 --out-dir=outputs/delivery/repro_run
+.\scripts\run.ps1 -Script execute_notebooks.R --read-only-bundle --snapshot=data/snapshots/snapshot_20261128_a7799fb0 --analysis-dir=outputs/research/snapshot_20261128_a7799fb0/20261128T195336Z_d3a272 --out-dir=outputs/delivery/repro_run
 
 # 5. Повторне збирання Report.html і Reveal.js презентації (читають published_research.json read-only)
 quarto render reports/report.qmd
@@ -125,4 +125,4 @@ Copy-Item .Renviron.example .Renviron   # вставте 32-символьний
 - **GitHub vs локальні файли та передача Steam-даних викладачу:**
   - *Доступно через GitHub:* увесь код (`R/`, `scripts/`, `dashboard/`, `tests/`), канонічні `notebooks/00..05*.ipynb`, вихідні файли звіту й презентації (`reports/report.qmd`, `presentation/`), документація (`docs/`, `README.md`), `renv.lock` та метадані (`outputs/metadata/*.{csv,json}`, `outputs/tables/literature_review.csv`).
   - *Існує лише локально (поза Git за `.gitignore`):* `.Renviron` (ключ API — ніколи не передається), `data/snapshots/snapshot_20261128_a7799fb0/`, `outputs/research/.../20261128T195336Z_d3a272/`, `outputs/published_research.json`, виконані копії `outputs/delivery/executed_notebooks/*.ipynb`, а також локально зібрані автономні `reports/Report.html` і `presentation/presentation.html`.
-  - *Допустимий спосіб передачі Steam-даних викладачу:* згідно з Умовами Steam Web API ([`docs/DATA_PROVENANCE.md`](docs/DATA_PROVENANCE.md)) сирі й запечатані дані Steam не публікуються у відкритому GitHub і не отримують ліцензії CC BY/MIT; запечатаний snapshot (`snapshot_20261128_a7799fb0`) разом із локальними HTML-результатами й виконаними ноутбуками передається викладачу **приватним навчальним каналом (LMS / приватний архів курсу)** та перевіряється локально командою `scripts/verify_snapshot.R`.
+  - *Доступ викладача:* почніть з [інструкції доставки](docs/DELIVERY_GUIDE.md). Передавання повного набору потребує підтвердженої підстави. Приватний LMS сам по собі її не встановлює. До підтвердження покажіть готові матеріали й відтворення в локальному середовищі автора.
