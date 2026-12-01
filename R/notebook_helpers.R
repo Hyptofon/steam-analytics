@@ -43,24 +43,17 @@ nb_init <- function(mode = Sys.getenv("STEAM_NB_MODE", ""), snapshot_dir = NULL,
   } else {
     ctx$analysis <- NULL
   }
-  banner <- if (ctx$is_test_mode) {
-    sprintf("TEST DATA — NOT RESEARCH RESULTS | snapshot: %s | N = %d (база аналізу %d)",
-            ctx$snapshot_id, nrow(ctx$games), sum(ctx$games$in_analysis_base %in% TRUE))
-  } else {
-    sprintf("RESEARCH SNAPSHOT: %s | дата відліку: %s | протокол: %s | N = %d (база аналізу %d)",
-            ctx$snapshot_id, ctx$manifest$collection_period$reference_date,
-            ctx$protocol$version %||% "v1.0",
-            nrow(ctx$games), sum(ctx$games$in_analysis_base %in% TRUE))
+  if (isTRUE(ctx$is_test_mode)) {
+    cat("TEST DATA — NOT RESEARCH RESULTS\n")
   }
-  cat(banner, "\n")
   ctx
 }
 
 nb_caption <- function(ctx, note = NULL) {
   prefix <- if (isTRUE(ctx$is_test_mode)) {
-    paste0("TEST DATA (NOT RESEARCH) | ", ctx$snapshot_id)
+    "TEST DATA (NOT RESEARCH)"
   } else {
-    paste0("Джерело: Steam API | ", ctx$snapshot_id, " (", ctx$manifest$collection_period$reference_date, ")")
+    paste("Джерело: Steam API, зріз від", ctx$manifest$collection_period$reference_date)
   }
   if (!is.null(note) && nzchar(note)) paste0(prefix, " · ", note) else prefix
 }
