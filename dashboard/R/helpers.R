@@ -77,7 +77,7 @@ dashboard_load_hosted_view <- function(path) {
   games <- view$games
   list(ok = TRUE, snapshot_dir = NULL,
        analysis = list(key_results = list(reference_date = view$reference_date)),
-       games = games, reason = "OK")
+       games = games, catalog = view$catalog, reason = "OK")
 }
 
 si_kpi_tile <- function(label, value, sub = "", accent = "uv") {
