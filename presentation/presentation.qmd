@@ -120,7 +120,7 @@ note_block("S01")
 <div class="tension-pole pole-plus">
 <div class="num-md c-teal">&#43; Сигнал масштабу</div>
 <p style="margin-top:12px;">Вища ціна може супроводжувати масштабніші проєкти й залученішу базу покупців.</p>
-<p style="font-size:21px; color:#524E48; margin-top:14px;">Платних із ціною: <strong>`r m$fmt_int(m$funnel$n_paid_b)`</strong></p>
+<p style="font-size:21px; color:#524E48; margin-top:14px;">Платних із відомою ціною: <strong>`r m$fmt_int(m$funnel$n_paid_b)`</strong></p>
 </div>
 <div class="tension-vs">⇄</div>
 <div class="tension-pole pole-minus">
@@ -131,7 +131,7 @@ note_block("S01")
 </div>
 
 <div class="question-banner anim-step-3">
-<strong>Питання дослідження:</strong> чи зберігається позитивний зв'язок ціни з кількістю відгуків за однакових віку, тегу Indie, режиму та жанрів?
+<strong>Питання дослідження:</strong> чи повторюється позитивний знак Table 4 і чи зберігається зв’язок ціни й відгуків після врахування характеристик?
 </div>
 </div>
 
@@ -165,7 +165,7 @@ cat(
   '</tbody></table>'
 )
 ```
-<div style="font-size:18px; color:#524E48; margin-top:8px;">Цитуючі праці не перевіряли Table 4 оригіналу напряму (p &lt; 0,05 без ДІ).</div>
+<div style="font-size:18px; color:#524E48; margin-top:8px;">Серед перевірених робіт прямої реплікації Table 4 не виявлено.</div>
 </div>
 
 <div class="anim-step-3">
@@ -231,7 +231,7 @@ cat('</svg>\n')
 
 <div class="anim-step-3" style="display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:24px; margin-top:14px;">
 <div style="border-left:4px solid #C9F54A; padding-left:14px; font-size:23px; color:#F5F2EB;">
-Без рейтингів <em>Top Sellers</em>: випадковий зріз враховує весь ринок.
+Без рейтингів <em>Top Sellers</em>: випадковий зріз доступного на час збору каталогу.
 </div>
 <div style="border-left:4px solid #E87155; padding-left:14px; font-size:23px; color:#B0AEA6;">
 Межі: видалені ігри відсутні (виживання); відгуки ≠ продажі.
@@ -248,7 +248,7 @@ cat('</svg>\n')
 note_block("S04")
 ```
 
-## Типова гра Steam збирає лише `r m$fmt_int(m$eda$med_rev)` відгуків {#sec-s05 .scene-paper .scene-bg-data .layout-chart data-slide-role="main" background-color="#F4F0E8" transition="slide"}
+## У вибірці медіана становить `r m$fmt_int(m$eda$med_rev)` відгуків на гру {#sec-s05 .scene-paper .scene-bg-data .layout-chart data-slide-role="main" background-color="#F4F0E8" transition="slide"}
 
 <div class="slide-shell">
 <div class="slide-top anim-step-1">
@@ -302,7 +302,7 @@ note_block("S05")
 <div class="method-step-arrow">→</div>
 <div class="method-step">
 <div style="font-weight:800; color:#18181B; font-size:24px;">M3 · Повні контролі</div>
-<p style="font-size:22px; margin-top:8px;">+ 11 жанрів, <em>Early Access</em>, платформи.</p>
+<p style="font-size:22px; margin-top:8px;">+ 9 інших жанрів, <em>Early Access</em>, платформи.</p>
 </div>
 </div>
 <div class="method-eq-box anim-step-3">
@@ -325,7 +325,7 @@ cat('</div>\n</div>\n```\n')
 note_block("S06")
 ```
 
-## Кореляція 2023 року повторилася лише у 4 із 6 груп {#sec-s07 .scene-dark .scene-bg-results .layout-results data-slide-role="main" background-color="#141414" transition="slide"}
+## Позитивний знак підтвердився в `r m$h1$n_confirmed` із 6 груп A_all {#sec-s07 .scene-dark .scene-bg-results .layout-results data-slide-role="main" background-color="#141414" transition="slide"}
 
 <div class="slide-shell">
 <div class="slide-top anim-step-1">
@@ -370,7 +370,7 @@ make_plotly_s07_h1(m, "B_paid", height = 435)
 
 <div class="slide-bottom anim-step-4">
 <div class="ed-takeaway">Попри збіг знаків у 4 групах, від'ємний мультиплеєр і малі підгрупи залишають H1 невизначеною.</div>
-<div class="ed-source"><span>Поправка Холма й поріг протоколу N ≥ 200.</span><span>Rizani et al. (2023), Table 4; Steam · N = `r m$fmt_int(m$funnel$n_base)`</span></div>
+<div class="ed-source"><span>Поправка Холма й поріг протоколу N ≥ 200.</span><span>Rizani et al. (2023), Table 4 · A_all N = `r m$fmt_int(m$h1$n_a)` · B_paid N = `r m$fmt_int(m$h1$n_b)`</span></div>
 </div>
 </div>
 
@@ -378,7 +378,7 @@ make_plotly_s07_h1(m, "B_paid", height = 435)
 note_block("S07")
 ```
 
-## Безкоштовні ігри перевертають знак у мультиплеєрі {#sec-s08 .scene-dark .scene-bg-results .layout-comparison data-slide-role="main" background-color="#141414" transition="fade"}
+## В Indie-мультиплеєрі знак різниться з F2P і без них {#sec-s08 .scene-dark .scene-bg-results .layout-comparison data-slide-role="main" background-color="#141414" transition="fade"}
 
 <div class="slide-shell">
 <div class="slide-top anim-step-1">
@@ -413,7 +413,7 @@ Post-hoc спостереження (n = `r m$h1$rep_a_ind_m$n` → `r m$h1$rep_
 </div>
 
 <div class="slide-bottom anim-step-4">
-<div class="ed-source"><span>Без виключення $0 ігор із масовою аудиторією рангова кореляція змінює знак.</span><span>Власні дані Steam · post-hoc розбір · 2026</span></div>
+<div class="ed-source"><span>Розвідувальне порівняння повної та платної підгруп Indie/multi.</span><span>Власні дані Steam · post-hoc розбір · 2026</span></div>
 </div>
 </div>
 
@@ -447,7 +447,7 @@ make_plotly_s09_models(m, height = 425)
 <div style="font-size:20px; color:#524E48;">95% ДІ [`r sprintf("%.3f; %.3f", m$reg$m3$ci_low, m$reg$m3$ci_high)`] · p &lt; 0.0001</div>
 </div>
 <div>
-<div style="font-size:20px; color:#524E48;">Пояснена варіація (R²)</div>
+<div style="font-size:20px; color:#524E48;">Варіація log(1 + відгуки), R²</div>
 <div class="num-md" style="color:#18181B;">`r sprintf("%.1f%%", 100 * m$reg$m3$r2)`</div>
 </div>
 </div>
@@ -464,7 +464,7 @@ make_plotly_s09_models(m, height = 425)
 note_block("S09")
 ```
 
-## За однакових умов удвічі вища ціна відповідає ~`r sprintf("%.2f×", m$reg$pc_main$ratio_1p[1])` відгуків {#sec-s10 .scene-paper .scene-bg-data .layout-chart data-slide-role="main" background-color="#F4F0E8" transition="fade"}
+## Ціновий контраст M3 для `r sprintf("%.2f → %.2f USD", m$reg$pc_main$price_a[1], m$reg$pc_main$price_b[1])` {#sec-s10 .scene-paper .scene-bg-data .layout-chart data-slide-role="main" background-color="#F4F0E8" transition="fade"}
 
 <div class="slide-shell">
 <div class="slide-top anim-step-1">
@@ -490,7 +490,7 @@ make_plotly_s10_contrasts(m, height = 400)
 </div>
 
 <div class="slide-bottom anim-step-4">
-<div class="ed-source"><span>Порівняння сусідніх цінових пар (`r sprintf("%.2f→%.2f", m$reg$pc$price_a[1], m$reg$pc$price_b[1])` і `r sprintf("%.2f→%.2f USD", m$reg$pc$price_a[3], m$reg$pc$price_b[3])`) показано ліворуч.</span><span>Власні дані Steam · модель M3 · N = `r m$fmt_int(m$funnel$n_paid_reg)`</span></div>
+<div class="ed-source"><span>Множник залежить від обраної пари цін і специфікації M3.</span><span>Власні дані Steam · модель M3 · N = `r m$fmt_int(m$funnel$n_paid_reg)`</span></div>
 </div>
 </div>
 
@@ -528,7 +528,7 @@ make_plotly_s11_robustness(m, height = 435)
 
 <div class="slide-bottom anim-step-4">
 <div class="ed-takeaway">Позитивний зв'язок не тримається на одному виборі моделі чи 1% суперхітів.</div>
-<div class="ed-source"><span>Усі 10 обов'язкових 95% ДІ строго вище нуля.</span><span>Власні дані Steam · N = `r m$fmt_int(m$funnel$n_paid_reg)`</span></div>
+<div class="ed-source"><span>Усі обов’язкові 95% ДІ вище нуля.</span><span>Steam · N = `r m$fmt_int(m$funnel$n_paid_reg)` · R3: `r m$fmt_int(m$reg$r3$n)`</span></div>
 </div>
 </div>
 
@@ -536,7 +536,7 @@ make_plotly_s11_robustness(m, height = 435)
 note_block("S11")
 ```
 
-## Перемішування цін руйнує зв'язок порівняно з моделлю M2 {#sec-s12 .scene-paper .scene-bg-data .layout-chart data-slide-role="main" background-color="#F4F0E8" transition="fade"}
+## Нахил M2 вирізняється серед перестановок ціни {#sec-s12 .scene-paper .scene-bg-data .layout-chart data-slide-role="main" background-color="#F4F0E8" transition="fade"}
 
 <div class="slide-shell">
 <div class="slide-top anim-step-1">
@@ -562,7 +562,7 @@ make_plotly_s12_placebo(m, height = 420)
 </div>
 
 <div class="slide-bottom anim-step-4">
-<div class="ed-source"><span>95% інтервал плацебо: [`r sprintf("%.3f; %.3f", m$key_results$placebo$perm_q025, m$key_results$placebo$perm_q975)`].</span><span>Модель M2 · N = `r m$fmt_int(m$funnel$n_paid_reg)` · `r m$fmt_int(m$key_results$placebo$n_valid_iters)` перестановок</span></div>
+<div class="ed-source"><span>Перестановки за віком × Indie · 95% межі [`r sprintf("%.3f; %.3f", m$key_results$placebo$perm_q025, m$key_results$placebo$perm_q975)`].</span><span>Модель M2 · N = `r m$fmt_int(m$funnel$n_paid_reg)` · `r m$fmt_int(m$key_results$placebo$n_valid_iters)` перестановок</span></div>
 </div>
 </div>
 
@@ -596,7 +596,7 @@ make_plotly_s13_h3(m, height = 420)
 <div><div style="font-size:19px; color:#524E48;">Indie</div><div class="num-md" style="color:#D97706;">`r sprintf("%.3f", m$reg$h3_ind$estimate)`</div></div>
 </div>
 
-<p style="font-size:23px;">Різниця нахилів: <strong>`r sprintf("%.3f", m$reg$h3_diff$estimate)`</strong> (`r sprintf("[%.3f; %.3f]", m$reg$h3_diff$ci_low, m$reg$h3_diff$ci_high)`, p &lt; 0.0001).</p>
+<p style="font-size:23px;">Різниця нахилів M2: <strong>`r sprintf("%.3f", m$reg$h3_diff$estimate)`</strong> (`r sprintf("[%.3f; %.3f]", m$reg$h3_diff$ci_low, m$reg$h3_diff$ci_high)`, p &lt; 0.0001).</p>
 <p style="font-size:21px; color:#524E48;"><em>Indie</em> — вітринний тег Steam, не бюджет; напрям має розвідувальний статус.</p>
 </div>
 </div>
@@ -682,8 +682,8 @@ note_block("S14")
 <div class="chart-wide">![](assets/charts/b01_all_six_groups.svg)</div>
 </div>
 <div class="slide-bottom">
-<div class="ed-takeaway">Для статті 2023 р. наведені точкові оцінки без ДІ; групи N &lt; 200 не відповідають порогу протоколу.</div>
-<div class="ed-source"><span><a class="jump-pill" data-jump-id="sec-b02">B02 →</a></span><span>Rizani et al. (2023), Table 4; Steam · N = `r m$fmt_int(m$funnel$n_base)`</span></div>
+<div class="ed-takeaway">Збіг знака й величини оцінюємо окремо. Для точок 2023 року ДІ невідомі.</div>
+<div class="ed-source"><span><a class="jump-pill" data-jump-id="sec-b02">B02 →</a></span><span>Rizani et al. (2023), Table 4 · A_all N = `r m$fmt_int(m$h1$n_a)` · B_paid N = `r m$fmt_int(m$h1$n_b)`</span></div>
 </div>
 </div>
 
@@ -735,7 +735,7 @@ Y_i = \beta_0 &+ \beta_1 \log(1 + \text{price}_i) + f_{\text{ns}}(\text{age}_i) 
 
 ```{r b03-tail, results='asis'}
 cat('```{=html}\n</div>\n</div>\n<div class="slide-bottom">\n')
-cat(sprintf('<div class="ed-takeaway">Кластеризація (%s розробників, SE = %.4f) і додавання F2P у M3F (N = %s) зберігають стабільний нахил.</div>\n', m$fmt_int(m$reg$clusters$n_clusters), m$reg$m3_cl$std_error, m$fmt_int(m$funnel$n_m3f)))
+cat(sprintf('<div class="ed-takeaway">%s кластерів (%s іменованих розробників + %s одиночних), SE = %.4f. Нахил M3F близький до M3.</div>\n', m$fmt_int(m$reg$clusters$n_clusters), m$fmt_int(m$reg$clusters$n_named_developers), m$fmt_int(m$reg$clusters$n_na_developer_apps), m$reg$m3_cl$std_error))
 cat(sprintf('<div class="ed-source"><span><a class="jump-pill" data-jump-id="sec-b02">← B02</a> <a class="jump-pill" data-jump-id="sec-b04">B04 →</a></span><span>M1–M3 N = %s, M3F N = %s · OLS, HC3</span></div>\n', m$fmt_int(m$funnel$n_paid_reg), m$fmt_int(m$funnel$n_m3f)))
 cat('</div>\n</div>\n```\n')
 ```
@@ -773,7 +773,7 @@ note_block("B04")
 <div class="chart-wide">![](assets/charts/b05_diagnostics.png)</div>
 </div>
 <div class="slide-bottom">
-<div class="ed-takeaway">Тест Бройша–Пагана зафіксував гетероскедастичність (кориговано HC3), а макс. GVIF = `r sprintf("%.3f", m$reg$max_gvif)` виключає мультиколінеарність.</div>
+<div class="ed-takeaway">Гетероскедастичність враховано через HC3. Масштабований GVIF ≤ `r sprintf("%.3f", m$reg$max_gvif)` не вказує на серйозну мультиколінеарність.</div>
 <div class="ed-source"><span><a class="jump-pill" data-jump-id="sec-b04">← B04</a> <a class="jump-pill" data-jump-id="sec-b06">B06 →</a></span><span>Діагностика M3 · Steam · N = `r m$fmt_int(m$funnel$n_paid_reg)`</span></div>
 </div>
 </div>
@@ -792,7 +792,7 @@ note_block("B05")
 <div class="chart-wide">![](assets/charts/b06_nonlinearity_cook.svg)</div>
 </div>
 <div class="slide-bottom">
-<div class="ed-takeaway">Лінійна M3 описує середній нахил (`r sprintf("%.1f%%", 100 * m$reg$sp_p_hc3$r2_m3)` vs `r sprintf("%.1f%%", 100 * m$reg$sp_p_hc3$r2_alt)` у сплайна); макс. Cook's D = `r sprintf("%.5f", m$reg$top1_infl$cooks_d[1])` (&lt; 0.5–1.0) — реальні релізи залишено.</div>
+<div class="ed-takeaway">Локальний контраст залежить від форми моделі. У дорогому сегменті мало спостережень.</div>
 <div class="ed-source"><span><a class="jump-pill" data-jump-id="sec-b05">← B05</a> <a class="jump-pill" data-jump-id="sec-b07">B07 →</a></span><span>Post-hoc сплайн і Cook's D · N = `r m$fmt_int(m$funnel$n_paid_reg)`</span></div>
 </div>
 </div>
@@ -833,7 +833,7 @@ for (b in bars) {
 
 <div class="kpi-stack">
 <div><div class="num-md c-uv">`r m$fmt_int(m$funnel$n_paid_reg)` ігор · `r m$fmt_int(m$reg$clusters$n_clusters)` кластерів</div><div style="font-size:21px;">`r m$fmt_int(m$reg$clusters$n_named_developers)` розробників + `r m$fmt_int(m$reg$clusters$n_na_developer_apps)` без імені; умовна чутливість MDE 80% = ±`r sprintf("%.3f", m$reg$mde_m3)`.</div></div>
-<div><div class="num-md c-teal">`r m$fmt_int(m$funnel$n_players_ok)` / `r m$fmt_int(m$funnel$n_base)` онлайн</div><div style="font-size:21px;">Покриття відгуків і жанрів 100%; `r m$fmt_int(m$eda$zero_rev)` реальних нулів не змішані з NA.</div></div>
+<div><div class="num-md c-teal">`r m$fmt_int(m$funnel$n_players_ok)` / `r m$fmt_int(m$funnel$n_base)` онлайн</div><div style="font-size:21px;">Відгуки: 100%. Жанри: `r sprintf("%.1f%%", m$eda$genre_coverage)` (`r m$fmt_int(m$eda$n_genre_missing)` пропусків).</div></div>
 <div><div class="num-md c-coral">`r m$fmt_int(m$funnel$n_noprice_b)` без ціни · `r m$fmt_int(m$eda$n_legacy_details)` legacy</div><div style="font-size:21px;">Платні без ціни виключено з регресії; неперевірені логічні поля позначено NA.</div></div>
 </div>
 </div>
@@ -861,11 +861,11 @@ note_block("B07")
 <div style="font-weight:700; font-size:22px; margin-bottom:8px; color:#5B3CC4;">Перевірені наукові джерела (`r nrow(m$literature)` повних текстів)</div>
 <div class="lit-compact">
 <div class="lit-cell"><strong>Оригінал:</strong> Rizani et al. (2023) · Table 4 (0.33–0.44), база для H1.</div>
-<div class="lit-cell"><strong>Forward (рец.):</strong> Rios &amp; Ortigoza (2023) [14] · NB; Liu (2026) [18] · знижки та placebo.</div>
+<div class="lit-cell"><strong>Журнали:</strong> Anaya Rios &amp; Ortigoza (2023) · <em>Review Article</em>; Liu (2026) · знижки.</div>
 <div class="lit-cell"><strong>Forward (препринти):</strong> Yang &amp; Xiao (2026) · 30 мов; Madanamootoo (2026) [35] · топ-1%.</div>
 <div class="lit-cell"><strong>Контекст (до 2023 / ін.):</strong> Lin et al. (2018, 2019), De Luisa et al. (2021), Aliev et al. (2025).</div>
 </div>
-<div style="font-size:19px; color:#524E48; margin-top:8px;">Прямих незалежних реплікацій Table 4 серед цитувань не виявлено.</div>
+<div style="font-size:19px; color:#524E48; margin-top:8px;">Серед перевірених робіт прямої реплікації Table 4 не виявлено.</div>
 </div>
 
 <div class="flow-vertical">
@@ -873,7 +873,7 @@ note_block("B07")
 <div class="flow-vnode"><strong>2. Запечатані дані</strong> · SHA-256 контроль таблиць, пропусків і нулів.</div>
 <div class="flow-vnode"><strong>3. Заморожений протокол</strong> · критерії v1.0.2 до емпіричного аналізу.</div>
 <div class="flow-vnode"><strong>4. Незалежна звірка</strong> · 256 перевірок із нуля (max різниця 2.22e-16).</div>
-<div class="flow-vnode"><strong>5. Офлайн-відтворення</strong> · усі таблиці, 6 ноутбуків, звіт і слайди без API-ключів.</div>
+<div class="flow-vnode"><strong>5. Офлайн</strong> · перегляд HTML і готових ноутбуків. Для виконання потрібні середовище та доступ до даних.</div>
 </div>
 </div>
 </div>
