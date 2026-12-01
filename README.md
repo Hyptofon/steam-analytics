@@ -52,22 +52,17 @@
 
 Для обчислень використано **R 4.6.1**, Jupyter з IRkernel та Quarto. Версії залежностей зафіксовано в [`renv.lock`](renv.lock) і [`requirements-notebooks.txt`](requirements-notebooks.txt).
 
-Команди виконуються з кореня репозиторію. Для локального відтворення потрібні зріз `snapshot_20261128_a7799fb0`, результати запуску `20261128T195336Z_d3a272` і покажчик `outputs/published_research.json` для Quarto. Повний набір і локальні ключі API зберігаються поза Git.
+Для повторного виконання потрібні локальний зріз даних і результати аналізу. Команди запуску й перевірки наведено в [інструкції з відтворення](docs/RUNBOOK.md). Повний набір даних і ключі API зберігаються поза Git.
+
+<details>
+<summary>Перевірка середовища та збирання HTML</summary>
 
 ```powershell
 .\scripts\run.ps1 --stage=doctor
-.\scripts\run.ps1 -Script verify_snapshot.R --snapshot=data/snapshots/snapshot_20261128_a7799fb0
-```
-
-<details>
-<summary>Виконання ноутбуків, збирання звіту та слайдів</summary>
-
-```powershell
-.\scripts\run.ps1 -Script execute_notebooks.R --read-only-bundle --snapshot=data/snapshots/snapshot_20261128_a7799fb0 --analysis-dir=outputs/research/snapshot_20261128_a7799fb0/20261128T195336Z_d3a272 --out-dir=outputs/delivery/repro_run
 quarto render reports/report.qmd
 quarto render presentation/presentation.qmd
 ```
 
-На новій машині залежності R можна відновити командою `Rscript -e "renv::restore()"` за наявності пакета `renv`. [Інструкція з відтворення](docs/RUNBOOK.md)
+На новій машині залежності R можна відновити командою `Rscript -e "renv::restore()"` за наявності пакета `renv`.
 
 </details>
