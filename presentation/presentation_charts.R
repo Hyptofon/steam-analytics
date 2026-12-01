@@ -671,6 +671,8 @@ generate_all_presentation_charts <- function(m, charts_dir) {
     R8_single = "R8: single", R8_multi = "R8: multi", R8_both = "R8: both"
   )
   rob_all$lbl <- ifelse(rob_all$spec_id %in% names(b4_lbl), unname(b4_lbl[rob_all$spec_id]), rob_all$spec_id)
+  distinct_n <- rob_all$n != m$reg$m3$n
+  rob_all$lbl[distinct_n] <- paste0(rob_all$lbl[distinct_n], " · n=", m$fmt_int(rob_all$n[distinct_n]))
   rob_all$lbl <- factor(rob_all$lbl, levels = rev(rob_all$lbl))
   rob_all$grp <- ifelse(rob_all$spec_id == "M3_base", "base", ifelse(rob_all$h2_mandatory %in% TRUE, "mand", "extra"))
   p_b04 <- ggplot(rob_all, aes(x = lbl, y = estimate, color = grp)) +
@@ -717,7 +719,7 @@ generate_all_presentation_charts <- function(m, charts_dir) {
     geom_line(aes(y = y_linear), color = BEYOND_PAL$coral_light, linewidth = 1.3, linetype = "dashed") +
     geom_rug(data = rug_df, aes(x = P, y = NULL), sides = "b", alpha = 0.3, color = BEYOND_PAL$stone) +
     scale_x_continuous(breaks = price_br, labels = price_lb) +
-    labs(title = "Сплайн ns(P, df=3) vs лінійна M3", subtitle = sprintf("Post-hoc F=%.1f (HC3); >60 USD підтримка рідкісна", m$reg$sp_p_hc3$f_stat[1]),
+    labs(title = "Сплайн ns(P, df=3) vs лінійна M3", subtitle = sprintf("Post-hoc F=%.1f (HC3); дорогий сегмент рідко представлений", m$reg$sp_p_hc3$f_stat[1]),
          x = "Базова ціна, USD (лог-шкала)", y = "Прогноз log1p(відгуки)") +
     theme_beyond_paper(base_size = 14)
 
