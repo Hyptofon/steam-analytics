@@ -21,8 +21,14 @@ format:
       method: mathjax
       url: ../presentation/assets/mathjax/tex-svg-full.js
     include-in-header: ../presentation/assets/mathjax_head.html
+    include-after-body: ../presentation/assets/material_navigation.html
     df-print: paged
 ---
+
+<nav class="d-flex flex-wrap gap-2 my-3" aria-label="Матеріали дослідження">
+<a class="btn btn-outline-primary btn-sm" href="../presentation/presentation.html" target="_blank" rel="noopener">Презентація</a>
+<a class="btn btn-outline-primary btn-sm" href="http://127.0.0.1:3838/" data-dashboard-link target="_blank" rel="noopener">Дашборд</a>
+</nav>
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE, fig.width = 9.2, fig.height = 5.2)
