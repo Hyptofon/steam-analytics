@@ -1,57 +1,235 @@
-/* Motion Design — STEAM / BEYOND THE NUMBERS
-   Фонова текстура лише на активному слайді, делікатні фрагменти й повне вимкнення при prefers-reduced-motion */
+/* Motion Design & Full-Bleed Atmospheric Backgrounds — STEAM / BEYOND THE NUMBERS
+   Усі декоративні фони розміщені на повноекранному шарі .reveal > .backgrounds .slide-background,
+   щоб заповнювати 100% viewport (1280x720, 1920x1080 тощо) без обрізання полотном слайдів і без перехоплення кліків.
+   Внутрішня поява елементів автоматична (~0.8с сумарно), з безпечним fallback при prefers-reduced-motion. */
 
 @keyframes gridDrift {
-  0%   { background-position: 0 0; }
-  100% { background-position: 48px 48px; }
+  0%   { background-position: 0 0, 0 0, 0 0; }
+  100% { background-position: 0 0, 56px 56px, 56px 56px; }
 }
 
-.reveal .slides section.scene-hero-grid.present {
+@keyframes gentleDriftDiag {
+  0%   { background-position: 0 0, 0 0, 0 0; }
+  100% { background-position: 0 0, 44px 32px, -32px 44px; }
+}
+
+@keyframes ambientOrbit {
+  0%   { transform: translate3d(0, 0, 0) scale(1); opacity: 0.78; }
+  50%  { transform: translate3d(-12px, 8px, 0) scale(1.04); opacity: 1; }
+  100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.78; }
+}
+
+@keyframes echoPulse {
+  0%   { transform: translate(-50%, -50%) scale(0.96); opacity: 0.55; }
+  50%  { transform: translate(-50%, -50%) scale(1.03); opacity: 0.92; }
+  100% { transform: translate(-50%, -50%) scale(0.96); opacity: 0.55; }
+}
+
+@keyframes fadeSlideUp {
+  0%   { opacity: 0; transform: translateY(12px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeScaleIn {
+  0%   { opacity: 0; transform: scale(0.98) translateY(6px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes barGrowX {
+  0%   { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
+}
+
+@keyframes accentGlowOnce {
+  0%   { box-shadow: 0 0 0 0 rgba(201, 245, 74, 0.55); }
+  60%  { box-shadow: 0 0 0 10px rgba(201, 245, 74, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(201, 245, 74, 0); }
+}
+
+/* --- ПОВНОЕКРАННИЙ ШАР ФОНІВ REVEAL.JS --- */
+.reveal > .backgrounds,
+.reveal > .backgrounds .slide-background,
+.reveal > .backgrounds .slide-background-content,
+.reveal > .backgrounds .slide-background::before,
+.reveal > .backgrounds .slide-background::after {
+  pointer-events: none !important;
+}
+
+.reveal > .backgrounds .slide-background.scene-dark {
+  background-color: #141414 !important;
+}
+
+.reveal > .backgrounds .slide-background.scene-paper {
+  background-color: #F4F0E8 !important;
+}
+
+.reveal > .backgrounds .slide-background {
+  overflow: hidden;
+}
+
+/* 1. Титульний слайд S01: техно-сітка + м'яке лаймове світіння праворуч */
+.reveal > .backgrounds .slide-background.scene-hero-grid .slide-background-content {
+  background-color: #141414;
   background-image:
-    radial-gradient(circle at 80% 20%, rgba(201, 245, 74, 0.08) 0%, transparent 45%),
-    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-  background-size: 100% 100%, 48px 48px, 48px 48px;
-  animation: gridDrift 28s linear infinite;
+    radial-gradient(circle at 80% 34%, rgba(201, 245, 74, 0.14) 0%, rgba(201, 245, 74, 0.03) 34%, transparent 60%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.036) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.036) 1px, transparent 1px);
+  background-size: 100% 100%, 56px 56px, 56px 56px;
+  animation: gridDrift 36s linear infinite;
 }
 
-/* Послідовне підсвічування Waffle та фрагментів без затримок доповідача */
-.reveal .slides section .fragment.step-lift {
-  opacity: 0;
-  transform: translateY(14px);
-  transition: opacity 0.28s ease-out, transform 0.28s ease-out;
+.reveal > .backgrounds .slide-background.scene-hero-grid::after {
+  content: "";
+  position: absolute;
+  right: -120px;
+  top: -110px;
+  width: 540px;
+  height: 540px;
+  border-radius: 50%;
+  border: 1px solid rgba(201, 245, 74, 0.12);
+  box-shadow: 0 0 0 84px rgba(139, 109, 240, 0.04);
+  animation: ambientOrbit 16s ease-in-out infinite;
 }
 
-.reveal .slides section .fragment.step-lift.visible {
-  opacity: 1;
-  transform: translateY(0);
+/* 2. Слайди даних і масштабу (S02, S04, S05, S10, S12): рухомі точки + траєкторія */
+.reveal > .backgrounds .slide-background.scene-bg-data.scene-paper .slide-background-content {
+  background-color: #F4F0E8;
+  background-image:
+    radial-gradient(circle at 88% 18%, rgba(91, 60, 196, 0.09) 0%, transparent 45%),
+    radial-gradient(rgba(91, 60, 196, 0.12) 1.3px, transparent 1.3px),
+    linear-gradient(135deg, transparent 49.4%, rgba(180, 123, 43, 0.055) 50%, transparent 50.6%);
+  background-size: 100% 100%, 38px 38px, 110px 110px;
+  animation: gentleDriftDiag 46s linear infinite;
 }
 
-.waffle-wrap .waffle-top1 {
-  transition: fill 0.35s ease, transform 0.35s ease;
+.reveal > .backgrounds .slide-background.scene-bg-data.scene-dark .slide-background-content {
+  background-color: #141414;
+  background-image:
+    radial-gradient(circle at 82% 76%, rgba(139, 109, 240, 0.14) 0%, transparent 48%),
+    radial-gradient(rgba(255, 255, 255, 0.075) 1.3px, transparent 1.3px),
+    radial-gradient(circle at 14% 22%, rgba(201, 245, 74, 0.06) 0%, transparent 36%);
+  background-size: 100% 100%, 40px 40px, 100% 100%;
+  animation: gentleDriftDiag 48s linear infinite;
 }
 
-.waffle-wrap .fragment.visible .waffle-top1,
-.waffle-wrap.top1-active .waffle-top1 {
-  fill: #C9F54A !important;
+/* 3. Слайди літератури й методології (S03, S06): геометричні діагональні напрямні */
+.reveal > .backgrounds .slide-background.scene-bg-method.scene-paper .slide-background-content {
+  background-color: #F4F0E8;
+  background-image:
+    radial-gradient(circle at 12% 84%, rgba(15, 118, 110, 0.09) 0%, transparent 44%),
+    radial-gradient(circle at 88% 16%, rgba(91, 60, 196, 0.07) 0%, transparent 42%),
+    linear-gradient(120deg, transparent 49.3%, rgba(91, 60, 196, 0.06) 50%, transparent 50.7%),
+    linear-gradient(-30deg, transparent 49.5%, rgba(15, 118, 110, 0.045) 50%, transparent 50.5%);
+  background-size: 100% 100%, 100% 100%, 72px 72px, 96px 96px;
 }
 
-.reveal .slides section .fragment.highlight-lime.visible {
-  color: #C9F54A !important;
-  transition: color 0.25s ease;
+/* 4. Слайди результатів і резерву (S07, S08, S09, S11, S13, B01-B08): фокусні світіння без візуального шуму */
+.reveal > .backgrounds .slide-background.scene-bg-results.scene-paper .slide-background-content,
+.reveal > .backgrounds .slide-background.layout-backup.scene-paper .slide-background-content {
+  background-color: #F4F0E8;
+  background-image:
+    radial-gradient(ellipse at 30% 52%, rgba(91, 60, 196, 0.07) 0%, transparent 58%),
+    radial-gradient(circle at 90% 85%, rgba(15, 118, 110, 0.07) 0%, transparent 44%);
 }
 
-/* Доступність: повне вимкнення фонового руху та спрощення переходів */
+.reveal > .backgrounds .slide-background.scene-bg-results.scene-dark .slide-background-content {
+  background-color: #141414;
+  background-image:
+    radial-gradient(ellipse at 32% 52%, rgba(232, 113, 85, 0.10) 0%, transparent 56%),
+    radial-gradient(circle at 86% 22%, rgba(201, 245, 74, 0.09) 0%, transparent 44%);
+}
+
+.reveal > .backgrounds .slide-background.scene-bg-results::after {
+  content: "";
+  position: absolute;
+  left: 6%;
+  bottom: -140px;
+  width: 440px;
+  height: 440px;
+  border-radius: 50%;
+  border: 1px solid rgba(91, 60, 196, 0.09);
+  animation: ambientOrbit 20s ease-in-out infinite reverse;
+}
+
+.reveal > .backgrounds .slide-background.scene-bg-results.scene-dark::after {
+  border-color: rgba(201, 245, 74, 0.08);
+}
+
+/* 5. Фінальний слайд S14: спокійне кільце-відлуння та сітка мотиву S01 */
+.reveal > .backgrounds .slide-background.scene-final-echo .slide-background-content {
+  background-color: #141414;
+  background-image:
+    radial-gradient(circle at 50% 44%, rgba(201, 245, 74, 0.10) 0%, transparent 54%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.026) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.026) 1px, transparent 1px);
+  background-size: 100% 100%, 56px 56px, 56px 56px;
+}
+
+.reveal > .backgrounds .slide-background.scene-final-echo::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 540px;
+  height: 540px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(201, 245, 74, 0.16);
+  box-shadow: 0 0 0 90px rgba(139, 109, 240, 0.04);
+  animation: echoPulse 12s ease-in-out infinite;
+}
+
+/* Внутрішні секції мають прозорий фон, щоб не затуляти повноекранний .slide-background */
+.reveal .slides section {
+  background: transparent !important;
+}
+
+/* --- АВТОМАТИЧНА ПОЯВА ЕЛЕМЕНТІВ (сумарно ~0.85с, без блокування кліками) --- */
+.reveal.motion-active .slides section.present.anim-ready .anim-step-1 {
+  animation: fadeSlideUp 0.34s cubic-bezier(0.22, 1, 0.36, 1) 0.04s both;
+}
+
+.reveal.motion-active .slides section.present.anim-ready .anim-step-2 {
+  animation: fadeScaleIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both;
+}
+
+.reveal.motion-active .slides section.present.anim-ready .anim-step-3 {
+  animation: fadeSlideUp 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.32s both;
+}
+
+.reveal.motion-active .slides section.present.anim-ready .anim-step-4 {
+  animation: fadeSlideUp 0.36s cubic-bezier(0.22, 1, 0.36, 1) 0.48s both;
+}
+
+.reveal.motion-active .slides section.present.anim-ready .anim-bar-grow {
+  transform-origin: left center;
+  animation: barGrowX 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.36s both;
+}
+
+.reveal.motion-active .slides section.present.anim-ready .waffle-top1 {
+  animation: accentGlowOnce 0.9s ease-out 0.45s 1 both;
+}
+
+/* Безпечне вимкнення анімацій без поломки transform у Reveal.js .slides section */
 @media (prefers-reduced-motion: reduce) {
-  .reveal .slides section.scene-hero-grid.present {
+  .reveal > .backgrounds .slide-background,
+  .reveal > .backgrounds .slide-background::after,
+  .reveal > .backgrounds .slide-background-content {
     animation: none !important;
-  }
-  .reveal .slides section .fragment.step-lift,
-  .reveal .slides section .fragment {
     transition: none !important;
-    transform: none !important;
   }
   .reveal .slides section {
+    animation: none !important;
     transition: none !important;
+  }
+  .reveal.motion-active .slides section.present.anim-ready .anim-step-1,
+  .reveal.motion-active .slides section.present.anim-ready .anim-step-2,
+  .reveal.motion-active .slides section.present.anim-ready .anim-step-3,
+  .reveal.motion-active .slides section.present.anim-ready .anim-step-4,
+  .reveal.motion-active .slides section.present.anim-ready .anim-bar-grow,
+  .reveal.motion-active .slides section.present.anim-ready .waffle-top1 {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
 }

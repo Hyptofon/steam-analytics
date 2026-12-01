@@ -43,7 +43,7 @@ ui <- bslib::page_navbar(
       class = "si-topbar-tools",
       div(
         class = "si-global-search-wrap",
-        textInput("global_search_q", NULL, placeholder = "Швидкий пошук Steam (/): назва, AppID або URL"),
+        htmltools::tagQuery(textInput("global_search_q", NULL, placeholder = "Швидкий пошук Steam (/): назва, AppID або URL"))$find("input")$addAttrs(`aria-label` = "Швидкий пошук Steam")$allTags(),
         actionButton("global_search_go", "Пошук", class = "btn btn-sm", style = "background:#C9F54A;color:#141414;font-weight:700;height:34px;")
       ),
       uiOutput("provider_status_pills")

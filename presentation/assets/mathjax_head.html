@@ -1,0 +1,29 @@
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['\\(', '\\)']],
+    displayMath: [['\\[', '\\]']]
+  },
+  options: {
+    skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']
+  },
+  svg: {
+    fontCache: 'local'
+  },
+  startup: {
+    ready: function () {
+      window.MathJax.startup.defaultReady();
+      window.MathJax.Hub = {
+        Config: function () {},
+        Queue: function (arg) {
+          if (typeof arg === 'function') {
+            try { arg(); } catch (e) {}
+          } else if (Array.isArray(arg) && arg[0] === 'Typeset' && window.MathJax && typeof window.MathJax.typesetPromise === 'function') {
+            window.MathJax.typesetPromise(arg[2] ? [arg[2]] : undefined).catch(function () {});
+          }
+        }
+      };
+    }
+  }
+};
+</script>

@@ -107,6 +107,9 @@ make_v2_bundle <- function(root_dir, run_id = "20261128T000001Z_test01") {
   cfg_tmp$sampling$target_valid_games <- 420L
   cfg_tmp$sampling$pilot_size <- 40L
   yaml::write_yaml(cfg_tmp, file.path(root_dir, "config", "collection.yml"))
+  dir.create(file.path(root_dir, "outputs", "tables"), recursive = TRUE, showWarnings = FALSE)
+  file.copy(file.path(src_root, "outputs", "tables", "literature_review.csv"),
+            file.path(root_dir, "outputs", "tables", "literature_review.csv"), overwrite = TRUE)
   file.copy(file.path(src_root, "config", "protocol_lock.json"),
             file.path(root_dir, "config", "protocol_lock.json"), overwrite = TRUE)
   file.copy(file.path(src_root, "docs", "REPLICATION_PROTOCOL.md"),
@@ -278,6 +281,9 @@ make_v2_bundle <- function(root_dir, run_id = "20261128T000001Z_test01") {
       n_iter = pl$n_iter,
       n_valid_iters = pl$n_valid_iters,
       n_strata = pl$n_strata,
+      perm_mean = pl$perm_mean %||% mean(pl$perm_betas),
+      perm_q025 = pl$perm_q025 %||% unname(stats::quantile(pl$perm_betas, 0.025)),
+      perm_q975 = pl$perm_q975 %||% unname(stats::quantile(pl$perm_betas, 0.975)),
       empirical_p = pl$empirical_p
     ),
     price_contrasts = core$price_contrasts,
@@ -502,6 +508,62 @@ test_that("presentation_metrics і verify_presentation_provenance стійкі �
   writeLines("# Нотатки", notes_md)
   expect_true(verify_presentation_provenance(m1, prov$sources_path, prov$manifest_path, clean_html, notes_md))
 
+  src_df <- readr::read_csv(prov$sources_path, show_col_types = FALSE)
+  req_cols <- c("slide_id", "metric", "raw_value", "displayed_value", "rounding_format",
+                "source_file", "source_key", "n", "model_or_group", "unit", "snapshot_id", "analysis_run_id")
+  expect_true(all(req_cols %in% names(src_df)))
+  expect_true(all(c(sprintf("S%02d", 1:14), sprintf("B%02d", 1:8)) %in% unique(src_df$slide_id)))
+
+  bad_src_df <- src_df[src_df$slide_id != "B08", , drop = FALSE]
+  bad_src_path <- file.path(tmp, "bad_sources.csv")
+  readr::write_csv(bad_src_df, bad_src_path, na = "")
+  bad_mf <- jsonlite::fromJSON(prov$manifest_path, simplifyVector = TRUE)
+  bad_mf$sources_sha256 <- sha256_file(bad_src_path)
+  bad_mf_path <- file.path(tmp, "bad_manifest.json")
+  atomic_write_text(to_json(bad_mf, pretty = TRUE), bad_mf_path, keep_backup = FALSE)
+  expect_error(verify_presentation_provenance(m1, bad_src_path, bad_mf_path, clean_html, notes_md),
+               "не покриває всі слайди")
+
+  write_tampered <- function(df_mod, tag) {
+    sp_t <- file.path(tmp, paste0("tamper_", tag, ".csv"))
+    mp_t <- file.path(tmp, paste0("tamper_", tag, ".json"))
+    readr::write_csv(df_mod, sp_t, na = "")
+    mf_t <- jsonlite::fromJSON(prov$manifest_path, simplifyVector = TRUE)
+    mf_t$sources_sha256 <- sha256_file(sp_t)
+    mf_t$sources_rows <- nrow(df_mod)
+    atomic_write_text(to_json(mf_t, pretty = TRUE), mp_t, keep_backup = FALSE)
+    list(s = sp_t, m = mp_t)
+  }
+
+  # FIX-01 негативний тест 1: видалення однієї метрики зі слайда, який усе ще присутній у CSV (S01)
+  t_drop_one <- write_tampered(src_df[!(src_df$slide_id == "S01" & src_df$metric == "n_top1_games"), , drop = FALSE], "drop1")
+  expect_error(verify_presentation_provenance(m1, t_drop_one$s, t_drop_one$m, clean_html, notes_md),
+               "відсутні очікувані метрики")
+
+  # FIX-01 негативний тест 2: підміна числового значення з оновленням SHA-256
+  df_num <- src_df
+  idx_m3 <- which(df_num$slide_id == "S09" & df_num$metric == "m3_p_est")
+  df_num$raw_value[idx_m3] <- as.character(round(as.numeric(df_num$raw_value[idx_m3]) + 0.1234, 6))
+  t_num <- write_tampered(df_num, "num")
+  expect_error(verify_presentation_provenance(m1, t_num$s, t_num$m, clean_html, notes_md),
+               "raw_value")
+
+  # FIX-01 негативний тест 3: дублювання ключа метрики
+  df_dup <- rbind(src_df, src_df[1L, , drop = FALSE])
+  t_dup <- write_tampered(df_dup, "dup")
+  expect_error(verify_presentation_provenance(m1, t_dup$s, t_dup$m, clean_html, notes_md),
+               "дубльовані ключі")
+
+  # FIX-03: переданий source_git_state фіксується до запису вихідних файлів
+  prov_git <- write_presentation_provenance(
+    m1,
+    out_dir = file.path(tmp, "git_state_out"),
+    source_git_state = list(commit = "deadbeef01", dirty = FALSE)
+  )
+  expect_identical(prov_git$manifest$source_commit, "deadbeef01")
+  expect_identical(prov_git$manifest$presentation_commit, "deadbeef01")
+  expect_false(isTRUE(prov_git$manifest$git_dirty))
+
   dirty_html <- file.path(tmp, "dirty.html")
   writeLines(paste0("<html><body><section><p>", m1$key_results$snapshot_id, "</p></section></body></html>"), dirty_html)
   expect_error(verify_presentation_provenance(m1, prov$sources_path, prov$manifest_path, dirty_html, notes_md))
@@ -527,4 +589,67 @@ test_that("presentation_metrics і verify_presentation_provenance стійкі �
   expect_equal(m2$reg$h3_non$estimate, m1$reg$h3_non$estimate)
   expect_equal(m2$reg$h3_ind$estimate, m1$reg$h3_ind$estimate)
   expect_equal(m2$reg$h3_diff$estimate, m1$reg$h3_diff$estimate)
+})
+
+test_that("презентація зберігає контракт 14 основних + 8 резервних слайдів і бар'єр переходу в JS", {
+  root <- resolve_test_root()
+  qmd <- readLines(file.path(root, "presentation", "presentation.qmd"), encoding = "UTF-8", warn = FALSE)
+  js  <- paste(readLines(file.path(root, "presentation", "presentation.js"), encoding = "UTF-8", warn = FALSE), collapse = "\n")
+  mot <- paste(readLines(file.path(root, "presentation", "motion.css"), encoding = "UTF-8", warn = FALSE), collapse = "\n")
+
+  expect_equal(sum(grepl('data-slide-role="main"', qmd, fixed = TRUE)), 14L)
+  expect_equal(sum(grepl('data-slide-role="backup"', qmd, fixed = TRUE)), 8L)
+  expect_equal(sum(grepl('<h2>', qmd, fixed = TRUE)), 0L)
+  expect_true(grepl('data-slide-role', js, fixed = TRUE))
+  expect_true(grepl('main-end-locked', js, fixed = TRUE))
+  expect_true(grepl('data-jump-id', js, fixed = TRUE))
+  expect_false(grepl('\\.reveal \\.slides section[^{]*\\{[^}]*transform:\\s*none', mot))
+})
+
+test_that("validate_notebook_out_dir блокує запис у sealed/канонічні шляхи в --read-only-bundle і зберігає candidate (FIX-02)", {
+  tmp <- tempfile("v2_nb_guard_")
+  on.exit(unlink(tmp, recursive = TRUE, force = TRUE), add = TRUE)
+  b <- make_v2_bundle(tmp)
+  cand_run <- file.path(b$root, "outputs", "research", "snapshot_test_v2", "20261128T000002Z_cand01")
+  dir.create(cand_run, recursive = TRUE, showWarnings = FALSE)
+
+  expect_error(validate_notebook_out_dir(file.path(b$root, "outputs", "research", "new_nonexistent"),
+                                         root = b$root, analysis_dir = b$analysis_dir, read_only_bundle = TRUE),
+               "outputs/research")
+  expect_error(validate_notebook_out_dir(file.path(b$analysis_dir, "executed_notebooks"),
+                                         root = b$root, analysis_dir = b$analysis_dir, read_only_bundle = TRUE),
+               "outputs/research")
+  expect_error(validate_notebook_out_dir(file.path(b$root, "outputs", "delivery", "..", "research", "sub"),
+                                         root = b$root, analysis_dir = b$analysis_dir, read_only_bundle = TRUE),
+               "\\.\\.")
+  expect_error(validate_notebook_out_dir(file.path(b$root, "notebooks"),
+                                         root = b$root, analysis_dir = b$analysis_dir, read_only_bundle = TRUE),
+               "notebooks")
+  expect_error(validate_notebook_out_dir(file.path(b$root, "data", "snapshots", "snapshot_test_v2", "sub"),
+                                         root = b$root, analysis_dir = b$analysis_dir, read_only_bundle = TRUE),
+               "data/")
+  expect_error(validate_notebook_out_dir(file.path(b$analysis_dir, "executed_notebooks"),
+                                         root = b$root, analysis_dir = b$analysis_dir, read_only_bundle = FALSE),
+               "PUBLISHED")
+
+  cand_out <- file.path(cand_run, "executed_notebooks")
+  expect_silent(validate_notebook_out_dir(cand_out, root = b$root, analysis_dir = cand_run, read_only_bundle = FALSE))
+
+  deliv_out <- file.path(b$root, "outputs", "delivery", "run_20261129")
+  expect_silent(validate_notebook_out_dir(deliv_out, root = b$root, analysis_dir = b$analysis_dir, read_only_bundle = TRUE))
+
+  if (.Platform$OS.type == "windows") {
+    junc_alias <- file.path(b$root, "outputs", "research_alias_junc")
+    on.exit(unlink(junc_alias, recursive = FALSE), add = TRUE)
+    st <- system2("cmd", c("/c", "mklink", "/J",
+                           shQuote(gsub("/", "\\\\", junc_alias)),
+                           shQuote(gsub("/", "\\\\", file.path(b$root, "outputs", "research")))),
+                  stdout = FALSE, stderr = FALSE)
+    if (identical(st, 0L) && dir.exists(junc_alias)) {
+      expect_error(validate_notebook_out_dir(file.path(junc_alias, "nonexistent_leaf"),
+                                             root = b$root, analysis_dir = b$analysis_dir, read_only_bundle = TRUE),
+                   "outputs/research")
+      unlink(junc_alias, recursive = FALSE)
+    }
+  }
 })

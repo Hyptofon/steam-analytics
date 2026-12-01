@@ -1,52 +1,39 @@
-# Інструкція для перевірки та здачі дослідження (Delivery Guide)
+# Матеріали для викладача STEAM ANALYTICS
 
-Цей документ описує структуру фінального комплекту матеріалів проєкту **STEAM ANALYTICS** (`Войтюк Назарій Ігорович · група КН-41`), що саме відкривати для перегляду результатів та як відтворити дослідження локально без звернень до Steam API.
+Войтюк Назарій Васильович · КН-41
 
-## 1. Що відкривати для перегляду дослідження
+## Перегляд
 
-| Артефакт | Локальний шлях у проєкті | Призначення |
-|---|---|---|
-| **Фінальний науковий звіт (HTML)** | `reports/Report.html` (копія із запечатаного `outputs/research/snapshot_20261128_a7799fb0/<run_id>/report/Report.html`) | Повний автономний Quarto-звіт з інтерактивними таблицями, графіками, літературою, обмеженнями та висновками |
-| **Фінальна презентація (Reveal.js HTML)** | `presentation/presentation.html` (рендериться з `presentation/presentation.qmd` із `embed-resources: true`) | Автономна 12-слайдова презентація + 10 резервних слайдів зі speaker notes |
-| **Сценарій доповіді для захисту** | `presentation/defense_notes.md` | Зв'язний текст ≈ 12-хвилинного усного виступу, узгоджений зі speaker notes слайдів |
-| **Банк запитань і термінів для захисту** | `presentation/defense_qa.md` | Детальні відповіді на 30+ типових запитань викладача + словник статистичних термінів |
-| **Канонічні ноутбуки (`00–05`)** | `notebooks/00_data_collection.ipynb` … `notebooks/05_robustness.ipynb` | Вихідний дослідницький код у 6 послідовних етапах (`IRkernel`) |
-| **Виконані ноутбуки (`executed_notebooks`)** | `outputs/research/snapshot_20261128_a7799fb0/<run_id>/executed_notebooks/*.ipynb` | Ноутбуки з реальними збереженими виводами й графіками (`NOTEBOOKS_COMPLETED`) |
-| **Інтерактивний Dashboard V2** | `dashboard/app.R` (`--stage=dashboard`) | **STEAM INTELLIGENCE PLATFORM**: `Market Overview`, `Game Explorer`, `Game Intelligence`, `Comparison Lab` (читає `outputs/published_research.json` read-only + Steam Index / Steam API on-demand) |
-| **Незалежний перерахунок чисел** | `outputs/metadata/independent_verification.csv` | Машинозчитувана звірка (167 перевірок) за першоджерелом без функцій pipeline |
-| **Реєстр чисел презентації** | `outputs/metadata/presentation_sources.csv` | Трасування кожного числа презентації до конкретного файлу, ключа і `analysis_run_id` |
-| **Паспорт опублікованого запуску** | `outputs/published_research.json` і `<research_dir>/analysis_manifest.json` | SHA-256 хеші всіх таблиць, ноутбуків, звіту та зв'язок зі snapshot |
+1. Відкрийте `reports/Report.html` у браузері. Це фінальний звіт з офлайн-формулами.
+2. Для захисту відкрийте `presentation/presentation.html`. Колода має 14 основних і 8 резервних слайдів. Резерв відкривається з останнього основного слайда. Сценарій і запитання поруч, у `presentation/defense_notes.md` та `presentation/defense_qa.md`.
+3. Для перегляду збережених розрахунків відкрийте шість файлів у `outputs/delivery/executed_notebooks/` у порядку 00–05. Редактор ноутбуків потрібен лише для перегляду формату Jupyter, R-ядро для читання збережених виходів не запускається.
 
-## 2. Що запускати для перевірки та відтворення (PowerShell, з `E:\steam-analytics`)
+Ці матеріали доступні локально, зокрема в `outputs/delivery/teacher-review.zip` після фіналізації. В архіві для перегляду залишено ті самі відносні шляхи. Вихідні `.qmd`, канонічні ноутбуки в `notebooks/`, R-код і залежності містяться у гілці PR #5. HTML і виконані ноутбуки всередині запечатаного дослідницького запуску є архівними копіями. Для оцінювання використовуються шляхи вище.
 
-Повторні запити до Steam API **не потрібні** — весь аналіз виконується на запечатаному snapshot:
+## Перевірка та повторне виконання
+
+Потрібні R і пакети з `renv.lock`. Для ноутбуків також потрібні Python-пакети з `requirements-notebooks.txt`, Jupyter та ядро R (IRkernel), а для повторного збирання HTML — Quarto. Перегляд готових HTML працює без цього середовища. Початкова інсталяція пакетів може потребувати мережі. Повторні Steam API-запити для цих кроків не потрібні.
+
+Команди PowerShell виконуються з кореня репозиторію. Launcher знаходить R через PATH або реєстр Windows:
 
 ```powershell
-# Перевірка середовища, замка протоколу v1.0.2 та Quarto/IRkernel
 .\scripts\run.ps1 --stage=doctor
+.\scripts\run.ps1 -Script verify_snapshot.R --snapshot=data/snapshots/snapshot_20261128_a7799fb0
+.\scripts\run.ps1 -Script execute_notebooks.R --read-only-bundle --snapshot=data/snapshots/snapshot_20261128_a7799fb0 --analysis-dir=outputs/research/snapshot_20261128_a7799fb0/20261128T195336Z_d3a272 --out-dir=outputs/delivery/repro_run
 
-# Перевірка цілісності запечатаного snapshot (SHA-256)
-Rscript scripts/verify_snapshot.R --snapshot=data/snapshots/snapshot_20261128_a7799fb0
+# За потреби повторити числову звірку
+.\scripts\run.ps1 -Script verify_empirical_results.R
 
-# Запуск повного модуля автотестів (testthat)
-Rscript scripts/run_tests.R
-
-# Незалежна числова перевірка опублікованого запуску
-Rscript scripts/verify_empirical_results.R
-
-# Інтерактивний веб-дашборд
+# За потреби відкрити інтерактивний Dashboard
 .\scripts\run.ps1 --stage=dashboard
 ```
 
-Якщо потрібно повторно виконати весь конвеєр аналізу й генерації матеріалів з нуля на наявному snapshot:
+Повторне виконання створює копії в новій порожній папці. Delivery manifest фіксує, які фінальні копії виконано повторно, а в яких оновлено лише Markdown. Фактичний час залежить від CPU, диска й версій середовища. У Dashboard паспортний обсяг — 10 000 ігор. Початкові фільтри приховують 19 записів із невідомою ціною або роком, їх можна включити опцією NA. Live-розділи мають окремий доступ до провайдерів.
 
-```powershell
-.\scripts\run.ps1 --stage=analyze --snapshot=data/snapshots/snapshot_20261128_a7799fb0
-.\scripts\run.ps1 --stage=render --analysis-dir=outputs/research/snapshot_20261128_a7799fb0/<новий_run_id>
-```
+Для повторного збирання HTML з кореня проєкту використовуйте `quarto render reports/report.qmd` і `quarto render presentation/presentation.qmd`. Якщо Quarto не знаходить R, додайте каталог `bin` наявної інсталяції R до PATH поточної сесії. Ці команди оновлюють фінальні HTML, а рендер презентації також оновлює сценарій та реєстр походження. Запечатаний запуск слугує входом для читання.
 
-## 3. Що НЕ входить у публічний Git-репозиторій
+## Доступ до даних
 
-- **`.Renviron` та API-ключі:** містять персональний `STEAM_API_KEY`; виключені через `.gitignore`.
-- **`data/raw/` і `data/snapshots/`:** вихідні й запечатані файли даних Steam передаються для академічного оцінювання лише локально/приватно згідно з умовами використання Steam Web API ([`docs/DATA_PROVENANCE.md`](DATA_PROVENANCE.md)).
-- **Великі згенеровані HTML (`reports/Report.html`, `presentation/presentation.html`) і локальні логи:** відтворюються локально однією командою `--stage=render` / `quarto render`.
+Умови Steam Web API описують використання даних через ідентифікований застосунок. Підставу для передачі повного snapshot чи запечатаного набору файлів окремим архівом не встановлено. Приватний LMS сам по собі її не надає. До підтвердження умов покажіть викладачу готові матеріали й відтворення у локальному середовищі автора. Локальний архів для перегляду призначений для такого показу. Передавання матеріалів із записами Steam слід узгодити окремо. [Умови Steam Web API](https://steamcommunity.com/dev/apiterms) · [Походження даних](DATA_PROVENANCE.md)
+
+За підтвердженого дозволу передайте поточний snapshot, покажчик `outputs/published_research.json` і рівно той дослідницький запуск, на який він вказує. Тримайте їх окремо від комплекту для перегляду, з початковими відносними шляхами й маніфестами. Ключі, `.Renviron`, live-кеші, журнали й попередні запуски не входять до комплекту.

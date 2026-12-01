@@ -17,12 +17,15 @@ renv/cellar/
 # --- Quarto / Jupyter / локальні згенеровані HTML та запуски ---
 .quarto/
 *_files/
+*.knit.md
+*.rmarkdown
 .ipynb_checkpoints/
 reports/Report.html
 reports/Test_Report.html
 presentation/*.html
 presentation/assets/charts/
 outputs/research/
+outputs/delivery/
 outputs/cache/
 outputs/published_research.json
 outputs/published_research.json.bak

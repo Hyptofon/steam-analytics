@@ -1,8 +1,12 @@
 # Інструкція запуску (Windows, PowerShell)
 
-Усі команди виконуються з **кореня проєкту** (`E:\steam-analytics`). Скрипт `scripts/run.ps1` автоматично знаходить `Rscript.exe` (навіть якщо R не додано до `PATH`) та передає керування в єдину точку входу `scripts/steam_analytics.R`.
+Усі команди виконуються з **кореня репозиторію** (відносні шляхи, без прив'язки до конкретного диска на кшталт `E:\`). Скрипт `scripts/run.ps1` автоматично знаходить `Rscript.exe` (навіть якщо R не додано до `PATH`) та передає керування в єдину точку входу `scripts/steam_analytics.R`.
+
+> Примітка щодо `renv`: проєкт містить `renv.lock` (`142` пакети), але навмисно не містить `.Rprofile` автоактивації. За потреби повного відтворення бібліотек на новій машині вручну виконайте `Rscript -e "renv::restore()"` перед першим запуском.
 
 ## 1. Автономне відтворення на вже зібраному snapshot (без запитів до Steam API)
+
+Для повторного рендерингу доставки **без перезапису** запечатаного опублікованого bundle (`20261128T195336Z_d3a272`):
 
 ```powershell
 # 1. Діагностика R, пакетів, Quarto, Python nbclient+IRkernel, протоколу v1.0.2 і snapshot
@@ -11,24 +15,21 @@
 # 2. Перевірка SHA-256 контрольних сум запечатаного snapshot
 Rscript scripts/verify_snapshot.R --snapshot=data/snapshots/snapshot_20261128_a7799fb0
 
-# 3. Запуск статистичного аналізу + виконання копій Notebook 00..05 у чистому ядрі R
-.\scripts\run.ps1 --stage=analyze --snapshot=data/snapshots/snapshot_20261128_a7799fb0
-
-# 4. Рендеринг звіту Quarto Report.html, презентації Reveal.js (якщо є) та публікація bundle
-.\scripts\run.ps1 --stage=render --analysis-dir=outputs/research/snapshot_20261128_a7799fb0/<analysis_run_id>
-
-# 5. Незалежна числова перевірка всіх первинних показників (створює outputs/metadata/independent_verification.csv)
+# 3. Незалежна числова перевірка всіх 256 первинних показників (outputs/metadata/independent_verification.csv)
 Rscript scripts/verify_empirical_results.R
+
+# 4. Повторне виконання копій 6 ноутбуків у нову порожню підпапку (read-only поверх запечатаного bundle; не перезаписує outputs/delivery/executed_notebooks/)
+Rscript scripts/execute_notebooks.R --read-only-bundle --snapshot=data/snapshots/snapshot_20261128_a7799fb0 --analysis-dir=outputs/research/snapshot_20261128_a7799fb0/20261128T195336Z_d3a272 --out-dir=outputs/delivery/repro_run
+
+# 5. Окремий read-only рендеринг Quarto-звіту Report.html і Reveal.js презентації
+quarto render reports/report.qmd
+quarto render presentation/presentation.qmd
 
 # 6. Запуск інтерактивного Dashboard V2 (STEAM INTELLIGENCE PLATFORM; research bundle — read-only, актуальні ігри — через Steam Index / Steam API)
 .\scripts\run.ps1 --stage=dashboard
 ```
 
-Для окремого ручного рендерингу презентації Reveal.js (після `--stage=render`):
-
-```powershell
-quarto render presentation/presentation.qmd
-```
+*(Лише якщо потрібно створити **новий** дослідницький запуск із нуля поверх того самого snapshot: `.\scripts\run.ps1 --stage=analyze --snapshot=data/snapshots/snapshot_20261128_a7799fb0` та `.\scripts\run.ps1 --stage=render --analysis-dir=outputs/research/snapshot_20261128_a7799fb0/<analysis_run_id>`.)*
 
 ## 2. Повний цикл збору нових даних Steam (потребує `STEAM_API_KEY`)
 

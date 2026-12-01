@@ -1,7 +1,7 @@
 # Roadmap
 
 Статуси: `PENDING` · `IN_PROGRESS` · `BLOCKED` · `PENDING_ACCEPTANCE` · `COMPLETED`.
-Оновлено: **2026-11-28** (фінальний науковий рев'ю-аудит, незалежна перевірка `167/167`, оновлення звіту/ноутбуків `20261128T175918Z_31d74f`, генерація презентації та браузерне QA на гілці `feat/final-scientific-review-presentation`; залишено для фінального прийняття PR незалежним рев'ювером).
+Оновлено: **2026-11-29** (фінальний академічний реліз: перевірка 9 повних текстів літератури включно з 4 forward-цитуваннями, read-only оновлення звіту й 6 ноутбуків без зміни запечатаного bundle `20261128T195336Z_d3a272`, перехід на 14+8 презентацію з R Plotly та офлайн-MathJax на гілці `feat/final-academic-release`).
 
 ## Шлюзи (точки, де потрібна дія користувача або погодження)
 
@@ -11,7 +11,7 @@
 | G2 | Заморозка `docs/REPLICATION_PROTOCOL.md` v1.0–v1.0.2 датованим git-комітом **до** перегляду результатів основного snapshot — **CLOSED** | виконавець / власник | основний збір і аналіз |
 | G3 | Пілот (1 000 AppID): технічний огляд доступності полів і швидкості — **CLOSED** | авто-етап (`--stage=collect`) | основний збір |
 | G4 | Основний збір (10 000 ігор) і sealed snapshot `snapshot_20261128_a7799fb0` — **CLOSED** | авто-етап (`--stage=collect` / `create_snapshot.R`) | фінальний аналіз на реальних даних |
-| G5 | План слайдів (`docs/PRESENTATION_PLAN.md`, 12 основних + 10 backup) погоджено й реалізовано — **CLOSED** | користувач / фінальний етап | генерація фінальної презентації (`M7`) |
+| G5 | План слайдів (`docs/PRESENTATION_PLAN.md`, 14 основних + 8 backup) погоджено й реалізовано — **CLOSED** | користувач / фінальний етап | генерація фінальної презентації (`M7`) |
 
 ## M0 — Requirements & Research Foundation — `COMPLETED`
 
@@ -52,15 +52,15 @@
 ## M7 — Report & Presentation — `COMPLETED`
 
 - [x] `COMPLETED`: офіційний `reports/Report.html` (`2 552 393` B, SHA-256 `90d3ea221c87...`) згенеровано на `snapshot_20261128_a7799fb0` (`20261128T195336Z_d3a272`, `PUBLISHED`), доповнено запечатаною post-hoc діагностикою (`7 600` кластерів, F2P breakdown, `ns(P, df=3)` із `predict()`, явний 5-позиційний реєстр `posthoc_spec_tests.csv`, Cook's `ratio_4n`) і перевірено в браузері (`1280×720`).
-- [x] `COMPLETED`: погоджено й оновлено план презентації V2 (16 основних слайдів у 4 актах + 14 візуальних backup) у [`docs/PRESENTATION_PLAN.md`](PRESENTATION_PLAN.md) (`G5` / V2 закрито).
-- [x] `COMPLETED`: згенеровано [`presentation/presentation.qmd`](../presentation/presentation.qmd) → `presentation/presentation.html` (`30` секцій = `16` основних + `14` візуальних backup, `0` зовнішніх запитів), [`presentation/defense_notes.md`](../presentation/defense_notes.md) (`1 452` слів тексту доповіді), [`presentation/defense_qa.md`](../presentation/defense_qa.md) та [`outputs/metadata/presentation_sources.csv`](../outputs/metadata/presentation_sources.csv) (`80` записів), перевірено у браузері (`1280×720`, `1366×768`, `1920×1080`, `2560×1440`).
+- [x] `COMPLETED`: погоджено й оновлено план фінальної презентації (14 основних слайдів `S01–S14` + 8 резервних `B01–B08`, R Plotly + офлайн MathJax, без `.fragment` затримок) у [`docs/PRESENTATION_PLAN.md`](PRESENTATION_PLAN.md).
+- [x] `COMPLETED`: згенеровано [`presentation/presentation.qmd`](../presentation/presentation.qmd) → `presentation/presentation.html` (`14` основних + `8` візуальних backup, `0` зовнішніх запитів), [`presentation/defense_notes.md`](../presentation/defense_notes.md), [`presentation/defense_qa.md`](../presentation/defense_qa.md) та 12-колонковий [`outputs/metadata/presentation_sources.csv`](../outputs/metadata/presentation_sources.csv); живий браузерний перегляд фінальної збірки — `DEFERRED_TO_OWNER`.
 
 ## M8 — Interactive Dashboard — `COMPLETED`
 
 - [x] `COMPLETED`: базовий `dashboard/app.R` (`outputs/published_research.json`, `20261128T195336Z_d3a272`, `N = 10 000`, `M3 N = 8 598`).
-- [x] `COMPLETED` (V2 upgrade): **STEAM INTELLIGENCE PLATFORM** (`dashboard/` + `R/storage/`, `R/providers/`, `R/live_analytics/`, `docs/DASHBOARD_V2.md`): 4 модульні робочі простори (`Market Overview`, `Game Explorer`, `Game Intelligence`, `Comparison Lab`), інтеграція Steam Index API v1 + резервний Steam API + атомарний TTL кеш, ізоляція зафіксованої вибірки, юніт-тести `test-dashboard-v2.R` (наукова частина H1–H3 живе у `Report.html` і `presentation.html`).
+- [x] `COMPLETED` (V2 upgrade): **STEAM INTELLIGENCE PLATFORM** (`dashboard/` + `R/storage/`, `R/providers/`, `R/live_analytics/`, `docs/DASHBOARD_V2.md`): 4 модульні робочі простори (`Market Overview`, `Game Explorer`, `Game Intelligence`, `Comparison Lab`), інтеграція Steam Index API v1 + резервний Steam API + атомарний TTL кеш, ізоляція зафіксованої вибірки, юніт-тести `test-dashboard-v2.R` (PR #4 злито у `main`).
 
 ## M9 — Final Validation & Delivery — `PENDING_ACCEPTANCE`
 
-- [x] `COMPLETED`: реальний цикл `--stage=analyze` → `--stage=render` (`20261128T195336Z_d3a272`, бітова еквівалентність `10/10` первинних таблиць із `20261128T175918Z_31d74f`), незалежний перерахунок [`scripts/verify_empirical_results.R`](../scripts/verify_empirical_results.R) (`256/256 PASS`), `91` автотест (`496` перевірок), браузерне QA звіту, Dashboard і V2 презентації.
-- [ ] `PENDING_ACCEPTANCE`: відкритий PR #3 (`feat/final-scientific-review-presentation` → `main`) на остаточне прийняття Owner та незалежним рев'ювером.
+- [x] `COMPLETED`: незмінний запечатаний пакет `20261128T195336Z_d3a272`, незалежний перерахунок [`scripts/verify_empirical_results.R`](../scripts/verify_empirical_results.R) (`256/256 PASS`), read-only виконання `6/6` ноутбуків у `outputs/delivery/executed_notebooks/`, цільові тести [`tests/testthat/test-v2-audit-and-presentation.R`](../tests/testthat/test-v2-audit-and-presentation.R) (`38/38 PASS`) і `outputs/metadata/delivery_manifest.json`.
+- [ ] `PENDING_ACCEPTANCE`: відкритий фінальний PR (`feat/final-academic-release` → `main`) для фінального прийняття та візуального огляду Owner (`DEFERRED_TO_OWNER`).
