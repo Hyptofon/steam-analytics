@@ -10,13 +10,12 @@
 
 ## Звіт, презентація та захист
 
-| Матеріал | Перегляд | Додаткові матеріали |
-| --- | --- | --- |
-| **Науковий звіт** | [PDF](reports/Report.pdf) · [Завантажити HTML](reports/Report.html) | [Вихідний файл Quarto](reports/report.qmd) · [Огляд літератури](docs/LITERATURE_REVIEW.md) |
-| **Презентація** | [PDF · 22 слайди](presentation/presentation.pdf) · [Завантажити HTML](presentation/presentation.html) | [Вихідний файл Quarto](presentation/presentation.qmd) · [Сценарій захисту](presentation/defense_notes.md) · [Запитання й відповіді](presentation/defense_qa.md) |
-| **Shiny-дашборд** | [Можливості й запуск](dashboard/README.md) | |
+| Матеріал | Відкрити онлайн | Переглянути PDF | Додаткові матеріали |
+| --- | --- | --- | --- |
+| **Науковий звіт** | [Звіт на Vercel](https://steam-analytics-web.vercel.app/reports/Report.html) | [PDF на GitHub](reports/Report.pdf) | [HTML](reports/Report.html) · [Quarto](reports/report.qmd) · [Огляд літератури](docs/LITERATURE_REVIEW.md) |
+| **Презентація** | [Інтерактивні слайди на Vercel](https://steam-analytics-web.vercel.app/) | [PDF · 22 слайди](presentation/presentation.pdf) | [HTML](presentation/presentation.html) · [Quarto](presentation/presentation.qmd) · [Сценарій захисту](presentation/defense_notes.md) · [Запитання й відповіді](presentation/defense_qa.md) |
 
-Готові HTML відкриваються в браузері. Для переходів між матеріалами збережіть їх у папках `reports/` та `presentation/` або відкрийте через меню «Матеріали» в локальному дашборді.
+**Дашборд** запускається локально. [Можливості й запуск](dashboard/README.md)
 
 ## Основні результати
 
