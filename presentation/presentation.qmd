@@ -132,9 +132,13 @@ note_block("S01")
 </div>
 </div>
 
+<figure class="source-table anim-step-3">
+<img src="assets/rizani-table-4.png" alt="Table 4. Correlation between game prices and game rating. Indie Games and Non-Indie Games: Single-player 0.33 and 0.34, Multiplayer 0.35 and 0.36, Both 0.37 and 0.44. All p &lt; 0.05.">
+<figcaption><a href="https://doi.org/10.3390/info14020110" target="_blank" rel="noopener">Джерело — Rizani та співавт. (2023), Table 4</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · Фрагмент оригінального PDF</figcaption>
+</figure>
+
 <div class="question-banner anim-step-3">
-<span style="display:block; font-size:20px; font-weight:500; margin-bottom:6px;">У <a href="https://doi.org/10.3390/info14020110" target="_blank" rel="noopener">таблиці 4 статті Rizani та співавт. (2023)</a> вища ціна була пов’язана з більшою кількістю відгуків у шести групах ігор Steam.</span>
-<strong>Чи повторюється цей результат на наших даних і чи зберігається зв’язок після врахування характеристик ігор?</strong>
+<strong>Чи повторюється позитивний зв’язок ціни й кількості відгуків на наших даних і чи зберігається він після врахування характеристик ігор?</strong>
 </div>
 </div>
 

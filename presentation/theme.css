@@ -285,6 +285,44 @@
   line-height: 1.30;
 }
 
+#sec-s02 .tension-grid {
+  margin-bottom: 14px;
+}
+
+#sec-s02 .tension-pole {
+  padding: 12px 20px;
+}
+
+#sec-s02 .tension-pole p {
+  font-size: 20px;
+  line-height: 1.25;
+  margin-bottom: 0;
+}
+
+#sec-s02 .source-table {
+  align-self: center;
+  width: min(880px, 100%);
+  margin: 0 0 14px;
+  padding: 10px 18px 8px;
+  box-sizing: border-box;
+  background: white;
+  border: 1px solid var(--paper-border);
+  border-radius: 8px;
+}
+
+#sec-s02 .source-table img {
+  display: block;
+  width: 100%;
+  margin: 0;
+}
+
+#sec-s02 .source-table figcaption {
+  margin: 4px 0 0;
+  color: var(--paper-muted);
+  font-size: 16px;
+  text-align: center;
+}
+
 /* 3. Editorial Split & Compact Literature Table (S03) */
 .layout-split .split-grid {
   display: grid;
