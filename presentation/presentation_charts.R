@@ -693,7 +693,7 @@ generate_all_presentation_charts <- function(m, charts_dir) {
     geom_text(aes(y = ci_high + 0.06, label = sprintf("%.2f", estimate)), hjust = 0, size = 3.8, fontface = "bold") +
     scale_color_manual(values = c("base" = BEYOND_PAL$uv_light, "mand" = BEYOND_PAL$teal_light, "extra" = BEYOND_PAL$indie_light)) +
     coord_flip() + ylim(-0.05, 2.55) +
-    labs(subtitle = sprintf("Усі OLS-специфікації; R6 NB = %.3f [%.2f; %.2f] (окрема шкала)",
+    labs(subtitle = sprintf("Усі OLS-специфікації; R6 NB = %.3f [%.2f; %.2f] (окрема шкала); R10 = NOT_APPLICABLE",
                             m$reg$r6$estimate, m$reg$r6$ci_low, m$reg$r6$ci_high),
          x = NULL, y = "Оцінка нахилу (95% ДІ)") +
     theme_beyond_paper(base_size = 14) +

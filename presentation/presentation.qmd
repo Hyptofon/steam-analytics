@@ -62,7 +62,7 @@ other_pct_s <- sprintf("%.1f%%", 100 * (1 - m$eda$top1_share))
 <div class="hero-stage">
 <div class="anim-step-2">
 <div class="hero-sub">Самостійне дослідження <strong>`r m$fmt_int(m$funnel$n_base)` випущених ігор</strong> на платформі Steam мовою R.</div>
-<div class="hero-byline"><strong>Войтюк Назарій Васильович</strong><br>група АтаВДвR-11</div>
+<div class="hero-byline"><strong>Войтюк Назарій Васильович</strong><br>група КН-41 · `r m$key_results$reference_date`</div>
 </div>
 
 <div class="waffle-wrap anim-step-2" style="padding-left:28px; border-left:1px solid #32323A;">
@@ -121,13 +121,13 @@ note_block("S01")
 <div class="tension-grid anim-step-2">
 <div class="tension-pole pole-plus">
 <div class="num-md c-teal">&#43; Сигнал масштабу</div>
-<p style="margin-top:12px;">Дорожчі ігри можуть бути масштабнішими.</p>
+<p style="margin-top:12px;">Вища ціна може супроводжувати масштабніші проєкти й залученішу базу покупців.</p>
 <p style="font-size:21px; color:#524E48; margin-top:14px;">Платних із відомою ціною: <strong>`r m$fmt_int(m$funnel$n_paid_b)`</strong></p>
 </div>
 <div class="tension-vs">⇄</div>
 <div class="tension-pole pole-minus">
 <div class="num-md c-coral">&minus; Ціновий бар'єр</div>
-<p style="margin-top:12px;">Вища ціна може звужувати аудиторію.</p>
+<p style="margin-top:12px;">Дорожчий цінник обмежує аудиторію, тоді як бюджетні й безкоштовні релізи легше збирають масові відгуки.</p>
 <p style="font-size:21px; color:#524E48; margin-top:14px;">Безкоштовних проєктів: <strong>`r m$fmt_int(m$funnel$n_free_b)`</strong></p>
 </div>
 </div>
@@ -138,7 +138,7 @@ note_block("S01")
 </figure>
 
 <div class="question-banner anim-step-3">
-<strong>Чи повторюється позитивний зв’язок ціни й кількості відгуків на наших даних і чи зберігається після врахування характеристик ігор?</strong>
+<strong>Чи повторюється позитивний зв’язок ціни й кількості відгуків на наших даних і чи зберігається він після врахування характеристик ігор?</strong>
 </div>
 </div>
 
@@ -172,6 +172,7 @@ cat(
   '</tbody></table>'
 )
 ```
+<div style="font-size:18px; color:#524E48; margin-top:8px;">Серед перевірених робіт прямої реплікації Table 4 не виявлено.</div>
 </div>
 
 <div class="anim-step-3">
@@ -332,7 +333,7 @@ note_block("S05")
 note_block("S06")
 ```
 
-## Позитивний зв’язок підтвердився в `r m$h1$n_confirmed` із 6 груп {#sec-s07 .scene-dark .scene-bg-results .layout-results data-slide-role="main" background-color="#141414" transition="slide"}
+## Позитивний знак підтвердився в `r m$h1$n_confirmed` із 6 груп A_all {#sec-s07 .scene-dark .scene-bg-results .layout-results data-slide-role="main" background-color="#141414" transition="slide"}
 
 <div class="slide-shell">
 <div class="slide-top anim-step-1">
@@ -471,7 +472,7 @@ make_plotly_s09_models(m, height = 425)
 note_block("S09")
 ```
 
-## Порівняння двох цін за моделлю M3 `r sprintf("%.2f → %.2f USD", m$reg$pc_main$price_a[1], m$reg$pc_main$price_b[1])` {#sec-s10 .scene-paper .scene-bg-data .layout-chart data-slide-role="main" background-color="#F4F0E8" transition="fade"}
+## Ціновий контраст M3 для `r sprintf("%.2f → %.2f USD", m$reg$pc_main$price_a[1], m$reg$pc_main$price_b[1])` {#sec-s10 .scene-paper .scene-bg-data .layout-chart data-slide-role="main" background-color="#F4F0E8" transition="fade"}
 
 <div class="slide-shell">
 <div class="slide-top anim-step-1">
@@ -505,7 +506,7 @@ make_plotly_s10_contrasts(m, height = 400)
 note_block("S10")
 ```
 
-## Зв’язок залишився позитивним у всіх 10 перевірках {#sec-s11 .scene-paper .scene-bg-results .layout-results data-slide-role="main" background-color="#F4F0E8" transition="slide"}
+## Усі десять обов'язкових перевірок підтверджують позитивний знак {#sec-s11 .scene-paper .scene-bg-results .layout-results data-slide-role="main" background-color="#F4F0E8" transition="slide"}
 
 <div class="slide-shell">
 <div class="slide-top anim-step-1">
@@ -528,7 +529,7 @@ make_plotly_s11_robustness(m, height = 435)
 </div>
 
 <p style="font-size:23px;">Нахил зберігається зі знижкою (`r sprintf("%.2f", m$reg$r1$estimate)`), без топ-1% (`r sprintf("%.2f", m$reg$r3$estimate)`) та з кластерними похибками.</p>
-<p style="font-size:21px; color:#524E48;">Деталі перевірок — у резерві.</p>
+<p style="font-size:21px; color:#524E48;">Деталі підгруп і `R10` — у резерві.</p>
 </div>
 </div>
 </div>
@@ -543,7 +544,7 @@ make_plotly_s11_robustness(m, height = 435)
 note_block("S11")
 ```
 
-## Після перемішування цін зв’язок близький до нуля {#sec-s12 .scene-paper .scene-bg-data .layout-chart data-slide-role="main" background-color="#F4F0E8" transition="fade"}
+## Нахил M2 вирізняється серед перестановок ціни {#sec-s12 .scene-paper .scene-bg-data .layout-chart data-slide-role="main" background-color="#F4F0E8" transition="fade"}
 
 <div class="slide-shell">
 <div class="slide-top anim-step-1">
@@ -577,7 +578,7 @@ make_plotly_s12_placebo(m, height = 420)
 note_block("S12")
 ```
 
-## Без тегу Indie зв’язок ціни й відгуків сильніший {#sec-s13 .scene-paper .scene-bg-results .layout-results data-slide-role="main" background-color="#F4F0E8" transition="slide"}
+## Поза сегментом Indie зв'язок ціни й відгуків крутіший {#sec-s13 .scene-paper .scene-bg-results .layout-results data-slide-role="main" background-color="#F4F0E8" transition="slide"}
 
 <div class="slide-shell">
 <div class="slide-top anim-step-1">
@@ -629,8 +630,8 @@ note_block("S13")
 <div class="verdict-strip anim-step-2">
 <div class="v-row v-warn">
 <div style="font-size:18px; color:#B0AEA6;">H1 · Реплікація Table 4</div>
-<div class="num-md c-cor-d" style="margin:4px 0;">4 із 6 груп</div>
-<div style="font-size:21px;">Результат таблиці 4 повторився в більшості груп.</div>
+<div class="num-md c-cor-d" style="margin:4px 0;">Невизначена</div>
+<div style="font-size:21px;">4 із 6 позитивні; F2P-мультиплеєр і малі групи (&lt; 200).</div>
 </div>
 <div class="v-row v-ok">
 <div style="font-size:18px; color:#B0AEA6;">H2 · Умовна регресія</div>
@@ -640,7 +641,7 @@ note_block("S13")
 <div class="v-row v-uv">
 <div style="font-size:18px; color:#B0AEA6;">H3 · Сегменти</div>
 <div class="num-md c-uv-d" style="margin:4px 0;">Підтверджена</div>
-<div style="font-size:21px;">Сильніший зв’язок без тегу Indie (`r sprintf("%.3f vs %.3f", m$reg$h3_non$estimate, m$reg$h3_ind$estimate)`).</div>
+<div style="font-size:21px;">Крутіше поза тегом Indie (`r sprintf("%.3f vs %.3f", m$reg$h3_non$estimate, m$reg$h3_ind$estimate)`).</div>
 </div>
 </div>
 
@@ -760,7 +761,7 @@ note_block("B03")
 <div class="chart-wide">![](assets/charts/b04_full_robustness.svg)</div>
 </div>
 <div class="slide-bottom">
-<div class="ed-takeaway">Показано `r m$reg$n_mand_pass`/`r m$reg$n_mand_total` обов'язкових + підгрупи + R5e (`r sprintf("%.3f", m$reg$r5e$estimate)`); NB (R6 = `r sprintf("%.3f", m$reg$r6$estimate)`) на окремій шкалі.</div>
+<div class="ed-takeaway">Показано `r m$reg$n_mand_pass`/`r m$reg$n_mand_total` обов'язкових + підгрупи + R5e (`r sprintf("%.3f", m$reg$r5e$estimate)`); NB (R6 = `r sprintf("%.3f", m$reg$r6$estimate)`) на окремій шкалі, R10 = <code>NOT_APPLICABLE</code>.</div>
 <div class="ed-source"><span><a class="jump-pill" data-jump-id="sec-b03">← B03</a> <a class="jump-pill" data-jump-id="sec-b05">B05 →</a></span><span>Власні дані Steam · N = `r m$fmt_int(m$funnel$n_paid_reg)` (R5e N = `r m$fmt_int(m$reg$r5e$n)`)</span></div>
 </div>
 </div>
@@ -871,6 +872,7 @@ note_block("B07")
 <div class="lit-cell"><strong>Forward (препринти):</strong> Yang &amp; Xiao (2026) · 30 мов; Madanamootoo (2026) [35] · топ-1%.</div>
 <div class="lit-cell"><strong>Контекст (до 2023 / ін.):</strong> Lin et al. (2018, 2019), De Luisa et al. (2021), Aliev et al. (2025).</div>
 </div>
+<div style="font-size:19px; color:#524E48; margin-top:8px;">Серед перевірених робіт прямої реплікації Table 4 не виявлено.</div>
 </div>
 
 <div class="flow-vertical">
