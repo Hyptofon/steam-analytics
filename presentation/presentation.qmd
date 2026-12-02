@@ -62,7 +62,7 @@ other_pct_s <- sprintf("%.1f%%", 100 * (1 - m$eda$top1_share))
 <div class="hero-stage">
 <div class="anim-step-2">
 <div class="hero-sub">Самостійне дослідження <strong>`r m$fmt_int(m$funnel$n_base)` випущених ігор</strong> на платформі Steam мовою R.</div>
-<div class="hero-byline"><strong>Войтюк Назарій Васильович</strong><br>група КН-41 · `r m$key_results$reference_date`</div>
+<div class="hero-byline"><strong>Войтюк Назарій Васильович</strong><br>група АтаВДвR-11</div>
 </div>
 
 <div class="waffle-wrap anim-step-2" style="padding-left:28px; border-left:1px solid #32323A;">
